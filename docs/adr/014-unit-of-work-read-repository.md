@@ -77,7 +77,7 @@
 - **Bounded Contexts Impacted:** Core Infrastructure (`packages/db`, `apps/backend/src/core`) + All 7 Bounded Contexts (`brand`, `iam`, `catalog`, `support`, `billing`, `loyalty`, `orders`)
 - **Proposed Packages:** `None` (zero new dependencies required; `pg` `^8.23.1` is already installed in `packages/db`)
 - **Existing Knowledge-Base Files (Read-Only Context to Attach):**
-  - `apps/backend/docs/adr/000-agent-protocol.md` — Execution workflow, scaffold-first gate, Data Mapper vs. Active Record rules, and Saga isolation standards
+  - `docs/backend/agent-protocol.md` — Execution workflow, scaffold-first gate, Data Mapper vs. Active Record rules, and Saga isolation standards
   - `packages/db/src/sql-builder.ts` — Typed `CompiledQuery<TResult>`, `AnyTable`, `sqlSelect`, `sqlInsert`, `sqlUpdate`, and `sqlSoftDelete`
   - `apps/backend/src/container.ts` — `DI_TOKENS`, `CoreDeps`, `defineBoundedContext`, and `ScopeServices`
 - **Existing Files to Modify or Remove (Proposed):**

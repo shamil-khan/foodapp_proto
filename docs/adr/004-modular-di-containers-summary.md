@@ -1,5 +1,3 @@
-// apps/backend/docs/adr/004-modular-di-containers-summary.md
-
 # ADR-004 Summary: Modular Per-Context DI Composition in `src/container.ts`
 
 - **Status:** Implemented & Verified
@@ -38,11 +36,11 @@
 - **New Environment Variables:** None
 - **Modified & Created Files:**
   - `apps/backend/src/container.ts` _(modularized with `DI_TOKENS` + per-context container & bus functions)_
-  - `apps/backend/docs/adr/004-modular-di-containers.md`
-  - `apps/backend/docs/adr/004-modular-di-containers-summary.md`
-  - `apps/backend/docs/adr/005-decouple-order-settlement-saga.md`
-  - `apps/backend/docs/adr/README.md`
-  - `apps/backend/docs/adr/_templates/tech-stack.md`
+  - `docs/backend/adr/004-modular-di-containers.md`
+  - `docs/backend/adr/004-modular-di-containers-summary.md`
+  - `docs/backend/adr/005-decouple-order-settlement-saga.md`
+  - `docs/backend/adr/README.md`
+  - `docs/backend/adr/_templates/tech-stack.md`
 
 ---
 

@@ -2,7 +2,7 @@
 
 - **Status:** Implemented & Verified
 - **Target Package:** `apps/backend` (`@foodapp/backend`), `packages/db` (`@foodapp/db`)
-- **Agent Protocol:** [Backend AI Agent Execution Protocol](./_templates/agent-protocol.md)
+- **Agent Protocol:** [Backend AI Agent Execution Protocol](./agent-protocol.md)
 - **Tech Stack & System Baseline:** [Backend Tech Stack & System Baseline](./_templates/tech-stack.md)
 - **Living Smoke Tests:** [Backend Living Smoke Tests](./_templates/curl-smoke-tests.txt)
 - **Related ADRs:** `003-multi-tenant-rbac-rights-summary.md`, `004-modular-di-containers-summary.md`, `orders-billing-loyalty-architecture.md`
@@ -55,8 +55,6 @@ Following the modular monolith decomposition (`orders`, `billing`, `loyalty`, `c
   - **Option B:** Add a second `revokedPermissions TEXT[]` array column on `StaffBranchAssignment` without per-permission audit reasons or time-bound windows.
 - **Selected:** **Option A**
 - **Commentary:** Greenfield schema allows clean policy normalization without legacy shims. Explicit `DENY` overrides role `ALLOW`, `validFrom`/`expiresAt` supports future time-bound shift grants, and composing role + direct caches on read eliminates stale staff permissions when custom roles are updated.
-  // --- FILE: apps/backend/docs/adr/iam-policy-engine-jit-support-route-guards.md (Part 2 of 2) ---
-  // --- FILE: apps/backend/docs/adr/iam-policy-engine-jit-support-route-guards.md (Part 2 of 2) ---
 ### Brand-Authorized JIT Support Ticket Approval & Catalog-Update Subscription Add-On
 
 - **Options Evaluated:**
@@ -110,7 +108,7 @@ Following the modular monolith decomposition (`orders`, `billing`, `loyalty`, `c
 
 - Run `pnpm --filter @foodapp/backend fixed` and `pnpm --filter @foodapp/backend exec tsc --noEmit`.
 - Run `pnpm --filter @foodapp/backend test:unit`, `pnpm --filter @foodapp/backend test:integration`, and `pnpm --filter @foodapp/backend test:smoke`.
-- Promote `iam-policy-engine-jit-support-route-guards.md` to `Implemented & Verified`, mark `006-ordering-route-auth-middleware.md` as `Superseded`, and update `apps/backend/docs/adr/README.md`.
+- Promote `iam-policy-engine-jit-support-route-guards.md` to `Implemented & Verified`, mark `006-ordering-route-auth-middleware.md` as `Superseded`, and update `docs/backend/README.md`.
 
 ---
 

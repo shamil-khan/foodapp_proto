@@ -69,8 +69,8 @@
 - **Bounded Contexts Impacted:** New: `brand` | Modified: `catalog`, `iam` | Split: `catalog` -> `brand`, `catalog`
 - **Proposed Packages:** `None` (zero new dependencies required)
 - **Existing Knowledge-Base Files (Read-Only Context to Attach):**
-  - `apps/backend/docs/adr/000-agent-protocol.md` — Execution workflow, scaffold-first gate, and Saga isolation rules
-  - `apps/backend/docs/adr/iam-policy-engine-jit-support-route-guards.md` — PBAC permission guards (`requirePermission`, `requireTenantOrSupportTicket`) and `SupportAccessPort`
+  - `docs/backend/agent-protocol.md` — Execution workflow, scaffold-first gate, and Saga isolation rules
+  - `docs/backend/adr/iam-policy-engine-jit-support-route-guards.md` — PBAC permission guards (`requirePermission`, `requireTenantOrSupportTicket`) and `SupportAccessPort`
   - `apps/backend/src/container.ts` — `DI_TOKENS` and `defineBoundedContext` module wiring
   - `apps/backend/src/app.ts` — Top-level OpenAPIHono route mounts
 - **Existing Files to Modify or Remove (Proposed):**

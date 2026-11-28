@@ -2,7 +2,7 @@
 
 - **Status:** Implemented & Verified
 - **Target Package:** `apps/backend` (`@foodapp/backend`)
-- **Agent Protocol:** [Backend AI Agent Execution Protocol](./_templates/agent-protocol.md)
+- **Agent Protocol:** [Backend AI Agent Execution Protocol](./agent-protocol.md)
 - **Tech Stack & System Baseline:** [Backend Tech Stack & System Baseline](./_templates/tech-stack.md)
 - **Living Smoke Tests:** [Backend Living Smoke Tests](./_templates/curl-smoke-tests.txt)
 - **Related ADRs:** `001-ARCHITECTURE.md`, `004-modular-di-containers-summary.md`
@@ -34,7 +34,7 @@ Deployable microservice-ready business units (`identity`, `catalog`, `ordering`,
 - **Slice 2 — Import Path Refactoring (`@/contexts/*` -> `@/*`):**
   - [x] Update all internal and cross-unit imports in `src/app.ts`, `src/container.ts`, and all `{domain,application,infrastructure,services}` layers.
 - **Slice 3 — Living Doc Sync:**
-  - [x] Update `apps/backend/docs/adr/README.md`, `_templates/agent-protocol.md`, `_templates/adr-template.md`, and `_templates/tech-stack.md` to reference `src/<unit>/`.
+  - [x] Update `docs/backend/README.md`, `./agent-protocol.md`, `_templates/adr-template.md`, and `_templates/tech-stack.md` to reference `src/<unit>/`.
 
 ---
 

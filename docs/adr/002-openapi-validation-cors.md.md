@@ -132,13 +132,13 @@ Run from the **monorepo root** to scaffold all folders and files:
 
 ```bash
 mkdir -p \
-  apps/backend/docs/adr \
+  docs/backend/adr \
   apps/backend/src/config \
   apps/backend/src/core/services
 
 touch \
-  apps/backend/docs/adr/001-openapi-validation-cors.md \
-  apps/backend/docs/adr/test.md \
+  docs/backend/adr/001-openapi-validation-cors.md \
+  docs/backend/adr/test.md \
   apps/backend/src/app.ts \
   apps/backend/src/config/cors.ts \
   apps/backend/src/core/services/openapi-shared.ts \

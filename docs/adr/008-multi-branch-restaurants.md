@@ -6,7 +6,7 @@
 
 - **Status:** Implemented & Verified
 - **Target Package:** `apps/backend` (`@foodapp/backend`) & `packages/db` (`@foodapp/db`)
-- **Agent Protocol:** [Backend AI Agent Execution Protocol](./000-agent-protocol.md)
+- **Agent Protocol:** [Backend AI Agent Execution Protocol](./agent-protocol.md)
 
 ---
 

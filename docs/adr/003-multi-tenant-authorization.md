@@ -47,7 +47,7 @@
 >    If the user reports issues from manual/`curl` testing, requests changes, or asks follow-up questions about the generated code or test steps, treat it as a revision cycle. Apply **all of the exact same rules above** (bounded-context isolation, GoF patterns, strict type-safety, asking before generating code, package verification if new dependencies are needed, 100-line chunking, 5-file batching, and updated `curl`/manual testing steps) to every revision.
 >
 > 7. **Task-Descriptive Summary Deliverable (Completion Gate):**
->    Do **not** generate the final summary file until the user confirms that testing has passed and all queries on the generated code and tests are resolved. Once confirmed, generate a Markdown summary file whose **filename reflects the specific task completed without `-done`** (e.g., `apps/backend/docs/adr/002-multi-tenant-authorization-summary.md` or `multi-tenant-authorization.md`—treating `done.md` strictly as a conceptual placeholder). This file must record:
+>    Do **not** generate the final summary file until the user confirms that testing has passed and all queries on the generated code and tests are resolved. Once confirmed, generate a Markdown summary file whose **filename reflects the specific task completed without `-done`** (e.g., `docs/backend/adr/002-multi-tenant-authorization-summary.md` or `multi-tenant-authorization.md`—treating `done.md` strictly as a conceptual placeholder). This file must record:
 >    - Summary of the task & chosen architectural options (including GoF patterns applied)
 >    - User commentary & key decisions
 >    - Installed packages & exact versions
@@ -204,4 +204,4 @@ Combine **Option A** (`403` domain policy checks in handlers + `PLATFORM_ADMIN` 
   - Attempt `POST /api/pos/auth/login` with Restaurant 2 staff email + Restaurant 1 `restaurantId` -> verify `401 INVALID_CREDENTIALS`.
   - Authenticate as Restaurant 2 staff, then attempt `POST /api/pos/orders/:restaurant1OrderId/settle` or `PATCH /api/restaurants/items/:restaurant1ItemId/price` -> verify `403 TENANT_FORBIDDEN`.
 - [ ] **Generate Completion Record:**
-  - Create `apps/backend/docs/adr/002-multi-tenant-authorization-done.md` documenting all chosen options, setup steps, implemented files, and verified `curl` outputs.
+  - Create `docs/backend/adr/002-multi-tenant-authorization-done.md` documenting all chosen options, setup steps, implemented files, and verified `curl` outputs.

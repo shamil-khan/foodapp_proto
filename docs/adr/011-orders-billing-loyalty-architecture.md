@@ -151,7 +151,7 @@
   - `apps/backend/vitest.config.ts` & `apps/backend/package.json` — Configure `unit`, `integration`, and `smoke` Vitest projects (`test:unit`, `test:int`, `test:smoke`).
   - `apps/backend/src/ordering/**` & `apps/backend/src/ledger/**` — Migrate/replace into `apps/backend/src/orders/**`, `apps/backend/src/billing/**`, and `apps/backend/src/loyalty/**` (user removes superseded files manually per protocol).
 - **Proposed New Files:**
-  - `apps/backend/docs/DEFERRED_CRONS.md` — Production cron checklist (`OutboxRelay`, `MaturationSweep`, `ExpirationSweep`, `StaleHoldReaper`, `B2BSettlementBatch`, `MilestoneContestEvaluator`).
+  - `docs/backend/DEFERRED_CRONS.md` — Production cron checklist (`OutboxRelay`, `MaturationSweep`, `ExpirationSweep`, `StaleHoldReaper`, `B2BSettlementBatch`, `MilestoneContestEvaluator`).
   - `apps/backend/src/core/domain/money.ts` — `decimal.js` (`ROUND_HALF_UP`) GBP money, UK VAT line calculation, and penny-remainder allocation helpers.
   - `apps/backend/src/core/infrastructure/scoped-repository.ts` — `ScopedRepository` enforcing `RequestContext` tenant/branch isolation on all queries.
   - `apps/backend/src/core/services/idempotency-middleware.ts` — Redis + Postgres `Idempotency-Key` middleware with SHA-256 request body hash validation and RFC 7807 error formatting.

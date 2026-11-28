@@ -1,7 +1,7 @@
 # Summary: Subdomain Multi-Tenancy, Dynamic Roles & Rights (PBAC), and Resource-Level Authorization
 
 - **Target Packages:** `packages/db` (`@foodapp/db`), `apps/backend` (`@foodapp/backend`)
-- **Related ADR:** `apps/backend/docs/adr/002-multi-tenant-rbac-rights-authorization.md`
+- **Related ADR:** `docs/backend/adr/002-multi-tenant-rbac-rights-authorization.md`
 - **Status:** Implemented & Verified via `pn db:reset`, `pn fixed`, and Live `curl` Tests
 
 ---

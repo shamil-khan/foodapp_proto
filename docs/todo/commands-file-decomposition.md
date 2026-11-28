@@ -34,7 +34,7 @@
 - **Bounded Contexts Impacted:** `brand`, `catalog`, `iam`, `billing`, `loyalty` (plus `apps/backend/vitest.config.ts` barrel coverage exclusion)
 - **Proposed Packages:** `None`
 - **Existing Knowledge-Base Files (Read-Only Context to Attach):**
-  - `apps/backend/docs/adr/000-agent-protocol.md` — Execution workflow, scaffold-first gate, and minimal-comment standards
+  - `agent-protocol.md` — Execution workflow, scaffold-first gate, and minimal-comment standards
   - `apps/backend/src/orders/application/commands.ts` — Reference barrel re-export pattern (`pos-order-commands.ts`, `storefront-order-commands.ts`, `order-pricing-helpers.ts`)
   - `apps/backend/src/container.ts` — Bounded-context DI handler imports
 - **Existing Files to Modify or Decompose (Proposed):**

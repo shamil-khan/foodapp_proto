@@ -1,10 +1,8 @@
-// apps/backend/docs/adr/004-modular-di-containers.md
-
 # ADR-004: Modular Per-Context Dependency Injection Containers
 
 - **Status:** Proposed
 - **Target Package:** `apps/backend` (`@foodapp/backend`)
-- **Agent Protocol:** [Backend AI Agent Execution Protocol](./_templates/agent-protocol.md)
+- **Agent Protocol:** [Backend AI Agent Execution Protocol](./agent-protocol.md)
 - **Tech Stack & System Baseline:** [Backend Tech Stack & System Baseline](./_templates/tech-stack.md)
 - **Living Smoke Tests:** [Backend Living Smoke Tests](./_templates/curl-smoke-tests.txt)
 - **Related ADRs:** `001-ARCHITECTURE.md`, `003-multi-tenant-rbac-rights-summary.md`
@@ -42,10 +40,10 @@ As new features and multi-region tax/compliance workflows are added, a single co
 
 ## 4. Verification & Post-Task Completion Gate
 
-- [ ] **Pre-Code Handoff Checkpoint:** Generate `apps/backend/docs/adr/004-modular-di-containers-handoff.md` after Q&A and obtain explicit user approval before generating code.
+- [ ] **Pre-Code Handoff Checkpoint:** Generate `docs/backend/adr/004-modular-di-containers-handoff.md` after Q&A and obtain explicit user approval before generating code.
 - [ ] **Static Verification:** Run `pn fixed` and `pnpm --filter @foodapp/backend exec tsc --noEmit`.
 - [ ] **Runtime `curl` Verification:** Execute smoke checks across `/api/health`, `/api/me`, `/api/restaurants`, `/api/pos/orders`, and `/api/ledger/restaurant`.
 - [ ] **Post-Task Living Doc Sync (after user confirms tests pass):**
-  - [ ] Promote `004-modular-di-containers-handoff.md` -> `apps/backend/docs/adr/004-modular-di-containers-summary.md`.
+  - [ ] Promote `004-modular-di-containers-handoff.md` -> `docs/backend/adr/004-modular-di-containers-summary.md`.
   - [ ] Update `_templates/tech-stack.md` with the new modular DI file layout.
   - [ ] Sync `_templates/curl-smoke-tests.txt` if needed.

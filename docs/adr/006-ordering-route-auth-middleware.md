@@ -1,10 +1,8 @@
-// apps/backend/docs/adr/006-ordering-route-auth-middleware.md
-
 # ADR-006: Enforce HTTP Route-Level Permission Guards in `order-routes.ts`
 
 - **Status:** Superseded by [ADR-012: Unified IAM Policy Engine, Brand-Authorized JIT Support Tickets & HTTP Route Guards](./012-iam-policy-engine-jit-support-route-guards.md)
 - **Target Package:** `apps/backend` (`@foodapp/backend`)
-- **Agent Protocol:** [Backend AI Agent Execution Protocol](./_templates/agent-protocol.md)
+- **Agent Protocol:** [Backend AI Agent Execution Protocol](./agent-protocol.md)
 - **Tech Stack & System Baseline:** [Backend Tech Stack & System Baseline](./_templates/tech-stack.md)
 - **Living Smoke Tests:** [Backend Living Smoke Tests](./_templates/curl-smoke-tests.txt)
 - **Related ADRs:** `003-multi-tenant-rbac-rights-summary.md`, `004-modular-di-containers-summary.md`
@@ -45,9 +43,9 @@ Without route-level `requirePermission(...)` guards in `order-routes.ts`:
 
 ## 4. Verification & Post-Task Completion Gate
 
-- [ ] **Pre-Code Handoff Checkpoint:** Generate `apps/backend/docs/adr/006-ordering-route-auth-middleware-handoff.md` after Q&A and obtain explicit user approval before generating code.
+- [ ] **Pre-Code Handoff Checkpoint:** Generate `docs/backend/adr/006-ordering-route-auth-middleware-handoff.md` after Q&A and obtain explicit user approval before generating code.
 - [ ] **Static Verification:** Run `pn fixed` and `pnpm --filter @foodapp/backend exec tsc --noEmit`.
 - [ ] **Runtime `curl` Verification:** Verify unauthenticated `GET /api/pos/orders`, `POST /api/pos/orders`, and `POST /api/pos/orders/{id}/settle` return `401 Unauthorized`, and authenticated calls succeed with `200`/`201`.
 - [ ] **Post-Task Living Doc Sync (after user confirms tests pass):**
-  - [ ] Promote `006-ordering-route-auth-middleware-handoff.md` -> `apps/backend/docs/adr/006-ordering-route-auth-middleware-summary.md`.
+  - [ ] Promote `006-ordering-route-auth-middleware-handoff.md` -> `docs/backend/adr/006-ordering-route-auth-middleware-summary.md`.
   - [ ] Update `_templates/curl-smoke-tests.txt`.

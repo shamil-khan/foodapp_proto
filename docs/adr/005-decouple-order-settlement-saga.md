@@ -1,10 +1,8 @@
-// apps/backend/docs/adr/005-decouple-order-settlement-saga.md
-
 # ADR-005: Decouple OrderSettlementSaga from Ledger Infrastructure
 
 - **Status:** uperseded by [ADR-011: Multi-Channel Orders, Double-Entry Billing & Multi-Scope Loyalty Architecture](./011-orders-billing-loyalty-architecture.md)
 - **Target Package:** `apps/backend` (`@foodapp/backend`)
-- **Agent Protocol:** [Backend AI Agent Execution Protocol](./_templates/agent-protocol.md)
+- **Agent Protocol:** [Backend AI Agent Execution Protocol](./agent-protocol.md)
 - **Tech Stack & System Baseline:** [Backend Tech Stack & System Baseline](./_templates/tech-stack.md)
 - **Living Smoke Tests:** [Backend Living Smoke Tests](./_templates/curl-smoke-tests.txt)
 - **Related ADRs:** `001-ARCHITECTURE.md`, `004-modular-di-containers.md`
@@ -42,9 +40,9 @@ This violates bounded-context isolation between **`ordering`** and **`ledger`**,
 
 ## 4. Verification & Post-Task Completion Gate
 
-- [ ] **Pre-Code Handoff Checkpoint:** Generate `apps/backend/docs/adr/005-decouple-order-settlement-saga-handoff.md` after Q&A and obtain explicit user approval before generating code.
+- [ ] **Pre-Code Handoff Checkpoint:** Generate `docs/backend/adr/005-decouple-order-settlement-saga-handoff.md` after Q&A and obtain explicit user approval before generating code.
 - [ ] **Static Verification:** Run `pn fixed` and `pnpm --filter @foodapp/backend exec tsc --noEmit`.
 - [ ] **Runtime `curl` Verification:** Place and settle a POS order (`POST /api/pos/orders` -> `POST /api/pos/orders/{id}/settle`) and verify `GET /api/ledger/restaurant` records double-entry credits/debits idempotently.
 - [ ] **Post-Task Living Doc Sync (after user confirms tests pass):**
-  - [ ] Promote `005-decouple-order-settlement-saga-handoff.md` -> `apps/backend/docs/adr/005-decouple-order-settlement-saga-summary.md`.
+  - [ ] Promote `005-decouple-order-settlement-saga-handoff.md` -> `docs/backend/adr/005-decouple-order-settlement-saga-summary.md`.
   - [ ] Update `_templates/tech-stack.md` and `_templates/curl-smoke-tests.txt`.
