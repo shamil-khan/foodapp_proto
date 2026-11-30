@@ -10,26 +10,72 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as BrandHandleRouteImport } from './routes/$brandHandle'
+import { Route as RegisterBrandRouteImport } from './routes/register-brand'
+import { Route as AccountLoginRouteImport } from './routes/account.login'
 import { Route as AccountLoyaltyRouteImport } from './routes/account.loyalty'
+import { Route as AccountOrdersRouteImport } from './routes/account.orders'
+import { Route as AdminAuthenticatedRouteImport } from './routes/admin/_authenticated'
+import { Route as AdminLoginRouteImport } from './routes/admin/login'
+import { Route as OrdersOrderIdRouteImport } from './routes/orders.$orderId'
 import { Route as PosAuthenticatedRouteImport } from './routes/pos/_authenticated'
 import { Route as PosLoginRouteImport } from './routes/pos/login'
-import { Route as RestaurantsRestaurantIdRouteImport } from './routes/restaurants.$restaurantId'
+import { Route as BrandHandleCityBranchRouteImport } from './routes/$brandHandle.$city.$branch'
+import { Route as AdminAuthenticatedIndexRouteImport } from './routes/admin/_authenticated/index'
 import { Route as PosAuthenticatedIndexRouteImport } from './routes/pos/_authenticated/index'
+import { Route as PosAuthenticatedBillingRouteImport } from './routes/pos/_authenticated/billing'
+import { Route as PosAuthenticatedBranchesRouteImport } from './routes/pos/_authenticated/branches'
+import { Route as PosAuthenticatedCatalogRouteImport } from './routes/pos/_authenticated/catalog'
 import { Route as PosAuthenticatedKdsRouteImport } from './routes/pos/_authenticated/kds'
 import { Route as PosAuthenticatedKioskRouteImport } from './routes/pos/_authenticated/kiosk'
-import { Route as PosAuthenticatedLedgerRouteImport } from './routes/pos/_authenticated/ledger'
-import { Route as PosAuthenticatedMenuRouteImport } from './routes/pos/_authenticated/menu'
 import { Route as PosAuthenticatedOrdersRouteImport } from './routes/pos/_authenticated/orders'
 import { Route as PosAuthenticatedRegisterRouteImport } from './routes/pos/_authenticated/register'
+import { Route as PosAuthenticatedSupportRouteImport } from './routes/pos/_authenticated/support'
+import { Route as PosAuthenticatedTeamRouteImport } from './routes/pos/_authenticated/team'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BrandHandleRoute = BrandHandleRouteImport.update({
+  id: '/$brandHandle',
+  path: '/$brandHandle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterBrandRoute = RegisterBrandRouteImport.update({
+  id: '/register-brand',
+  path: '/register-brand',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountLoginRoute = AccountLoginRouteImport.update({
+  id: '/account/login',
+  path: '/account/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AccountLoyaltyRoute = AccountLoyaltyRouteImport.update({
   id: '/account/loyalty',
   path: '/account/loyalty',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountOrdersRoute = AccountOrdersRouteImport.update({
+  id: '/account/orders',
+  path: '/account/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAuthenticatedRoute = AdminAuthenticatedRouteImport.update({
+  id: '/admin/_authenticated',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminLoginRoute = AdminLoginRouteImport.update({
+  id: '/admin/login',
+  path: '/admin/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OrdersOrderIdRoute = OrdersOrderIdRouteImport.update({
+  id: '/orders/$orderId',
+  path: '/orders/$orderId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PosAuthenticatedRoute = PosAuthenticatedRouteImport.update({
@@ -42,14 +88,35 @@ const PosLoginRoute = PosLoginRouteImport.update({
   path: '/pos/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const RestaurantsRestaurantIdRoute = RestaurantsRestaurantIdRouteImport.update({
-  id: '/restaurants/$restaurantId',
-  path: '/restaurants/$restaurantId',
-  getParentRoute: () => rootRouteImport,
+const BrandHandleCityBranchRoute = BrandHandleCityBranchRouteImport.update({
+  id: '/$city/$branch',
+  path: '/$city/$branch',
+  getParentRoute: () => BrandHandleRoute,
+} as any)
+const AdminAuthenticatedIndexRoute = AdminAuthenticatedIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminAuthenticatedRoute,
 } as any)
 const PosAuthenticatedIndexRoute = PosAuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => PosAuthenticatedRoute,
+} as any)
+const PosAuthenticatedBillingRoute = PosAuthenticatedBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => PosAuthenticatedRoute,
+} as any)
+const PosAuthenticatedBranchesRoute =
+  PosAuthenticatedBranchesRouteImport.update({
+    id: '/branches',
+    path: '/branches',
+    getParentRoute: () => PosAuthenticatedRoute,
+  } as any)
+const PosAuthenticatedCatalogRoute = PosAuthenticatedCatalogRouteImport.update({
+  id: '/catalog',
+  path: '/catalog',
   getParentRoute: () => PosAuthenticatedRoute,
 } as any)
 const PosAuthenticatedKdsRoute = PosAuthenticatedKdsRouteImport.update({
@@ -60,16 +127,6 @@ const PosAuthenticatedKdsRoute = PosAuthenticatedKdsRouteImport.update({
 const PosAuthenticatedKioskRoute = PosAuthenticatedKioskRouteImport.update({
   id: '/kiosk',
   path: '/kiosk',
-  getParentRoute: () => PosAuthenticatedRoute,
-} as any)
-const PosAuthenticatedLedgerRoute = PosAuthenticatedLedgerRouteImport.update({
-  id: '/ledger',
-  path: '/ledger',
-  getParentRoute: () => PosAuthenticatedRoute,
-} as any)
-const PosAuthenticatedMenuRoute = PosAuthenticatedMenuRouteImport.update({
-  id: '/menu',
-  path: '/menu',
   getParentRoute: () => PosAuthenticatedRoute,
 } as any)
 const PosAuthenticatedOrdersRoute = PosAuthenticatedOrdersRouteImport.update({
@@ -83,99 +140,179 @@ const PosAuthenticatedRegisterRoute =
     path: '/register',
     getParentRoute: () => PosAuthenticatedRoute,
   } as any)
+const PosAuthenticatedSupportRoute = PosAuthenticatedSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
+  getParentRoute: () => PosAuthenticatedRoute,
+} as any)
+const PosAuthenticatedTeamRoute = PosAuthenticatedTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => PosAuthenticatedRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$brandHandle': typeof BrandHandleRouteWithChildren
+  '/register-brand': typeof RegisterBrandRoute
+  '/account/login': typeof AccountLoginRoute
   '/account/loyalty': typeof AccountLoyaltyRoute
+  '/account/orders': typeof AccountOrdersRoute
+  '/admin': typeof AdminAuthenticatedRouteWithChildren
+  '/admin/login': typeof AdminLoginRoute
+  '/orders/$orderId': typeof OrdersOrderIdRoute
   '/pos': typeof PosAuthenticatedRouteWithChildren
   '/pos/login': typeof PosLoginRoute
-  '/restaurants/$restaurantId': typeof RestaurantsRestaurantIdRoute
+  '/$brandHandle/$city/$branch': typeof BrandHandleCityBranchRoute
+  '/pos/billing': typeof PosAuthenticatedBillingRoute
+  '/pos/branches': typeof PosAuthenticatedBranchesRoute
+  '/pos/catalog': typeof PosAuthenticatedCatalogRoute
   '/pos/kds': typeof PosAuthenticatedKdsRoute
   '/pos/kiosk': typeof PosAuthenticatedKioskRoute
-  '/pos/ledger': typeof PosAuthenticatedLedgerRoute
-  '/pos/menu': typeof PosAuthenticatedMenuRoute
   '/pos/orders': typeof PosAuthenticatedOrdersRoute
   '/pos/register': typeof PosAuthenticatedRegisterRoute
+  '/pos/support': typeof PosAuthenticatedSupportRoute
+  '/pos/team': typeof PosAuthenticatedTeamRoute
+  '/admin/': typeof AdminAuthenticatedIndexRoute
   '/pos/': typeof PosAuthenticatedIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$brandHandle': typeof BrandHandleRouteWithChildren
+  '/register-brand': typeof RegisterBrandRoute
+  '/account/login': typeof AccountLoginRoute
   '/account/loyalty': typeof AccountLoyaltyRoute
+  '/account/orders': typeof AccountOrdersRoute
+  '/admin/login': typeof AdminLoginRoute
+  '/orders/$orderId': typeof OrdersOrderIdRoute
   '/pos/login': typeof PosLoginRoute
-  '/restaurants/$restaurantId': typeof RestaurantsRestaurantIdRoute
+  '/$brandHandle/$city/$branch': typeof BrandHandleCityBranchRoute
+  '/pos/billing': typeof PosAuthenticatedBillingRoute
+  '/pos/branches': typeof PosAuthenticatedBranchesRoute
+  '/pos/catalog': typeof PosAuthenticatedCatalogRoute
   '/pos/kds': typeof PosAuthenticatedKdsRoute
   '/pos/kiosk': typeof PosAuthenticatedKioskRoute
-  '/pos/ledger': typeof PosAuthenticatedLedgerRoute
-  '/pos/menu': typeof PosAuthenticatedMenuRoute
   '/pos/orders': typeof PosAuthenticatedOrdersRoute
   '/pos/register': typeof PosAuthenticatedRegisterRoute
+  '/pos/support': typeof PosAuthenticatedSupportRoute
+  '/pos/team': typeof PosAuthenticatedTeamRoute
+  '/admin': typeof AdminAuthenticatedIndexRoute
   '/pos': typeof PosAuthenticatedIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$brandHandle': typeof BrandHandleRouteWithChildren
+  '/register-brand': typeof RegisterBrandRoute
+  '/account/login': typeof AccountLoginRoute
   '/account/loyalty': typeof AccountLoyaltyRoute
+  '/account/orders': typeof AccountOrdersRoute
+  '/admin/_authenticated': typeof AdminAuthenticatedRouteWithChildren
+  '/admin/login': typeof AdminLoginRoute
+  '/orders/$orderId': typeof OrdersOrderIdRoute
   '/pos/_authenticated': typeof PosAuthenticatedRouteWithChildren
   '/pos/login': typeof PosLoginRoute
-  '/restaurants/$restaurantId': typeof RestaurantsRestaurantIdRoute
+  '/$brandHandle/$city/$branch': typeof BrandHandleCityBranchRoute
+  '/pos/_authenticated/billing': typeof PosAuthenticatedBillingRoute
+  '/pos/_authenticated/branches': typeof PosAuthenticatedBranchesRoute
+  '/pos/_authenticated/catalog': typeof PosAuthenticatedCatalogRoute
   '/pos/_authenticated/kds': typeof PosAuthenticatedKdsRoute
   '/pos/_authenticated/kiosk': typeof PosAuthenticatedKioskRoute
-  '/pos/_authenticated/ledger': typeof PosAuthenticatedLedgerRoute
-  '/pos/_authenticated/menu': typeof PosAuthenticatedMenuRoute
   '/pos/_authenticated/orders': typeof PosAuthenticatedOrdersRoute
   '/pos/_authenticated/register': typeof PosAuthenticatedRegisterRoute
+  '/pos/_authenticated/support': typeof PosAuthenticatedSupportRoute
+  '/pos/_authenticated/team': typeof PosAuthenticatedTeamRoute
+  '/admin/_authenticated/': typeof AdminAuthenticatedIndexRoute
   '/pos/_authenticated/': typeof PosAuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$brandHandle'
+    | '/register-brand'
+    | '/account/login'
     | '/account/loyalty'
+    | '/account/orders'
+    | '/admin'
+    | '/admin/login'
+    | '/orders/$orderId'
     | '/pos'
     | '/pos/login'
-    | '/restaurants/$restaurantId'
+    | '/$brandHandle/$city/$branch'
+    | '/pos/billing'
+    | '/pos/branches'
+    | '/pos/catalog'
     | '/pos/kds'
     | '/pos/kiosk'
-    | '/pos/ledger'
-    | '/pos/menu'
     | '/pos/orders'
     | '/pos/register'
+    | '/pos/support'
+    | '/pos/team'
+    | '/admin/'
     | '/pos/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$brandHandle'
+    | '/register-brand'
+    | '/account/login'
     | '/account/loyalty'
+    | '/account/orders'
+    | '/admin/login'
+    | '/orders/$orderId'
     | '/pos/login'
-    | '/restaurants/$restaurantId'
+    | '/$brandHandle/$city/$branch'
+    | '/pos/billing'
+    | '/pos/branches'
+    | '/pos/catalog'
     | '/pos/kds'
     | '/pos/kiosk'
-    | '/pos/ledger'
-    | '/pos/menu'
     | '/pos/orders'
     | '/pos/register'
+    | '/pos/support'
+    | '/pos/team'
+    | '/admin'
     | '/pos'
   id:
     | '__root__'
     | '/'
+    | '/$brandHandle'
+    | '/register-brand'
+    | '/account/login'
     | '/account/loyalty'
+    | '/account/orders'
+    | '/admin/_authenticated'
+    | '/admin/login'
+    | '/orders/$orderId'
     | '/pos/_authenticated'
     | '/pos/login'
-    | '/restaurants/$restaurantId'
+    | '/$brandHandle/$city/$branch'
+    | '/pos/_authenticated/billing'
+    | '/pos/_authenticated/branches'
+    | '/pos/_authenticated/catalog'
     | '/pos/_authenticated/kds'
     | '/pos/_authenticated/kiosk'
-    | '/pos/_authenticated/ledger'
-    | '/pos/_authenticated/menu'
     | '/pos/_authenticated/orders'
     | '/pos/_authenticated/register'
+    | '/pos/_authenticated/support'
+    | '/pos/_authenticated/team'
+    | '/admin/_authenticated/'
     | '/pos/_authenticated/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  BrandHandleRoute: typeof BrandHandleRouteWithChildren
+  RegisterBrandRoute: typeof RegisterBrandRoute
+  AccountLoginRoute: typeof AccountLoginRoute
   AccountLoyaltyRoute: typeof AccountLoyaltyRoute
+  AccountOrdersRoute: typeof AccountOrdersRoute
+  AdminAuthenticatedRoute: typeof AdminAuthenticatedRouteWithChildren
+  AdminLoginRoute: typeof AdminLoginRoute
+  OrdersOrderIdRoute: typeof OrdersOrderIdRoute
   PosAuthenticatedRoute: typeof PosAuthenticatedRouteWithChildren
   PosLoginRoute: typeof PosLoginRoute
-  RestaurantsRestaurantIdRoute: typeof RestaurantsRestaurantIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -187,11 +324,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/$brandHandle': {
+      id: '/$brandHandle'
+      path: '/$brandHandle'
+      fullPath: '/$brandHandle'
+      preLoaderRoute: typeof BrandHandleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register-brand': {
+      id: '/register-brand'
+      path: '/register-brand'
+      fullPath: '/register-brand'
+      preLoaderRoute: typeof RegisterBrandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/login': {
+      id: '/account/login'
+      path: '/account/login'
+      fullPath: '/account/login'
+      preLoaderRoute: typeof AccountLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/account/loyalty': {
       id: '/account/loyalty'
       path: '/account/loyalty'
       fullPath: '/account/loyalty'
       preLoaderRoute: typeof AccountLoyaltyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/orders': {
+      id: '/account/orders'
+      path: '/account/orders'
+      fullPath: '/account/orders'
+      preLoaderRoute: typeof AccountOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/_authenticated': {
+      id: '/admin/_authenticated'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminAuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/login': {
+      id: '/admin/login'
+      path: '/admin/login'
+      fullPath: '/admin/login'
+      preLoaderRoute: typeof AdminLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/orders/$orderId': {
+      id: '/orders/$orderId'
+      path: '/orders/$orderId'
+      fullPath: '/orders/$orderId'
+      preLoaderRoute: typeof OrdersOrderIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pos/_authenticated': {
@@ -208,18 +394,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PosLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/restaurants/$restaurantId': {
-      id: '/restaurants/$restaurantId'
-      path: '/restaurants/$restaurantId'
-      fullPath: '/restaurants/$restaurantId'
-      preLoaderRoute: typeof RestaurantsRestaurantIdRouteImport
-      parentRoute: typeof rootRouteImport
+    '/$brandHandle/$city/$branch': {
+      id: '/$brandHandle/$city/$branch'
+      path: '/$city/$branch'
+      fullPath: '/$brandHandle/$city/$branch'
+      preLoaderRoute: typeof BrandHandleCityBranchRouteImport
+      parentRoute: typeof BrandHandleRoute
+    }
+    '/admin/_authenticated/': {
+      id: '/admin/_authenticated/'
+      path: '/'
+      fullPath: '/admin/'
+      preLoaderRoute: typeof AdminAuthenticatedIndexRouteImport
+      parentRoute: typeof AdminAuthenticatedRoute
     }
     '/pos/_authenticated/': {
       id: '/pos/_authenticated/'
       path: '/'
       fullPath: '/pos/'
       preLoaderRoute: typeof PosAuthenticatedIndexRouteImport
+      parentRoute: typeof PosAuthenticatedRoute
+    }
+    '/pos/_authenticated/billing': {
+      id: '/pos/_authenticated/billing'
+      path: '/billing'
+      fullPath: '/pos/billing'
+      preLoaderRoute: typeof PosAuthenticatedBillingRouteImport
+      parentRoute: typeof PosAuthenticatedRoute
+    }
+    '/pos/_authenticated/branches': {
+      id: '/pos/_authenticated/branches'
+      path: '/branches'
+      fullPath: '/pos/branches'
+      preLoaderRoute: typeof PosAuthenticatedBranchesRouteImport
+      parentRoute: typeof PosAuthenticatedRoute
+    }
+    '/pos/_authenticated/catalog': {
+      id: '/pos/_authenticated/catalog'
+      path: '/catalog'
+      fullPath: '/pos/catalog'
+      preLoaderRoute: typeof PosAuthenticatedCatalogRouteImport
       parentRoute: typeof PosAuthenticatedRoute
     }
     '/pos/_authenticated/kds': {
@@ -236,20 +450,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PosAuthenticatedKioskRouteImport
       parentRoute: typeof PosAuthenticatedRoute
     }
-    '/pos/_authenticated/ledger': {
-      id: '/pos/_authenticated/ledger'
-      path: '/ledger'
-      fullPath: '/pos/ledger'
-      preLoaderRoute: typeof PosAuthenticatedLedgerRouteImport
-      parentRoute: typeof PosAuthenticatedRoute
-    }
-    '/pos/_authenticated/menu': {
-      id: '/pos/_authenticated/menu'
-      path: '/menu'
-      fullPath: '/pos/menu'
-      preLoaderRoute: typeof PosAuthenticatedMenuRouteImport
-      parentRoute: typeof PosAuthenticatedRoute
-    }
     '/pos/_authenticated/orders': {
       id: '/pos/_authenticated/orders'
       path: '/orders'
@@ -264,26 +464,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PosAuthenticatedRegisterRouteImport
       parentRoute: typeof PosAuthenticatedRoute
     }
+    '/pos/_authenticated/support': {
+      id: '/pos/_authenticated/support'
+      path: '/support'
+      fullPath: '/pos/support'
+      preLoaderRoute: typeof PosAuthenticatedSupportRouteImport
+      parentRoute: typeof PosAuthenticatedRoute
+    }
+    '/pos/_authenticated/team': {
+      id: '/pos/_authenticated/team'
+      path: '/team'
+      fullPath: '/pos/team'
+      preLoaderRoute: typeof PosAuthenticatedTeamRouteImport
+      parentRoute: typeof PosAuthenticatedRoute
+    }
   }
 }
 
+interface BrandHandleRouteChildren {
+  BrandHandleCityBranchRoute: typeof BrandHandleCityBranchRoute
+}
+
+const BrandHandleRouteChildren: BrandHandleRouteChildren = {
+  BrandHandleCityBranchRoute: BrandHandleCityBranchRoute,
+}
+
+const BrandHandleRouteWithChildren = BrandHandleRoute._addFileChildren(
+  BrandHandleRouteChildren,
+)
+
+interface AdminAuthenticatedRouteChildren {
+  AdminAuthenticatedIndexRoute: typeof AdminAuthenticatedIndexRoute
+}
+
+const AdminAuthenticatedRouteChildren: AdminAuthenticatedRouteChildren = {
+  AdminAuthenticatedIndexRoute: AdminAuthenticatedIndexRoute,
+}
+
+const AdminAuthenticatedRouteWithChildren =
+  AdminAuthenticatedRoute._addFileChildren(AdminAuthenticatedRouteChildren)
+
 interface PosAuthenticatedRouteChildren {
+  PosAuthenticatedBillingRoute: typeof PosAuthenticatedBillingRoute
+  PosAuthenticatedBranchesRoute: typeof PosAuthenticatedBranchesRoute
+  PosAuthenticatedCatalogRoute: typeof PosAuthenticatedCatalogRoute
   PosAuthenticatedKdsRoute: typeof PosAuthenticatedKdsRoute
   PosAuthenticatedKioskRoute: typeof PosAuthenticatedKioskRoute
-  PosAuthenticatedLedgerRoute: typeof PosAuthenticatedLedgerRoute
-  PosAuthenticatedMenuRoute: typeof PosAuthenticatedMenuRoute
   PosAuthenticatedOrdersRoute: typeof PosAuthenticatedOrdersRoute
   PosAuthenticatedRegisterRoute: typeof PosAuthenticatedRegisterRoute
+  PosAuthenticatedSupportRoute: typeof PosAuthenticatedSupportRoute
+  PosAuthenticatedTeamRoute: typeof PosAuthenticatedTeamRoute
   PosAuthenticatedIndexRoute: typeof PosAuthenticatedIndexRoute
 }
 
 const PosAuthenticatedRouteChildren: PosAuthenticatedRouteChildren = {
+  PosAuthenticatedBillingRoute: PosAuthenticatedBillingRoute,
+  PosAuthenticatedBranchesRoute: PosAuthenticatedBranchesRoute,
+  PosAuthenticatedCatalogRoute: PosAuthenticatedCatalogRoute,
   PosAuthenticatedKdsRoute: PosAuthenticatedKdsRoute,
   PosAuthenticatedKioskRoute: PosAuthenticatedKioskRoute,
-  PosAuthenticatedLedgerRoute: PosAuthenticatedLedgerRoute,
-  PosAuthenticatedMenuRoute: PosAuthenticatedMenuRoute,
   PosAuthenticatedOrdersRoute: PosAuthenticatedOrdersRoute,
   PosAuthenticatedRegisterRoute: PosAuthenticatedRegisterRoute,
+  PosAuthenticatedSupportRoute: PosAuthenticatedSupportRoute,
+  PosAuthenticatedTeamRoute: PosAuthenticatedTeamRoute,
   PosAuthenticatedIndexRoute: PosAuthenticatedIndexRoute,
 }
 
@@ -292,10 +535,16 @@ const PosAuthenticatedRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  BrandHandleRoute: BrandHandleRouteWithChildren,
+  RegisterBrandRoute: RegisterBrandRoute,
+  AccountLoginRoute: AccountLoginRoute,
   AccountLoyaltyRoute: AccountLoyaltyRoute,
+  AccountOrdersRoute: AccountOrdersRoute,
+  AdminAuthenticatedRoute: AdminAuthenticatedRouteWithChildren,
+  AdminLoginRoute: AdminLoginRoute,
+  OrdersOrderIdRoute: OrdersOrderIdRoute,
   PosAuthenticatedRoute: PosAuthenticatedRouteWithChildren,
   PosLoginRoute: PosLoginRoute,
-  RestaurantsRestaurantIdRoute: RestaurantsRestaurantIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

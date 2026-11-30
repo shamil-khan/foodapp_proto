@@ -1,5 +1,7 @@
 import type { Context } from 'hono';
 import type {
+  AdminBrandSummaryDto,
+  BrandBranchSummaryDto,
   BrandStorefrontResponseDto,
   StorefrontBranchDto,
   StorefrontBrandDto,
@@ -107,6 +109,33 @@ export class BrandController {
     return c.json(resolved, 200);
   }
 
+  async listBrandBranches(
+    c: Context<AppEnv>,
+    query: {
+      restaurantId?: string;
+    },
+  ) {
+    const restaurantId = query.restaurantId ?? this.request.restaurantId;
+    if (!restaurantId) {
+      return c.json(
+        {
+          code: 'MISSING_TENANT',
+          error: 'restaurantId is required',
+        },
+        403,
+      );
+    }
+    const branches = await this.queryBus.ask<BrandBranchSummaryDto[]>('ListBrandBranches', {
+      restaurantId,
+    });
+    return c.json(
+      {
+        branches,
+      },
+      200,
+    );
+  }
+
   async createBrandBranch(c: Context<AppEnv>, body: Record<string, unknown>) {
     const restaurantId = (body.restaurantId as string | undefined) ?? this.request.restaurantId;
     if (!restaurantId)
@@ -187,6 +216,21 @@ export class BrandController {
     return c.json(
       {
         success: true as const,
+      },
+      200,
+    );
+  }
+
+  async listBrandsByAdmin(
+    c: Context<AppEnv>,
+    query: {
+      search?: string;
+    },
+  ) {
+    const brands = await this.queryBus.ask<AdminBrandSummaryDto[]>('ListAdminBrands', query);
+    return c.json(
+      {
+        brands,
       },
       200,
     );

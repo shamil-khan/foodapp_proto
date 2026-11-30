@@ -369,3 +369,141 @@ export class ResolveBranchBySlugHandler
       : null;
   }
 }
+
+export interface AdminBrandSummaryDto {
+  readonly id: string;
+  readonly name: string;
+  readonly handle: string;
+  readonly postcodeSector: string;
+  readonly isActiveOverride: boolean;
+  readonly platformFeeRate: string;
+  readonly branchCount: number;
+  readonly createdAt: string;
+}
+
+export interface ListAdminBrandsQuery extends Query<AdminBrandSummaryDto[]> {
+  readonly search?: string;
+}
+
+export class ListAdminBrandsHandler
+  implements QueryHandler<ListAdminBrandsQuery, AdminBrandSummaryDto[]>
+{
+  private readonly readRepo: ReadRepository;
+
+  constructor(readRepo: ReadRepository) {
+    this.readRepo = readRepo;
+  }
+
+  async execute(query: ListAdminBrandsQuery): Promise<AdminBrandSummaryDto[]> {
+    const rCols = RestaurantTable.cols;
+    const builder = sqlSelect(RestaurantTable)
+      .select([
+        rCols.id,
+        rCols.name,
+        rCols.handle,
+        rCols.postcodeSector,
+        rCols.isActiveOverride,
+        rCols.platformFeeRate,
+        rCols.createdAt,
+      ])
+      .activeOnly();
+    if (query.search?.trim()) {
+      builder.whereILike(rCols.name, `%${query.search.trim()}%`);
+    }
+    const brands = await this.readRepo.findMany(builder.orderBy(rCols.createdAt, 'DESC').compile());
+    if (brands.length === 0) return [];
+
+    const bCols = RestaurantBranchTable.cols;
+    const branches = await this.readRepo.findMany(
+      sqlSelect(RestaurantBranchTable)
+        .select([
+          bCols.restaurantId,
+        ])
+        .whereIn(
+          bCols.restaurantId,
+          brands.map((b) => b.id),
+        )
+        .activeOnly()
+        .compile(),
+    );
+    const countMap = new Map<string, number>();
+    for (const br of branches) {
+      countMap.set(br.restaurantId, (countMap.get(br.restaurantId) ?? 0) + 1);
+    }
+
+    return brands.map((b) => ({
+      id: b.id,
+      name: b.name,
+      handle: b.handle,
+      postcodeSector: b.postcodeSector,
+      isActiveOverride: b.isActiveOverride,
+      platformFeeRate: b.platformFeeRate,
+      branchCount: countMap.get(b.id) ?? 0,
+      createdAt: new Date(b.createdAt).toISOString(),
+    }));
+  }
+}
+
+export interface BrandBranchSummaryDto {
+  readonly id: string;
+  readonly restaurantId: string;
+  readonly name: string;
+  readonly branchKey: string;
+  readonly city: string;
+  readonly cityKey: string;
+  readonly kitchenType: KitchenType;
+  readonly postcodeSector: string;
+  readonly streetAddress: string;
+  readonly operationalStatus: OperationalStatus;
+  readonly statusLockedUntil: string | null;
+  readonly supportsDineIn: boolean;
+  readonly supportsTakeaway: boolean;
+  readonly supportsPlatformDelivery: boolean;
+  readonly homePickupPrivacyMode: HomePickupPrivacyMode;
+  readonly menuSelectionMode: string;
+}
+
+export interface ListBrandBranchesQuery extends Query<BrandBranchSummaryDto[]> {
+  readonly restaurantId: string;
+}
+
+export class ListBrandBranchesHandler
+  implements QueryHandler<ListBrandBranchesQuery, BrandBranchSummaryDto[]>
+{
+  private readonly readRepo: ReadRepository;
+
+  constructor(readRepo: ReadRepository) {
+    this.readRepo = readRepo;
+  }
+
+  async execute(query: ListBrandBranchesQuery): Promise<BrandBranchSummaryDto[]> {
+    const bCols = RestaurantBranchTable.cols;
+    const rows = await this.readRepo.findMany(
+      sqlSelect(RestaurantBranchTable)
+        .whereEq(bCols.restaurantId, query.restaurantId)
+        .activeOnly()
+        .orderBy(bCols.city, 'ASC')
+        .orderBy(bCols.name, 'ASC')
+        .compile(),
+    );
+
+    return rows.map((b) => ({
+      id: b.id,
+      restaurantId: b.restaurantId,
+      name: b.name,
+      branchKey: b.branchKey,
+      city: b.city,
+      cityKey: b.cityKey,
+      kitchenType: b.kitchenType as KitchenType,
+      postcodeSector: b.postcodeSector,
+      streetAddress: b.streetAddress,
+      operationalStatus: b.operationalStatus as OperationalStatus,
+      statusLockedUntil: b.statusLockedUntil ? new Date(b.statusLockedUntil).toISOString() : null,
+      supportsDineIn: b.supportsDineIn,
+      supportsTakeaway: b.supportsTakeaway,
+      supportsPlatformDelivery: b.supportsPlatformDelivery,
+      homePickupPrivacyMode: b.homePickupPrivacyMode as HomePickupPrivacyMode,
+      menuSelectionMode: b.menuSelectionMode,
+    }));
+  }
+}

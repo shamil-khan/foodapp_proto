@@ -21,6 +21,7 @@ interface BrandRegisteredEventPayload {
   readonly ownerStaffId: string;
   readonly ownerName: string;
   readonly ownerEmail: string;
+  readonly ownerPhone?: string;
   readonly ownerPasswordHash: string;
 }
 
@@ -141,6 +142,9 @@ export class BrandIamOnboardingHandler {
           id: p.ownerStaffId,
           restaurantId: p.restaurantId,
           email: p.ownerEmail,
+          username: p.ownerEmail.split('@')[0]?.toLowerCase() ?? 'owner',
+          phoneNumber: p.ownerPhone ?? null,
+          phoneVerified: false,
           passwordHash: p.ownerPasswordHash,
           name: p.ownerName,
           role: 'OWNER',

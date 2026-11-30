@@ -13,6 +13,7 @@ export interface BrandRegisteredPayload {
   readonly ownerStaffId: string;
   readonly ownerName: string;
   readonly ownerEmail: string;
+  readonly ownerPhone?: string;
   readonly ownerPasswordHash: string;
 }
 

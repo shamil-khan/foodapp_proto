@@ -40,15 +40,56 @@ export const PosLoginBodySchema = z
       .openapi({
         example: 'pizza-hut',
       }),
-    email: z.email().openapi({
-      example: 'owner@://example.com',
+    identifier: z.string().min(1).optional().openapi({
+      example: 'tom',
+    }),
+    email: z.email().optional().openapi({
+      example: 'tom@pizza-hut.com',
     }),
     password: z.string().min(1).openapi({
       example: 'Password123!',
     }),
     branchId: z.uuid().optional(),
   })
+  .refine((data) => Boolean(data.identifier || data.email), {
+    message: 'Either identifier or email is required',
+  })
   .openapi('PosLoginBody');
+
+export const CustomerPhoneLoginBodySchema = z
+  .object({
+    phoneNumber: z.string().min(7).max(30).openapi({
+      example: '+447700900123',
+    }),
+    name: z.string().min(1).max(100).optional(),
+  })
+  .openapi('CustomerPhoneLoginBody');
+
+export const PlatformAdminLoginBodySchema = z
+  .object({
+    email: z.email().openapi({
+      example: 'john@example.com',
+    }),
+    password: z.string().min(1).openapi({
+      example: 'Admin1234!',
+    }),
+  })
+  .openapi('PlatformAdminLoginBody');
+
+export const CreatePosStaffBodySchema = z
+  .object({
+    restaurantId: z.uuid().optional(),
+    name: z.string().min(2).max(100),
+    username: z
+      .string()
+      .min(2)
+      .max(40)
+      .regex(/^[a-z0-9._-]+$/i, 'Username must be alphanumeric with dots, underscores, or hyphens'),
+    password: z.string().min(6).max(100),
+    branchId: z.uuid(),
+    roleId: z.uuid(),
+  })
+  .openapi('CreatePosStaffBody');
 
 export const SwitchBranchBodySchema = z
   .object({
@@ -832,6 +873,293 @@ export const assignStaffBranchAccessRoute = createRoute({
     },
     409: {
       description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const loginCustomerPhoneRoute = createRoute({
+  method: 'post',
+  path: '/auth/customer/phone-login',
+  tags: [
+    'IAM',
+  ],
+  summary: 'Prototype mobile-number customer login (issues CUSTOMER Bearer JWT)',
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: CustomerPhoneLoginBodySchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Authenticated customer session',
+      content: {
+        'application/json': {
+          schema: z.record(z.string(), z.unknown()),
+        },
+      },
+    },
+    400: {
+      description: 'Invalid mobile number',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const loginPlatformAdminRoute = createRoute({
+  method: 'post',
+  path: '/admin/auth/login',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'Authenticate platform-provisioned PLATFORM_ADMIN staff',
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: PlatformAdminLoginBodySchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Authenticated platform admin session',
+      content: {
+        'application/json': {
+          schema: z.record(z.string(), z.unknown()),
+        },
+      },
+    },
+    400: {
+      description: 'Bad request',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    401: {
+      description: 'Invalid credentials',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Suspended account',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const listPosStaffRoute = createRoute({
+  method: 'get',
+  path: '/pos/staff',
+  tags: [
+    'IAM & Roles',
+  ],
+  summary: 'List active staff members and branch assignments for the brand',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    query: ListRolesQuerySchema,
+  },
+  responses: {
+    200: {
+      description: 'Brand staff list',
+      content: {
+        'application/json': {
+          schema: z.object({
+            staff: z.array(z.record(z.string(), z.unknown())),
+          }),
+        },
+      },
+    },
+    400: {
+      description: 'Bad request',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const createPosStaffRoute = createRoute({
+  method: 'post',
+  path: '/pos/staff',
+  tags: [
+    'IAM & Roles',
+  ],
+  summary: 'Provision a new brand staff member with username and password (no email required)',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: CreatePosStaffBodySchema,
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Staff member created',
+      content: {
+        'application/json': {
+          schema: z.object({
+            staffId: z.uuid(),
+            username: z.string(),
+          }),
+        },
+      },
+    },
+    400: {
+      description: 'Validation error',
+      content: {
+        'application/json': {
+          schema: z.union([
+            ValidationErrorResponseSchema,
+            DomainErrorResponseSchema,
+          ]),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden or privilege escalation denied',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Role not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Username already taken',
       content: {
         'application/json': {
           schema: DomainErrorResponseSchema,

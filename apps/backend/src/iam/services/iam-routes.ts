@@ -5,11 +5,15 @@ import { auth } from '@/iam/infrastructure/better-auth';
 import { requirePermission, requirePosStaff } from '@/iam/services/auth-middleware';
 import {
   assignStaffBranchAccessRoute,
+  createPosStaffRoute,
   createStaffRoleRoute,
   deleteStaffRoleRoute,
   getCurrentActorRoute,
   listAssignablePermissionsRoute,
+  listPosStaffRoute,
   listStaffRolesRoute,
+  loginCustomerPhoneRoute,
+  loginPlatformAdminRoute,
   loginPosStaffRoute,
   logoutPosStaffRoute,
   switchPosBranchRoute,
@@ -19,6 +23,14 @@ import {
 export const iamRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
+
+iamRoutes.openapi(loginCustomerPhoneRoute, (c) =>
+  c.var.di.get('iamController').loginCustomerPhone(c, c.req.valid('json')),
+);
+
+iamRoutes.openapi(loginPlatformAdminRoute, (c) =>
+  c.var.di.get('iamController').loginPlatformAdmin(c, c.req.valid('json')),
+);
 
 // Better Auth handles Global User sessions, Mobile OTP (`/auth/phone-number/*`), and Platform Admin auth
 iamRoutes.on(
@@ -62,8 +74,15 @@ iamRoutes.openapi(deleteStaffRoleRoute, (c) =>
   c.var.di.get('iamController').deleteStaffRole(c, c.req.valid('param')),
 );
 
+iamRoutes.use('/pos/staff', requirePermission('staff:manage'));
 iamRoutes.use('/pos/staff/*', requirePermission('staff:manage'));
 
+iamRoutes.openapi(listPosStaffRoute, (c) =>
+  c.var.di.get('iamController').listPosStaff(c, c.req.valid('query')),
+);
+iamRoutes.openapi(createPosStaffRoute, (c) =>
+  c.var.di.get('iamController').createPosStaff(c, c.req.valid('json')),
+);
 iamRoutes.openapi(assignStaffBranchAccessRoute, (c) =>
   c.var.di
     .get('iamController')

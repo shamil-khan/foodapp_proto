@@ -82,6 +82,7 @@ export interface RegisterBrandCommand
   readonly dropPointConfig?: DropPointConfig | null;
   readonly ownerName: string;
   readonly ownerEmail: string;
+  readonly ownerPhone?: string;
   readonly ownerPassword: string;
 }
 
@@ -282,6 +283,7 @@ export class RegisterBrandHandler
           ownerStaffId,
           ownerName: cmd.ownerName.trim(),
           ownerEmail: cmd.ownerEmail.trim().toLowerCase(),
+          ownerPhone: cmd.ownerPhone?.trim() || undefined,
           ownerPasswordHash: hashStaffPassword(cmd.ownerPassword),
         } satisfies BrandRegisteredPayload,
         metadata: {

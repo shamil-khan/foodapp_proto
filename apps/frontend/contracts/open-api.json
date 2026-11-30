@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "FoodApp UK POS & Storefront API",
+    "title": "FoodApp Multi-Branch POS, Storefront, Billing & Loyalty API",
     "version": "1.0.0",
-    "description": "Multi-tenant UK Restaurant POS, Storefront Catalog, Ordering, and Double-Entry Financial/Loyalty Ledger API."
+    "description": "Multi-branch restaurants, home/cloud kitchens, pricing workflows, per-branch PBAC, JIT Support Tickets, Event-sourced DDD/CQRS modular monolith for storefronts, offline-capable POS terminals, double-entry GBP billing, and multi-scope loyalty."
   },
   "components": {
     "securitySchemes": {
@@ -15,434 +15,1654 @@
       }
     },
     "schemas": {
+      "DomainErrorResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "CustomerPhoneLoginBody": {
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "minLength": 7,
+            "maxLength": 30,
+            "example": "+447700900123"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "phoneNumber"
+        ]
+      },
+      "PlatformAdminLoginBody": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "john@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Admin1234!"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
       "PosLoginResponse": {
         "type": "object",
         "properties": {
-          "success": { "type": "boolean", "enum": [true] },
-          "token": { "type": "string", "description": "HS256 POS shift JWT (12h TTL)" },
-          "staff": { "$ref": "#/components/schemas/PosStaffClaims" }
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "token": {
+            "type": "string"
+          },
+          "staff": {
+            "$ref": "#/components/schemas/PosStaffClaims"
+          }
         },
-        "required": ["success", "token", "staff"]
+        "required": [
+          "success",
+          "token",
+          "staff"
+        ]
       },
       "PosStaffClaims": {
         "type": "object",
         "properties": {
-          "staffId": { "type": "string", "format": "uuid" },
-          "restaurantId": { "type": "string", "format": "uuid" },
-          "role": { "type": "string", "enum": ["OWNER", "ADMIN", "MANAGER", "ORDER_TAKER"] },
-          "name": { "type": "string" },
-          "email": { "type": "string", "format": "email" }
+          "staffId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brandHandle": {
+            "type": "string"
+          },
+          "activeBranchId": {
+            "type": "string"
+          },
+          "activeBranchKey": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "ADMIN",
+              "MANAGER",
+              "ORDER_TAKER"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
+          },
+          "assignedBranches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "branchId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "branchName": {
+                  "type": "string"
+                },
+                "branchKey": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "cityKey": {
+                  "type": "string"
+                },
+                "roleId": {
+                  "type": "string"
+                },
+                "roleName": {
+                  "type": "string"
+                },
+                "isPrimary": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "branchId",
+                "branchName",
+                "branchKey",
+                "city",
+                "cityKey",
+                "roleId",
+                "roleName",
+                "isPrimary"
+              ]
+            }
+          }
         },
-        "required": ["staffId", "restaurantId", "role", "name", "email"]
+        "required": [
+          "staffId",
+          "restaurantId",
+          "brandHandle",
+          "activeBranchId",
+          "activeBranchKey",
+          "roleId",
+          "role",
+          "name",
+          "email",
+          "permissions",
+          "assignedBranches"
+        ]
+      },
+      "Permission": {
+        "type": "string",
+        "enum": [
+          "brand:branches:create",
+          "brand:support:authorize",
+          "branch:settings:manage",
+          "branch:status:manage",
+          "branch:whitelist:manage",
+          "catalog:items:manage",
+          "catalog:price:update",
+          "catalog:price:approve",
+          "pricing:policy:manage",
+          "orders:read",
+          "orders:place",
+          "orders:settle",
+          "orders:discount:apply",
+          "orders:comp:waive",
+          "orders:refund",
+          "ledger:read",
+          "staff:roles:manage",
+          "staff:manage",
+          "storefront:orders:place",
+          "storefront:orders:read",
+          "loyalty:read",
+          "loyalty:redeem",
+          "platform:restaurants:manage",
+          "platform:loyalty:audit",
+          "platform:support:branch-override",
+          "platform:support:catalog-override",
+          "platform:support:billing-settle",
+          "platform:support:loyalty-governance"
+        ]
       },
       "ValidationErrorResponse": {
         "type": "object",
         "properties": {
-          "code": { "type": "string", "enum": ["VALIDATION_ERROR"] },
-          "error": { "type": "string" },
-          "issues": { "type": "array", "items": { "$ref": "#/components/schemas/ValidationIssue" } }
+          "code": {
+            "type": "string",
+            "enum": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValidationIssue"
+            }
+          }
         },
-        "required": ["code", "error", "issues"]
+        "required": [
+          "code",
+          "error",
+          "issues"
+        ]
       },
       "ValidationIssue": {
         "type": "object",
-        "properties": { "path": { "type": "string" }, "message": { "type": "string" } },
-        "required": ["path", "message"]
-      },
-      "DomainErrorResponse": {
-        "type": "object",
-        "properties": { "code": { "type": "string" }, "error": { "type": "string" } },
-        "required": ["error"]
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "message"
+        ]
       },
       "PosLoginBody": {
         "type": "object",
         "properties": {
-          "email": { "type": "string", "format": "email", "example": "manager@spicegarden.co.uk" },
-          "password": { "type": "string", "minLength": 1, "example": "ShiftPass123!" }
+          "brandHandle": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 63,
+            "pattern": "^[a-z0-9-]+$/i",
+            "example": "pizza-hut"
+          },
+          "identifier": {
+            "type": "string",
+            "minLength": 1,
+            "example": "tom"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "tom@pizza-hut.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Password123!"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          }
         },
-        "required": ["email", "password"]
+        "required": [
+          "brandHandle",
+          "password"
+        ]
+      },
+      "SwitchBranchBody": {
+        "type": "object",
+        "properties": {
+          "targetBranchId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "targetBranchId"
+        ]
       },
       "SuccessFlagResponse": {
         "type": "object",
-        "properties": { "success": { "type": "boolean", "enum": [true] } },
-        "required": ["success"]
-      },
-      "GetCurrentActorResponse": {
-        "type": "object",
-        "properties": { "actor": { "$ref": "#/components/schemas/ActiveActorProfile" } },
-        "required": ["actor"]
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "success"
+        ]
       },
       "ActiveActorProfile": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "source": { "type": "string", "enum": ["GLOBAL_USER", "POS_STAFF", "SYSTEM"] },
-          "name": { "type": "string" },
-          "email": { "type": "string", "format": "email" },
-          "role": { "type": "string" },
-          "restaurantId": { "type": "string", "format": "uuid" }
-        },
-        "required": ["id", "source", "name", "email", "role"]
-      },
-      "ListRestaurantsResponse": {
-        "type": "object",
-        "properties": {
-          "restaurants": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/StorefrontRestaurant" }
-          }
-        },
-        "required": ["restaurants"]
-      },
-      "StorefrontRestaurant": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "name": { "type": "string" },
-          "postcodeSector": { "type": "string", "example": "E1 6" },
-          "foodHygieneRating": { "type": ["integer", "null"] },
-          "averagePrepTimeMinutes": { "type": "integer" },
-          "branding": {
-            "type": ["object", "null"],
-            "properties": {
-              "templateId": { "type": "string" },
-              "primaryColor": { "type": "string" },
-              "bannerUrl": { "type": ["string", "null"] }
-            },
-            "required": ["templateId", "primaryColor", "bannerUrl"]
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "postcodeSector",
-          "foodHygieneRating",
-          "averagePrepTimeMinutes",
-          "branding"
-        ]
-      },
-      "CompiledMenuSnapshot": {
-        "type": "object",
-        "properties": {
-          "restaurantId": { "type": "string", "format": "uuid" },
-          "restaurantName": { "type": "string" },
-          "postcodeSector": { "type": "string" },
-          "versionHash": { "type": "string" },
-          "generatedAt": { "type": "string" },
-          "categories": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/SnapshotCategory" }
-          }
-        },
-        "required": [
-          "restaurantId",
-          "restaurantName",
-          "postcodeSector",
-          "versionHash",
-          "generatedAt",
-          "categories"
-        ]
-      },
-      "SnapshotCategory": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "name": { "type": "string" },
-          "sortWeight": { "type": "integer" },
-          "items": { "type": "array", "items": { "$ref": "#/components/schemas/SnapshotMenuItem" } }
-        },
-        "required": ["id", "name", "sortWeight", "items"]
-      },
-      "SnapshotMenuItem": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "name": { "type": "string" },
-          "description": { "type": ["string", "null"] },
-          "basePrice": { "type": "number" },
-          "vatRate": { "type": "number" },
-          "allergenFlags": { "type": "array", "items": { "type": "string" } },
-          "kdsTarget": {
+          "id": {
             "type": "string",
-            "enum": ["KITCHEN_SCREEN", "BAR_PRINTER", "PASTRY_STATION"]
+            "format": "uuid"
           },
-          "imageUrl": { "type": ["string", "null"] },
-          "modifiers": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "ANONYMOUS",
+              "CUSTOMER",
+              "POS_STAFF",
+              "PLATFORM_STAFF"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string"
+          },
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "permissions": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/SnapshotModifier" }
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
           }
         },
         "required": [
           "id",
+          "source",
+          "name",
+          "email",
+          "role",
+          "permissions"
+        ]
+      },
+      "TenantPermission": {
+        "type": "string",
+        "enum": [
+          "brand:branches:create",
+          "brand:support:authorize",
+          "branch:settings:manage",
+          "branch:status:manage",
+          "branch:whitelist:manage",
+          "catalog:items:manage",
+          "catalog:price:update",
+          "catalog:price:approve",
+          "pricing:policy:manage",
+          "orders:read",
+          "orders:place",
+          "orders:settle",
+          "orders:discount:apply",
+          "orders:comp:waive",
+          "orders:refund",
+          "ledger:read",
+          "staff:roles:manage",
+          "staff:manage"
+        ]
+      },
+      "StaffRoleItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isSystemRole": {
+            "type": "boolean"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantPermission"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "restaurantId",
           "name",
           "description",
-          "basePrice",
-          "vatRate",
-          "allergenFlags",
-          "kdsTarget",
-          "imageUrl",
-          "modifiers"
+          "isSystemRole",
+          "permissions"
         ]
       },
-      "SnapshotModifier": {
+      "CreateStaffRoleBody": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "name": { "type": "string" },
-          "extraPrice": { "type": "number" }
-        },
-        "required": ["id", "name", "extraPrice"]
-      },
-      "UpdateMenuItemPriceResponse": {
-        "type": "object",
-        "properties": {
-          "success": { "type": "boolean", "enum": [true] },
-          "menuItemId": { "type": "string", "format": "uuid" }
-        },
-        "required": ["success", "menuItemId"]
-      },
-      "UpdateMenuItemPriceBody": {
-        "type": "object",
-        "properties": {
-          "newBasePrice": { "type": "number", "minimum": 0, "example": 12.99 },
-          "expectedRowVersion": { "type": "integer", "minimum": 1, "example": 1 }
-        },
-        "required": ["newBasePrice", "expectedRowVersion"]
-      },
-      "ListPosOrdersResponse": {
-        "type": "object",
-        "properties": {
-          "orders": { "type": "array", "items": { "$ref": "#/components/schemas/PosOrderSummary" } }
-        },
-        "required": ["orders"]
-      },
-      "PosOrderSummary": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "restaurantId": { "type": "string", "format": "uuid" },
-          "diningTableId": { "type": ["string", "null"], "format": "uuid" },
-          "orderSource": { "type": "string" },
-          "paymentMethod": { "type": "string" },
-          "subtotal": { "type": "string" },
-          "vatTotal": { "type": "string" },
-          "tipAmount": { "type": "string" },
-          "totalAmount": { "type": "string" },
-          "rowVersion": { "type": "integer" },
-          "latestMilestone": { "type": "string" },
-          "createdAt": { "type": "string" }
-        },
-        "required": [
-          "id",
-          "restaurantId",
-          "diningTableId",
-          "orderSource",
-          "paymentMethod",
-          "subtotal",
-          "vatTotal",
-          "tipAmount",
-          "totalAmount",
-          "rowVersion",
-          "latestMilestone",
-          "createdAt"
-        ]
-      },
-      "PlacePosOrderResponse": {
-        "type": "object",
-        "properties": {
-          "orderId": { "type": "string", "format": "uuid" },
-          "kdsTickets": { "$ref": "#/components/schemas/KdsTicketOutput" }
-        },
-        "required": ["orderId", "kdsTickets"]
-      },
-      "KdsTicketOutput": {
-        "type": "object",
-        "properties": {
-          "orderId": { "type": "string", "format": "uuid" },
-          "tableId": { "type": "string", "format": "uuid" },
-          "stationSlips": {
-            "type": "object",
-            "properties": {
-              "KITCHEN_SCREEN": {
-                "type": "array",
-                "items": { "$ref": "#/components/schemas/KdsStationSlip" }
-              },
-              "BAR_PRINTER": {
-                "type": "array",
-                "items": { "$ref": "#/components/schemas/KdsStationSlip" }
-              },
-              "PASTRY_STATION": {
-                "type": "array",
-                "items": { "$ref": "#/components/schemas/KdsStationSlip" }
-              }
-            },
-            "required": ["KITCHEN_SCREEN", "BAR_PRINTER", "PASTRY_STATION"]
-          }
-        },
-        "required": ["orderId", "stationSlips"]
-      },
-      "KdsStationSlip": {
-        "type": "object",
-        "properties": {
-          "itemName": { "type": "string" },
-          "qty": { "type": "integer" },
-          "mods": { "type": "array", "items": { "type": "string" } }
-        },
-        "required": ["itemName", "qty", "mods"]
-      },
-      "PlacePosOrderBody": {
-        "type": "object",
-        "properties": {
-          "clientOrderId": { "type": "string" },
-          "restaurantId": { "type": "string", "format": "uuid" },
-          "diningTableId": { "type": "string", "format": "uuid" },
-          "customerId": { "type": "string", "format": "uuid" },
-          "orderSource": {
+          "restaurantId": {
             "type": "string",
-            "enum": ["DINE_IN", "TAKEAWAY", "DELIVERY", "QR_TABLE"],
-            "default": "DINE_IN"
+            "format": "uuid"
           },
-          "items": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 50,
+            "example": "EVENING_FLOOR_LEAD"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "permissions": {
             "type": "array",
-            "items": { "$ref": "#/components/schemas/OrderLineInput" },
+            "items": {
+              "$ref": "#/components/schemas/TenantPermission"
+            },
             "minItems": 1
           }
         },
-        "required": ["items"]
+        "required": [
+          "name",
+          "permissions"
+        ]
+      },
+      "UpdateStaffRoleBody": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 50
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 255
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantPermission"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "permissions"
+        ]
+      },
+      "CreatePosStaffBody": {
+        "type": "object",
+        "properties": {
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "username": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 40,
+            "pattern": "^[a-z0-9._-]+$/i"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 100
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "name",
+          "username",
+          "password",
+          "branchId",
+          "roleId"
+        ]
+      },
+      "AssignStaffBranchAccessBody": {
+        "type": "object",
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "directPermissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantPermission"
+            }
+          },
+          "directRules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DirectPermissionRule"
+            }
+          },
+          "isPrimary": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "roleId"
+        ]
+      },
+      "DirectPermissionRule": {
+        "type": "object",
+        "properties": {
+          "permission": {
+            "$ref": "#/components/schemas/TenantPermission"
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "ALLOW",
+              "DENY"
+            ],
+            "default": "ALLOW"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "validFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "permission"
+        ]
+      },
+      "CreateSupportTicketBody": {
+        "type": "object",
+        "properties": {
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "assignedPlatformUserId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "scopePermission": {
+            "$ref": "#/components/schemas/PlatformSupportScope"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          },
+          "attachmentUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri"
+          },
+          "attachmentNote": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
+          },
+          "expiresInHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24,
+            "default": 4
+          }
+        },
+        "required": [
+          "scopePermission",
+          "reason"
+        ]
+      },
+      "PlatformSupportScope": {
+        "type": "string",
+        "enum": [
+          "platform:support:branch-override",
+          "platform:support:catalog-override",
+          "platform:support:billing-settle",
+          "platform:support:loyalty-governance"
+        ]
+      },
+      "StorefrontBrand": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "logoUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "foodHygieneRating": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "branding": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "templateId": {
+                "type": "string"
+              },
+              "primaryColor": {
+                "type": "string"
+              },
+              "bannerUrl": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "galleryImages": {}
+            },
+            "required": [
+              "templateId",
+              "primaryColor",
+              "bannerUrl"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "handle",
+          "logoUrl",
+          "description",
+          "foodHygieneRating",
+          "branding"
+        ]
+      },
+      "RegisterBrandBody": {
+        "type": "object",
+        "properties": {
+          "brandName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "handle": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 63,
+            "pattern": "^[a-z0-9-]+$/i"
+          },
+          "logoUrl": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "kitchenType": {
+            "type": "string",
+            "enum": [
+              "RESTAURANT_BRANCH",
+              "HOME_KITCHEN",
+              "CLOUD_KITCHEN"
+            ]
+          },
+          "isMultiBranchEnterprise": {
+            "type": "boolean"
+          },
+          "branchName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "branchKey": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 63
+          },
+          "city": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "postcodeSector": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 20
+          },
+          "streetAddress": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 255
+          },
+          "areaLocality": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "contactPersonName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "contactPersonPhone": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 30
+          },
+          "contactPersonEmail": {
+            "type": "string",
+            "format": "email"
+          },
+          "supportsDineIn": {
+            "type": "boolean"
+          },
+          "supportsTakeaway": {
+            "type": "boolean"
+          },
+          "supportsPlatformDelivery": {
+            "type": "boolean"
+          },
+          "dropPointConfig": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "label": {
+                "type": "string",
+                "minLength": 2
+              },
+              "areaLocality": {
+                "type": "string"
+              },
+              "instructions": {
+                "type": "string"
+              },
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "label"
+            ]
+          },
+          "ownerName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "ownerEmail": {
+            "type": "string",
+            "format": "email"
+          },
+          "ownerPhone": {
+            "type": "string",
+            "minLength": 7,
+            "maxLength": 30
+          },
+          "ownerPassword": {
+            "type": "string",
+            "minLength": 8
+          }
+        },
+        "required": [
+          "brandName",
+          "handle",
+          "kitchenType",
+          "branchName",
+          "city",
+          "postcodeSector",
+          "streetAddress",
+          "contactPersonName",
+          "contactPersonPhone",
+          "ownerName",
+          "ownerEmail",
+          "ownerPassword"
+        ]
+      },
+      "CreateBranchBody": {
+        "type": "object",
+        "properties": {
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "branchKey": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 63
+          },
+          "city": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "kitchenType": {
+            "type": "string",
+            "enum": [
+              "RESTAURANT_BRANCH",
+              "HOME_KITCHEN",
+              "CLOUD_KITCHEN"
+            ],
+            "default": "RESTAURANT_BRANCH"
+          },
+          "postcodeSector": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 20
+          },
+          "streetAddress": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 255
+          },
+          "areaLocality": {
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "contactPersonName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "contactPersonPhone": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 30
+          },
+          "contactPersonEmail": {
+            "type": "string",
+            "format": "email"
+          },
+          "supportsDineIn": {
+            "type": "boolean"
+          },
+          "supportsTakeaway": {
+            "type": "boolean"
+          },
+          "supportsPlatformDelivery": {
+            "type": "boolean"
+          },
+          "menuSelectionMode": {
+            "type": "string",
+            "enum": [
+              "ALL_BRAND_ITEMS",
+              "SELECTED_ITEMS_ONLY"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "city",
+          "postcodeSector",
+          "streetAddress",
+          "contactPersonName",
+          "contactPersonPhone"
+        ]
+      },
+      "UpsertCartBody": {
+        "type": "object",
+        "properties": {
+          "orderSource": {
+            "type": "string",
+            "enum": [
+              "DINE_IN",
+              "TAKEAWAY",
+              "ONLINE_DELIVERY",
+              "POS"
+            ],
+            "default": "ONLINE_DELIVERY"
+          },
+          "promoCode": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "mergeWithExisting": {
+            "type": "boolean"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineInput"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
       },
       "OrderLineInput": {
         "type": "object",
         "properties": {
-          "menuItemId": { "type": "string", "format": "uuid" },
-          "quantity": { "type": "integer", "minimum": 1 },
-          "modifierIds": { "type": "array", "items": { "type": "string", "format": "uuid" } }
+          "menuItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "modifierIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
         },
-        "required": ["menuItemId", "quantity"]
+        "required": [
+          "menuItemId",
+          "quantity"
+        ]
       },
-      "SettlePosOrderResponse": {
+      "PreviewOrderBody": {
         "type": "object",
         "properties": {
-          "success": { "type": "boolean", "enum": [true] },
-          "orderId": { "type": "string", "format": "uuid" }
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderSource": {
+            "type": "string",
+            "enum": [
+              "DINE_IN",
+              "TAKEAWAY",
+              "ONLINE_DELIVERY",
+              "POS"
+            ],
+            "default": "ONLINE_DELIVERY"
+          },
+          "promoCode": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineInput"
+            },
+            "minItems": 1
+          }
         },
-        "required": ["success", "orderId"]
+        "required": [
+          "branchId",
+          "items"
+        ]
+      },
+      "CheckoutOrderBody": {
+        "type": "object",
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderSource": {
+            "type": "string",
+            "enum": [
+              "DINE_IN",
+              "TAKEAWAY",
+              "ONLINE_DELIVERY",
+              "POS"
+            ],
+            "default": "ONLINE_DELIVERY"
+          },
+          "paymentMode": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "COD",
+              "CARD_TERMINAL",
+              "ONLINE_GATEWAY",
+              "LOYALTY_POINTS"
+            ]
+          },
+          "paymentToken": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "promoCode": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "loyaltyPointsToRedeem": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "loyaltyWalletScope": {
+            "type": "string",
+            "enum": [
+              "PLATFORM",
+              "MERCHANT"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineInput"
+            }
+          }
+        },
+        "required": [
+          "branchId",
+          "paymentMode"
+        ]
+      },
+      "TransitionOrderBody": {
+        "type": "object",
+        "properties": {
+          "toStatus": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "PACKING",
+              "READY_FOR_PICKUP",
+              "OUT_FOR_DELIVERY",
+              "COMPLETED",
+              "CANCELLED",
+              "REJECTED"
+            ]
+          },
+          "expectedRowVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 255
+          }
+        },
+        "required": [
+          "toStatus"
+        ]
+      },
+      "PlacePosOrderBody": {
+        "type": "object",
+        "properties": {
+          "clientOrderId": {
+            "type": "string"
+          },
+          "restaurantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "diningTableId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderSource": {
+            "type": "string",
+            "enum": [
+              "DINE_IN",
+              "TAKEAWAY",
+              "ONLINE_DELIVERY",
+              "POS"
+            ],
+            "default": "DINE_IN"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineInput"
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "items"
+        ]
       },
       "SettlePosOrderBody": {
         "type": "object",
         "properties": {
-          "paymentMethod": { "type": "string", "enum": ["CASH", "CARD_TERMINAL", "ONLINE_STRIPE"] },
-          "tipAmount": { "type": "number", "minimum": 0, "default": 0 }
-        },
-        "required": ["paymentMethod"]
-      },
-      "GetRestaurantLedgerResponse": {
-        "type": "object",
-        "properties": {
-          "entries": { "type": "array", "items": { "$ref": "#/components/schemas/LedgerEntry" } }
-        },
-        "required": ["entries"]
-      },
-      "LedgerEntry": {
-        "type": "object",
-        "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "orderId": { "type": ["string", "null"], "format": "uuid" },
-          "entityName": { "type": "string" },
-          "creditAmount": { "type": "string" },
-          "debitAmount": { "type": "string" },
-          "description": { "type": ["string", "null"] },
-          "createdAt": { "type": "string" }
-        },
-        "required": [
-          "id",
-          "orderId",
-          "entityName",
-          "creditAmount",
-          "debitAmount",
-          "description",
-          "createdAt"
-        ]
-      },
-      "GetUserLoyaltyBalanceResponse": {
-        "type": "object",
-        "properties": {
-          "totalPoints": { "type": "integer" },
-          "history": {
-            "type": "array",
-            "items": { "$ref": "#/components/schemas/LoyaltyTransaction" }
+          "paymentMethod": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "COD",
+              "CARD_TERMINAL",
+              "ONLINE_GATEWAY",
+              "LOYALTY_POINTS"
+            ]
+          },
+          "tipAmount": {
+            "type": "number",
+            "minimum": 0,
+            "default": 0
+          },
+          "expectedRowVersion": {
+            "type": "integer",
+            "minimum": 1
           }
         },
-        "required": ["totalPoints", "history"]
+        "required": [
+          "paymentMethod"
+        ]
       },
-      "LoyaltyTransaction": {
+      "SyncPosOrdersBody": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "restaurantId": { "type": ["string", "null"], "format": "uuid" },
-          "orderId": { "type": ["string", "null"], "format": "uuid" },
-          "txType": { "type": "string", "enum": ["EARNED", "REDEEMED"] },
-          "pointsDelta": { "type": "integer" },
-          "createdAt": { "type": "string" }
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clientOrderId": {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 80
+                },
+                "posTerminalId": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 40
+                },
+                "posReceiptNumber": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 40
+                },
+                "occurredAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "orderSource": {
+                  "type": "string",
+                  "enum": [
+                    "DINE_IN",
+                    "TAKEAWAY",
+                    "ONLINE_DELIVERY",
+                    "POS"
+                  ],
+                  "default": "POS"
+                },
+                "paymentMethod": {
+                  "type": "string",
+                  "enum": [
+                    "CASH",
+                    "COD",
+                    "CARD_TERMINAL",
+                    "ONLINE_GATEWAY",
+                    "LOYALTY_POINTS"
+                  ]
+                },
+                "diningTableId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "customerId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "tipAmountGbp": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderLineInput"
+                  },
+                  "minItems": 1
+                }
+              },
+              "required": [
+                "clientOrderId",
+                "posTerminalId",
+                "posReceiptNumber",
+                "occurredAt",
+                "paymentMethod",
+                "items"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 50
+          }
         },
-        "required": ["id", "restaurantId", "orderId", "txType", "pointsDelta", "createdAt"]
-      },
-      "RedeemLoyaltyPointsResponse": {
-        "type": "object",
-        "properties": { "remainingBalance": { "type": "integer" } },
-        "required": ["remainingBalance"]
-      },
-      "RedeemLoyaltyPointsBody": {
-        "type": "object",
-        "properties": {
-          "restaurantId": { "type": "string", "format": "uuid" },
-          "orderId": { "type": "string", "format": "uuid" },
-          "pointsToRedeem": { "type": "integer", "minimum": 1, "example": 250 }
-        },
-        "required": ["pointsToRedeem"]
+        "required": [
+          "orders"
+        ]
       },
       "HealthResponse": {
         "type": "object",
         "properties": {
-          "status": { "type": "string", "enum": ["ok"] },
-          "service": { "type": "string", "enum": ["foodapp-backend"] },
-          "datetime": { "type": "string" }
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          },
+          "service": {
+            "type": "string",
+            "enum": [
+              "foodapp-backend"
+            ]
+          },
+          "datetime": {
+            "type": "string"
+          }
         },
-        "required": ["status", "service", "datetime"]
+        "required": [
+          "status",
+          "service",
+          "datetime"
+        ]
       }
     },
     "parameters": {}
   },
   "paths": {
-    "/api/pos/auth/login": {
+    "/api/auth/customer/phone-login": {
       "post": {
-        "tags": ["Identity"],
-        "summary": "Authenticate POS tenant staff and issue 12-hour shift JWT",
+        "tags": [
+          "IAM"
+        ],
+        "summary": "Prototype mobile-number customer login (issues CUSTOMER Bearer JWT)",
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/PosLoginBody" } }
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhoneLoginBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated customer session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid mobile number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/auth/login": {
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Authenticate platform-provisioned PLATFORM_ADMIN staff",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformAdminLoginBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated platform admin session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Suspended account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/auth/login": {
+      "post": {
+        "tags": [
+          "IAM"
+        ],
+        "summary": "Authenticate POS staff by brand handle and issue 12h shift JWT + assigned branches",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosLoginBody"
+              }
+            }
           }
         },
         "responses": {
           "200": {
             "description": "Authenticated POS staff session",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/PosLoginResponse" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosLoginResponse"
+                }
+              }
             }
           },
           "400": {
-            "description": "Validation error",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/ValidationErrorResponse" }
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
               }
             }
           },
           "401": {
-            "description": "Invalid POS staff credentials",
+            "description": "Invalid credentials",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Tenant suspended or no branch assigned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/auth/switch-branch": {
+      "post": {
+        "tags": [
+          "IAM"
+        ],
+        "summary": "Switch active branch on the single POS shift cookie and refresh branch permissions",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchBranchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Switched branch session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosLoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Target branch not assigned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           }
@@ -451,15 +1671,23 @@
     },
     "/api/pos/auth/logout": {
       "post": {
-        "tags": ["Identity"],
+        "tags": [
+          "IAM"
+        ],
         "summary": "Clear POS staff shift cookie session",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Shift session cleared",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/SuccessFlagResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
               }
             }
           }
@@ -468,15 +1696,31 @@
     },
     "/api/me": {
       "get": {
-        "tags": ["Identity"],
-        "summary": "Get currently authenticated actor (Better Auth Global User or POS Staff JWT)",
-        "security": [{ "bearerAuth": [] }],
+        "tags": [
+          "IAM"
+        ],
+        "summary": "Get currently authenticated actor, active branchId, and effective permissions",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Active actor profile",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/GetCurrentActorResponse" }
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "actor": {
+                      "$ref": "#/components/schemas/ActiveActorProfile"
+                    }
+                  },
+                  "required": [
+                    "actor"
+                  ]
+                }
               }
             }
           },
@@ -484,49 +1728,662 @@
             "description": "Not authenticated",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           }
         }
       }
     },
-    "/api/restaurants": {
+    "/api/pos/roles/rights": {
       "get": {
-        "tags": ["Catalog"],
-        "summary": "List active storefront restaurants (optionally filtered by UK postcode sector)",
+        "tags": [
+          "IAM & Roles"
+        ],
+        "summary": "List all system-defined tenant rights and grouped catalog metadata",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Available tenant rights and catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rights": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TenantPermission"
+                      }
+                    },
+                    "catalog": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "rights",
+                    "catalog"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing staff:roles:manage right",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/roles": {
+      "get": {
+        "tags": [
+          "IAM & Roles"
+        ],
+        "summary": "List predefined and custom roles for a brand",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
-            "schema": { "type": ["integer", "null"], "minimum": 0, "example": 0 },
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
             "required": false,
-            "name": "skip",
-            "in": "query"
-          },
-          {
-            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "example": 20 },
-            "required": false,
-            "name": "take",
-            "in": "query"
-          },
-          {
-            "schema": { "type": "string", "example": "SW1A" },
-            "required": false,
-            "name": "postcodeSector",
-            "in": "query"
-          },
-          {
-            "schema": { "type": "string", "example": "Curry" },
-            "required": false,
-            "name": "search",
+            "name": "restaurantId",
             "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "Active restaurants matching filters",
+            "description": "Brand roles with rights",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/ListRestaurantsResponse" }
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "roles": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StaffRoleItem"
+                      }
+                    }
+                  },
+                  "required": [
+                    "roles"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "IAM & Roles"
+        ],
+        "summary": "Create a custom role (rights cannot exceed actor permissions)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffRoleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Custom role created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "roleId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TenantPermission"
+                      }
+                    }
+                  },
+                  "required": [
+                    "roleId",
+                    "name",
+                    "permissions"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or privilege escalation denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Role exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/roles/{roleId}": {
+      "patch": {
+        "tags": [
+          "IAM & Roles"
+        ],
+        "summary": "Update custom role (predefined system roles are immutable)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "roleId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateStaffRoleBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Role updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "System role locked or privilege escalation denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Role not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "IAM & Roles"
+        ],
+        "summary": "Soft-delete a custom role (predefined system roles are immutable)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "roleId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Role deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "System role locked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Role not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Role in use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/staff": {
+      "get": {
+        "tags": [
+          "IAM & Roles"
+        ],
+        "summary": "List active staff members and branch assignments for the brand",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "restaurantId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Brand staff list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staff": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "staff"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "IAM & Roles"
+        ],
+        "summary": "Provision a new brand staff member with username and password (no email required)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePosStaffBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Staff member created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staffId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "username": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "staffId",
+                    "username"
+                  ]
+                }
               }
             }
           },
@@ -534,61 +2391,1868 @@
             "description": "Validation error",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/ValidationErrorResponse" }
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or privilege escalation denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Role not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Username already taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           }
         }
       }
     },
-    "/api/restaurants/{restaurantId}/menu": {
-      "get": {
-        "tags": ["Catalog"],
-        "summary": "Fetch compiled menu snapshot for a restaurant",
+    "/api/pos/staff/{staffId}/branch-access": {
+      "patch": {
+        "tags": [
+          "IAM & Roles"
+        ],
+        "summary": "Assign a role and optional ALLOW/DENY direct rules to a staff member on a branch",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
             "required": true,
+            "name": "staffId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignStaffBranchAccessBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Staff branch access updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or privilege escalation denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Staff or role not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/support-tickets": {
+      "post": {
+        "tags": [
+          "Brand Support Authorization"
+        ],
+        "summary": "Create and approve a time-bound JIT support ticket (with optional catalog menu photo/note)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSupportTicketBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Approved JIT support ticket created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticketId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "APPROVED"
+                      ]
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "ticketId",
+                    "status",
+                    "expiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Brand Support Authorization"
+        ],
+        "summary": "List JIT support tickets for the active brand",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
             "name": "restaurantId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Brand JIT support tickets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tickets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "tickets"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/support-tickets/{ticketId}/revoke": {
+      "patch": {
+        "tags": [
+          "Brand Support Authorization"
+        ],
+        "summary": "Immediately revoke an active JIT support ticket",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "ticketId",
             "in": "path"
           }
         ],
         "responses": {
           "200": {
-            "description": "Compiled menu snapshot",
+            "description": "Support ticket revoked",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/CompiledMenuSnapshot" }
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
               }
             }
           },
           "400": {
-            "description": "Invalid restaurantId UUID",
+            "description": "Validation or domain error",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/ValidationErrorResponse" }
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           },
           "404": {
-            "description": "Restaurant menu not found",
+            "description": "Ticket not found",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           }
         }
       }
     },
-    "/api/restaurants/items/{itemId}/price": {
-      "patch": {
-        "tags": ["Catalog"],
-        "summary": "Update menu item base price with optimistic concurrency check (POS Staff)",
-        "security": [{ "bearerAuth": [] }],
+    "/api/brands": {
+      "get": {
+        "tags": [
+          "Brands"
+        ],
+        "summary": "List active storefront brands",
         "parameters": [
           {
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "example": 0
+            },
+            "required": false,
+            "name": "skip",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "example": 20
+            },
+            "required": false,
+            "name": "take",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active brands",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brands": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StorefrontBrand"
+                      }
+                    }
+                  },
+                  "required": [
+                    "brands"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/register": {
+      "post": {
+        "tags": [
+          "Brands"
+        ],
+        "summary": "Self-service seller registration for home kitchen, cloud kitchen, or restaurant brand",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterBrandBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Brand and initial branch registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Handle already taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand}": {
+      "get": {
+        "tags": [
+          "Brands"
+        ],
+        "summary": "Resolve single-location kitchen/restaurant or multi-branch city tree by brand handle",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 63,
+              "example": "pizza-hut"
+            },
+            "required": true,
+            "name": "brand",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resolved brand storefront",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Brand not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/brands/{brand}/{city}/{branch}": {
+      "get": {
+        "tags": [
+          "Brands"
+        ],
+        "summary": "Resolve specific branch by brand handle, city, and branch slug",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 63,
+              "example": "pizza-hut"
+            },
+            "required": true,
+            "name": "brand",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 63,
+              "example": "bristol"
+            },
+            "required": true,
+            "name": "city",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 63,
+              "example": "clifton"
+            },
+            "required": true,
+            "name": "branch",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resolved branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/brands/branches": {
+      "get": {
+        "tags": [
+          "POS Brands & Branches"
+        ],
+        "summary": "List all active branches for the active brand",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "restaurantId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Brand branches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "branches": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "branches"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "POS Brands & Branches"
+        ],
+        "summary": "Create a new branch under the active brand",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBranchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Branch created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate branch key in city",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/brands/branches/{branchId}/status": {
+      "patch": {
+        "tags": [
+          "POS Brands & Branches"
+        ],
+        "summary": "Update branch daily status (BUSY_PAUSED locks changes for 1 hour)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "branchId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "operationalStatus": {
+                    "type": "string",
+                    "enum": [
+                      "OPEN",
+                      "BUSY_PAUSED",
+                      "CLOSED",
+                      "HOLIDAY"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "operationalStatus"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "1-hour BUSY_PAUSED cooldown active",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/brands/branches/{branchId}/settings": {
+      "patch": {
+        "tags": [
+          "POS Brands & Branches"
+        ],
+        "summary": "Update branch fulfillment flags, schedule, drop point, privacy mode, or menu mode",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "branchId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "supportsDineIn": {
+                    "type": "boolean"
+                  },
+                  "supportsTakeaway": {
+                    "type": "boolean"
+                  },
+                  "supportsPlatformDelivery": {
+                    "type": "boolean"
+                  },
+                  "homePickupPrivacyMode": {
+                    "type": "string",
+                    "enum": [
+                      "ORDER_ACCEPTANCE",
+                      "WHITELIST"
+                    ]
+                  },
+                  "dropPointConfig": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 2
+                      },
+                      "areaLocality": {
+                        "type": "string"
+                      },
+                      "instructions": {
+                        "type": "string"
+                      },
+                      "latitude": {
+                        "type": "number"
+                      },
+                      "longitude": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "label"
+                    ]
+                  },
+                  "menuSelectionMode": {
+                    "type": "string",
+                    "enum": [
+                      "ALL_BRAND_ITEMS",
+                      "SELECTED_ITEMS_ONLY"
+                    ]
+                  },
+                  "scheduleConfig": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  },
+                  "contactPersonName": {
+                    "type": "string"
+                  },
+                  "contactPersonPhone": {
+                    "type": "string"
+                  },
+                  "contactPersonEmail": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "email"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Settings updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/brands/branches/{branchId}/whitelist": {
+      "post": {
+        "tags": [
+          "POS Brands & Branches"
+        ],
+        "summary": "Approve or reject a customer for home-kitchen walk-in takeaway",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "branchId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "customerUserId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "APPROVED",
+                      "REJECTED"
+                    ]
+                  }
+                },
+                "required": [
+                  "customerUserId",
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Whitelist decision saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/brands": {
+      "get": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "List all active and suspended brands for platform oversight (PLATFORM_ADMIN only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "search",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All platform brands",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "brands": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "brands"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Provision a new brand and initial branch (PLATFORM_ADMIN only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterBrandBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Brand provisioned",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Handle taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/brands/{restaurantId}/status": {
+      "patch": {
+        "tags": [
+          "Platform Admin"
+        ],
+        "summary": "Activate or suspend a brand tenant (PLATFORM_ADMIN only)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "restaurantId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isActive": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "isActive"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Status updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalog/branches/{branchId}/menu": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Fetch compiled branch menu snapshot with optional ingredient hashtag filter (?tag=#cheese)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "branchId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "tag",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Compiled branch menu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch menu not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/catalog/categories": {
+      "get": {
+        "tags": [
+          "POS Catalog & Pricing"
+        ],
+        "summary": "List active menu categories for the active brand",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "restaurantId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Brand categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "categories"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/catalog/pricing-policy": {
+      "put": {
+        "tags": [
+          "POS Catalog & Pricing"
+        ],
+        "summary": "Configure brand-wide or branch-level pricing workflow and POS floor discount/comp caps",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "restaurantId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "branchId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "menuPricingMode": {
+                    "type": "string",
+                    "enum": [
+                      "CENTRAL_LOCKED",
+                      "BRANCH_DIRECT",
+                      "BRANCH_APPROVAL_REQUIRED",
+                      "THRESHOLD_HYBRID"
+                    ]
+                  },
+                  "maxDirectPriceDeltaPercent": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "allowBranchLocalItems": {
+                    "type": "boolean"
+                  },
+                  "maxDirectOrderDiscountPercent": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "allowFullCompWaiveOff": {
+                    "type": "boolean"
+                  },
+                  "requireReasonForCompOrDiscount": {
+                    "type": "boolean"
+                  },
+                  "maxDirectRefundAmount": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "menuPricingMode",
+                  "maxDirectPriceDeltaPercent",
+                  "allowBranchLocalItems",
+                  "maxDirectOrderDiscountPercent",
+                  "allowFullCompWaiveOff",
+                  "requireReasonForCompOrDiscount",
+                  "maxDirectRefundAmount"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pricing policy saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/catalog/branches/{branchId}/menu/{itemId}": {
+      "put": {
+        "tags": [
+          "POS Catalog & Pricing"
+        ],
+        "summary": "Set branch item opt-in/availability or propose/apply branch price override",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "branchId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
             "required": true,
             "name": "itemId",
             "in": "path"
@@ -598,110 +4262,780 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/UpdateMenuItemPriceBody" }
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "isIncluded": {
+                    "type": "boolean"
+                  },
+                  "isAvailable": {
+                    "type": "boolean"
+                  },
+                  "proposedPrice": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "minimum": 0
+                  }
+                }
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Menu item price updated",
+            "description": "Branch menu override saved",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/UpdateMenuItemPriceResponse" }
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
               }
             }
           },
           "400": {
-            "description": "Invalid price or validation error",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
               }
             }
           },
           "401": {
-            "description": "Unauthorized POS staff session",
+            "description": "Unauthorized",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           },
           "403": {
-            "description": "Forbidden tenant role",
+            "description": "Forbidden or CENTRAL_LOCKED",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch or item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           },
           "409": {
-            "description": "Optimistic locking concurrency conflict",
+            "description": "Conflict",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           }
         }
       }
     },
-    "/api/pos/orders": {
-      "get": {
-        "tags": ["Ordering"],
-        "summary": "List recent POS orders for the active restaurant",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [
+    "/api/pos/catalog/branches/{branchId}/menu/{itemId}/review": {
+      "post": {
+        "tags": [
+          "POS Catalog & Pricing"
+        ],
+        "summary": "Approve or reject a pending branch price override proposal",
+        "security": [
           {
-            "schema": { "type": "string", "format": "uuid" },
-            "required": false,
-            "name": "restaurantId",
-            "in": "query"
+            "bearerAuth": []
           }
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "branchId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "itemId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "APPROVED",
+                      "REJECTED"
+                    ]
+                  },
+                  "reviewNote": {
+                    "type": "string",
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Restaurant POS orders",
+            "description": "Price override reviewed",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/ListPosOrdersResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
               }
             }
           },
           "400": {
-            "description": "Missing restaurantId or invalid query",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
               }
             }
           },
           "401": {
-            "description": "Unauthorized POS staff session",
+            "description": "Unauthorized",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No pending override",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/catalog/items": {
+      "post": {
+        "tags": [
+          "POS Catalog & Pricing"
+        ],
+        "summary": "Create a brand-wide or branch-local menu item with ingredient hashtags",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "restaurantId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "categoryId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "branchId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 120
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "basePrice": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "vatRate": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "allergenFlags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "ingredientTags": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "kdsTarget": {
+                    "type": "string",
+                    "enum": [
+                      "KITCHEN_SCREEN",
+                      "BAR_PRINTER",
+                      "PASTRY_STATION"
+                    ]
+                  }
+                },
+                "required": [
+                  "categoryId",
+                  "name",
+                  "basePrice"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Menu item created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Category not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/cart/{branchId}": {
+      "get": {
+        "tags": [
+          "Storefront Orders"
+        ],
+        "summary": "Fetch authenticated customer Redis cart for a branch",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "branchId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer cart",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized customer session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: Business staff accounts cannot manage customer carts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           }
         }
       },
-      "post": {
-        "tags": ["Ordering"],
-        "summary": "Place a new POS order and dispatch KDS station slips",
-        "security": [{ "bearerAuth": [] }],
+      "put": {
+        "tags": [
+          "Storefront Orders"
+        ],
+        "summary": "Save or merge guest cart items into Redis cart (24h TTL)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "branchId",
+            "in": "path"
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/PlacePosOrderBody" } }
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertCartBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated cart",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized customer session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden: Business staff accounts cannot manage customer carts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/preview": {
+      "post": {
+        "tags": [
+          "Storefront Orders"
+        ],
+        "summary": "Authoritatively price items, promos, delivery fee, and UK VAT in GBP",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewOrderBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authoritative GBP order quote",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or promo error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch, item, or promo not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/checkout": {
+      "post": {
+        "tags": [
+          "Storefront Orders"
+        ],
+        "summary": "Authoritative idempotent storefront checkout with loyalty holds and gateway capture",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutOrderBody"
+              }
+            }
           }
         },
         "responses": {
           "201": {
-            "description": "Order created and KDS tickets generated",
+            "description": "Order placed",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/PlacePosOrderResponse" }
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or capability error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden or credit limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Branch closed or concurrent idempotency lock",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/me": {
+      "get": {
+        "tags": [
+          "Storefront Orders"
+        ],
+        "summary": "List order history for the authenticated customer",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer orders",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": [
+                    "orders"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{id}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Get order details with immutable line modifier & VAT snapshots",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Order details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
               }
             }
           },
@@ -709,37 +5043,79 @@
             "description": "Validation or domain error",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
               }
             }
           },
           "401": {
-            "description": "Unauthorized POS staff session",
+            "description": "Unauthorized",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           },
           "404": {
-            "description": "Menu item unavailable or not found",
+            "description": "Order not found",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           }
         }
       }
     },
-    "/api/pos/orders/{id}/settle": {
-      "post": {
-        "tags": ["Ordering"],
-        "summary": "Settle an open POS order bill and trigger financial ledger saga",
-        "security": [{ "bearerAuth": [] }],
+    "/api/orders/{id}/status": {
+      "patch": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Advance or cancel/reject order using branch-assigned named state machine",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
             "required": true,
             "name": "id",
             "in": "path"
@@ -748,31 +5124,59 @@
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/SettlePosOrderBody" } }
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionOrderBody"
+              }
+            }
           }
         },
         "responses": {
           "200": {
-            "description": "Order settled",
+            "description": "Order status updated",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/SettlePosOrderResponse" }
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
               }
             }
           },
           "400": {
-            "description": "Invalid order state transition or validation error",
+            "description": "Invalid transition",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/ValidationErrorResponse" }
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
               }
             }
           },
           "401": {
-            "description": "Unauthorized POS staff session",
+            "description": "Unauthorized",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           },
@@ -780,33 +5184,42 @@
             "description": "Order not found",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Optimistic lock conflict or terminal state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           }
         }
       }
     },
-    "/api/ledger/restaurant": {
+    "/api/pos/orders": {
       "get": {
-        "tags": ["Ledger & Loyalty"],
-        "summary": "Get double-entry financial ledger for a restaurant (OWNER & ADMIN only)",
-        "security": [{ "bearerAuth": [] }],
+        "tags": [
+          "POS Orders"
+        ],
+        "summary": "List recent orders for the active POS branch",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
           {
-            "schema": { "type": ["integer", "null"], "minimum": 0, "example": 0 },
-            "required": false,
-            "name": "skip",
-            "in": "query"
-          },
-          {
-            "schema": { "type": "integer", "minimum": 1, "maximum": 100, "example": 20 },
-            "required": false,
-            "name": "take",
-            "in": "query"
-          },
-          {
-            "schema": { "type": "string", "format": "uuid" },
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
             "required": false,
             "name": "restaurantId",
             "in": "query"
@@ -814,100 +5227,1103 @@
         ],
         "responses": {
           "200": {
-            "description": "Financial ledger entries",
+            "description": "Branch orders",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/GetRestaurantLedgerResponse" }
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
               }
             }
           },
           "400": {
-            "description": "Missing restaurantId or invalid query",
+            "description": "Missing tenant",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           },
           "401": {
-            "description": "Unauthorized POS staff session",
+            "description": "Unauthorized",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           },
           "403": {
-            "description": "Forbidden: requires OWNER or ADMIN role",
+            "description": "Forbidden",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/ledger/loyalty/me": {
-      "get": {
-        "tags": ["Ledger & Loyalty"],
-        "summary": "Get current customer loyalty point balance and transaction history",
-        "security": [{ "bearerAuth": [] }],
-        "responses": {
-          "200": {
-            "description": "Customer loyalty summary",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/GetUserLoyaltyBalanceResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           },
-          "401": {
-            "description": "Unauthorized customer session",
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           }
         }
-      }
-    },
-    "/api/ledger/loyalty/redeem": {
+      },
       "post": {
-        "tags": ["Ledger & Loyalty"],
-        "summary": "Redeem customer loyalty points",
-        "security": [{ "bearerAuth": [] }],
+        "tags": [
+          "POS Orders"
+        ],
+        "summary": "Place an in-store POS order and generate KDS station tickets",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/RedeemLoyaltyPointsBody" }
+              "schema": {
+                "$ref": "#/components/schemas/PlacePosOrderBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "POS order created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item or branch not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/orders/{id}/settle": {
+      "post": {
+        "tags": [
+          "POS Orders"
+        ],
+        "summary": "Settle an open POS order bill and trigger double-entry billing saga",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettlePosOrderBody"
+              }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Points redeemed and remaining balance returned",
+            "description": "Order settled",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/RedeemLoyaltyPointsResponse" }
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
               }
             }
           },
           "400": {
-            "description": "Insufficient points or validation error",
+            "description": "Already settled or invalid input",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/ValidationErrorResponse" }
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
               }
             }
           },
           "401": {
-            "description": "Unauthorized customer session",
+            "description": "Unauthorized",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/DomainErrorResponse" }
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Optimistic concurrency conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/orders/sync": {
+      "post": {
+        "tags": [
+          "POS Orders"
+        ],
+        "summary": "Batch-sync offline POS orders (max 50) with clientOrderId deduplication",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncPosOrdersBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Batch sync summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Item not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/webhooks/delivery/{provider}": {
+      "post": {
+        "tags": [
+          "Delivery Webhooks"
+        ],
+        "summary": "Inbound normalized UK 3PL courier status webhook (Stuart, Uber Direct, Gophr)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 40
+            },
+            "required": true,
+            "name": "provider",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Webhook processed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed webhook payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/billing/restaurant": {
+      "get": {
+        "tags": [
+          "Billing & Accounting"
+        ],
+        "summary": "Get double-entry ledger balances, journal lines, and B2B settlements",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "restaurantId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Restaurant billing summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/billing/refunds": {
+      "post": {
+        "tags": [
+          "Billing & Accounting"
+        ],
+        "summary": "Issue full or partial GBP refund via gateway and post reversing journal lines",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "amountGbp": {
+                    "type": "string",
+                    "pattern": "^\\d+(\\.\\d{1,2})?$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "orderId",
+                  "amountGbp",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Refund recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "refundReference": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "refundReference"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or refund limit error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Order not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/billing/merchants/{restaurantId}/settle": {
+      "post": {
+        "tags": [
+          "Billing & Accounting"
+        ],
+        "summary": "Net online payable against cash/COD commission receivable and B2B loyalty offsets",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "restaurantId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "applyLoyaltyOffset": {
+                    "type": "boolean"
+                  },
+                  "markPaidReference": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "B2B merchant settlement created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "settlementId": {
+                      "type": "string"
+                    },
+                    "netPayoutGbp": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "settlementId",
+                    "netPayoutGbp"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Merchant frozen or forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Merchant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Nothing to settle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/loyalty/me": {
+      "get": {
+        "tags": [
+          "Loyalty"
+        ],
+        "summary": "Get authenticated customer available, held, and pending-maturation loyalty points",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PLATFORM",
+                "MERCHANT"
+              ]
+            },
+            "required": false,
+            "name": "scope",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "merchantId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customer loyalty wallet summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/loyalty/governance": {
+      "patch": {
+        "tags": [
+          "Loyalty Governance"
+        ],
+        "summary": "Freeze, pause redemptions, or reactivate platform/merchant loyalty program",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "issuerScope": {
+                    "type": "string",
+                    "enum": [
+                      "PLATFORM",
+                      "MERCHANT"
+                    ]
+                  },
+                  "restaurantId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "PAUSED_REDEEM",
+                      "FROZEN"
+                    ]
+                  },
+                  "freezeExpiry": {
+                    "type": "boolean"
+                  },
+                  "statusReason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "issuerScope",
+                  "status",
+                  "statusReason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Governance updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/loyalty/entries/{entryId}/audit": {
+      "post": {
+        "tags": [
+          "Loyalty Governance"
+        ],
+        "summary": "Place AUDIT_HOLD, APPROVE to AVAILABLE, or append REVOKED clawback (PLATFORM_ADMIN)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "entryId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "HOLD",
+                      "APPROVE",
+                      "REVOKE"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 255
+                  }
+                },
+                "required": [
+                  "action",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Audit action applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Entry not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
               }
             }
           }
@@ -916,13 +6332,19 @@
     },
     "/api/health": {
       "get": {
-        "tags": ["Platform"],
+        "tags": [
+          "Platform"
+        ],
         "summary": "Backend service health check",
         "responses": {
           "200": {
             "description": "Service is healthy",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/HealthResponse" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
             }
           }
         }

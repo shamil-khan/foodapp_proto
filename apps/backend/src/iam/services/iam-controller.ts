@@ -3,14 +3,19 @@ import type { Context } from 'hono';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
 import { DomainError, type Result } from '@/core/domain/result';
+import type { BrandStaffItemDto } from '@/iam/application/prototype-auth-staff-handlers';
 import type { ActiveActorProfileDto } from '@/iam/application/queries';
 import type { DirectPermissionRuleInput } from '@/iam/application/role-commands';
 import type {
   AssignableRightsResponseDto,
   StaffRoleWithRightsDto,
 } from '@/iam/application/role-queries';
-import type { PosStaffSessionClaims } from '@/iam/domain/auth-actor';
-import { PosTokenService } from '@/iam/infrastructure/pos-token-service';
+import type {
+  CustomerSessionClaims,
+  PlatformStaffSessionClaims,
+  PosStaffSessionClaims,
+} from '@/iam/domain/auth-actor';
+import { AppUserTokenService, PosTokenService } from '@/iam/infrastructure/pos-token-service';
 
 function mapIamError(c: Context<AppEnv>, error: DomainError) {
   const payload = {
@@ -26,6 +31,7 @@ function mapIamError(c: Context<AppEnv>, error: DomainError) {
 
 export class IamController {
   private readonly posTokenService = new PosTokenService();
+  private readonly appUserTokenService = new AppUserTokenService();
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
   private readonly request: RequestContext;
@@ -36,15 +42,156 @@ export class IamController {
     this.request = request;
   }
 
+  async loginCustomerPhone(
+    c: Context<AppEnv>,
+    body: {
+      phoneNumber: string;
+      name?: string;
+    },
+  ) {
+    const result = await this.commandBus.dispatch<Result<CustomerSessionClaims, DomainError>>(
+      'LoginCustomerPhone',
+      body,
+    );
+    if (!result.ok) return mapIamError(c, result.error);
+
+    const token = await this.appUserTokenService.issueUserToken({
+      userId: result.value.customerId,
+      actorSource: 'CUSTOMER',
+      email: `${result.value.phoneNumber.replace(/[^0-9]/g, '')}@phone.foodapp.local`,
+      name: result.value.name,
+    });
+    return c.json(
+      {
+        success: true as const,
+        token,
+        customer: {
+          ...result.value,
+          permissions: [
+            ...result.value.permissions,
+          ],
+        },
+      },
+      200,
+    );
+  }
+
+  async loginPlatformAdmin(
+    c: Context<AppEnv>,
+    body: {
+      email: string;
+      password: string;
+    },
+  ) {
+    const result = await this.commandBus.dispatch<Result<PlatformStaffSessionClaims, DomainError>>(
+      'LoginPlatformAdmin',
+      body,
+    );
+    if (!result.ok) return mapIamError(c, result.error);
+
+    const token = await this.appUserTokenService.issueUserToken({
+      userId: result.value.platformStaffId,
+      actorSource: 'PLATFORM_STAFF',
+      email: result.value.email,
+      name: result.value.name,
+    });
+    return c.json(
+      {
+        success: true as const,
+        token,
+        admin: {
+          ...result.value,
+          permissions: [
+            ...result.value.permissions,
+          ],
+        },
+      },
+      200,
+    );
+  }
+
+  async listPosStaff(
+    c: Context<AppEnv>,
+    query: {
+      restaurantId?: string;
+    },
+  ) {
+    const restaurantId = query.restaurantId ?? this.request.restaurantId;
+    if (!restaurantId) {
+      return c.json(
+        {
+          code: 'MISSING_TENANT',
+          error: 'restaurantId is required',
+        },
+        403,
+      );
+    }
+
+    try {
+      const staff = await this.queryBus.ask<BrandStaffItemDto[]>('ListPosStaff', {
+        restaurantId,
+      });
+      return c.json(
+        {
+          staff,
+        },
+        200,
+      );
+    } catch (error) {
+      if (error instanceof DomainError) return mapIamError(c, error);
+      throw error;
+    }
+  }
+
+  async createPosStaff(
+    c: Context<AppEnv>,
+    body: {
+      restaurantId?: string;
+      name: string;
+      username: string;
+      password: string;
+      branchId: string;
+      roleId: string;
+    },
+  ) {
+    const restaurantId = body.restaurantId ?? this.request.restaurantId;
+    if (!restaurantId) {
+      return c.json(
+        {
+          code: 'MISSING_TENANT',
+          error: 'restaurantId is required',
+        },
+        403,
+      );
+    }
+
+    const result = await this.commandBus.dispatch<
+      Result<
+        {
+          staffId: string;
+          username: string;
+        },
+        DomainError
+      >
+    >('CreatePosStaff', {
+      ...body,
+      restaurantId,
+    });
+    if (!result.ok) return mapIamError(c, result.error);
+    return c.json(result.value, 201);
+  }
+
   async loginPosStaff(
     c: Context<AppEnv>,
     body: {
       brandHandle: string;
-      email: string;
+      identifier?: string;
+      email?: string;
       password: string;
       branchId?: string;
     },
   ) {
+    // bottom marker
     const result = await this.commandBus.dispatch<Result<PosStaffSessionClaims, DomainError>>(
       'LoginPosStaff',
       body,

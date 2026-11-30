@@ -275,3 +275,70 @@ export class GetOrderEventsSinceHandler
     }));
   }
 }
+
+export interface CustomerOrderSummaryDto {
+  readonly id: string;
+  readonly branchId: string;
+  readonly orderSource: string;
+  readonly status: string;
+  readonly paymentMethod: string;
+  readonly subtotal: string;
+  readonly vatTotal: string;
+  readonly deliveryFee: string;
+  readonly loyaltyDiscountGbp: string;
+  readonly totalAmount: string;
+  readonly createdAt: string;
+}
+
+export interface ListCustomerOrdersQuery extends Query<CustomerOrderSummaryDto[]> {
+  readonly customerId: string;
+}
+
+export class ListCustomerOrdersHandler
+  implements QueryHandler<ListCustomerOrdersQuery, CustomerOrderSummaryDto[]>
+{
+  private readonly readRepo: ReadRepository;
+
+  constructor(readRepo: ReadRepository) {
+    this.readRepo = readRepo;
+  }
+
+  async execute(query: ListCustomerOrdersQuery): Promise<CustomerOrderSummaryDto[]> {
+    const oCols = OrderTable.cols;
+    const rows = await this.readRepo.findMany(
+      sqlSelect(OrderTable)
+        .select([
+          oCols.id,
+          oCols.branchId,
+          oCols.orderSource,
+          oCols.status,
+          oCols.paymentMethod,
+          oCols.subtotal,
+          oCols.vatTotal,
+          oCols.deliveryFee,
+          oCols.loyaltyDiscountGbp,
+          oCols.totalAmount,
+          oCols.createdAt,
+        ])
+        .whereEq(oCols.customerId, query.customerId)
+        .activeOnly()
+        .orderBy(oCols.createdAt, 'DESC')
+        .take(50)
+        .compile(),
+    );
+
+    return rows.map((r) => ({
+      id: r.id,
+      branchId: r.branchId,
+      orderSource: r.orderSource,
+      status: r.status,
+      paymentMethod: r.paymentMethod,
+      subtotal: r.subtotal,
+      vatTotal: r.vatTotal,
+      deliveryFee: r.deliveryFee,
+      loyaltyDiscountGbp: r.loyaltyDiscountGbp,
+      totalAmount: r.totalAmount,
+      createdAt: new Date(r.createdAt).toISOString(),
+    }));
+  }
+}

@@ -1,5 +1,5 @@
 // AUTO-GENERATED FILE — DO NOT EDIT MANUALLY
-// Generated at: 2026-11-26T07:30:44.855Z
+// Generated at: 2026-11-30T01:32:25.355Z
 // Run `pnpm db:codegen` after applying new SQL migrations.
 
 export interface TableMeta<TCols extends Record<string, string>, TRow, TInsert = Partial<TRow>> {
@@ -2248,7 +2248,7 @@ export const RestaurantLayoutTable: TableMeta<
 export interface RestaurantStaffRow {
   id: string;
   restaurantId: string;
-  email: string;
+  email: string | null;
   passwordHash: string;
   name: string;
   role: string;
@@ -2260,12 +2260,15 @@ export interface RestaurantStaffRow {
   deletedAt: Date | null;
   deletedBy: string | null;
   roleId: string | null;
+  username: string | null;
+  phoneNumber: string | null;
+  phoneVerified: boolean;
 }
 
 export interface RestaurantStaffInsert {
   id?: string;
   restaurantId: string;
-  email: string;
+  email?: string | null;
   passwordHash: string;
   name: string;
   role?: string;
@@ -2277,6 +2280,9 @@ export interface RestaurantStaffInsert {
   deletedAt?: Date | null;
   deletedBy?: string | null;
   roleId?: string | null;
+  username?: string | null;
+  phoneNumber?: string | null;
+  phoneVerified?: boolean;
 }
 
 export const RestaurantStaffTable: TableMeta<
@@ -2295,6 +2301,9 @@ export const RestaurantStaffTable: TableMeta<
     deletedAt: '"deletedAt"';
     deletedBy: '"deletedBy"';
     roleId: '"roleId"';
+    username: '"username"';
+    phoneNumber: '"phoneNumber"';
+    phoneVerified: '"phoneVerified"';
   },
   RestaurantStaffRow,
   RestaurantStaffInsert
@@ -2315,6 +2324,9 @@ export const RestaurantStaffTable: TableMeta<
     deletedAt: '"deletedAt"',
     deletedBy: '"deletedBy"',
     roleId: '"roleId"',
+    username: '"username"',
+    phoneNumber: '"phoneNumber"',
+    phoneVerified: '"phoneVerified"',
   },
 } as const;
 

@@ -64,10 +64,10 @@
 
 ## 4. Unified Platform ADRs (`ADR-017+` — Backend, Frontend & Full-Stack)
 
-| ADR         | Title & Document                                        | Packages                                               | Status      | Summary                                                                                                  |
-| :---------- | :------------------------------------------------------ | :----------------------------------------------------- | :---------- | :------------------------------------------------------------------------------------------------------- |
-| **Planned** | Frontend API Re-alignment & Four-Actor Auth Integration | `@foodapp/frontend`                                    | **Planned** | Re-align `apps/frontend` routes, OpenAPI client, & auth store with `ADR-011`–`ADR-016` APIs              |
-| **Planned** | Multi-Region & Territorial Expansion                    | `@foodapp/backend`, `@foodapp/db`, `@foodapp/frontend` | **Planned** | Initially launched with baseline VAT rules; future ADR for multi-region territorial tax/VAT & compliance |
+| ADR         | Title & Document                                                                      | Packages                                               | Status                     | Summary                                                                                                                                                             |
+| :---------- | :------------------------------------------------------------------------------------ | :----------------------------------------------------- | :------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **ADR-017** | [Multi-Actor Frontend Operations UI](./adr/017-multi-actor-frontend-operations-ui.md) | `@foodapp/frontend`, `@foodapp/backend`, `@foodapp/db` | **Implemented & Verified** | Multi-actor React 19 / Capacitor storefront, offline IndexedDB POS/KDS queue, PBAC brand management, platform JIT support UI, & prototype auth/read-model endpoints |
+| **Planned** | Multi-Region & Territorial Expansion                                                  | `@foodapp/backend`, `@foodapp/db`, `@foodapp/frontend` | **Planned**                | Initially launched with baseline VAT rules; future ADR for multi-region territorial tax/VAT & compliance                                                            |
 
 ---
 

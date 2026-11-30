@@ -2,6 +2,7 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import {
   createMenuItemRoute,
   getBranchMenuSnapshotRoute,
+  listBrandCategoriesRoute,
   reviewPriceOverrideRoute,
   upsertBranchMenuOverrideRoute,
   upsertPricingPolicyRoute,
@@ -10,7 +11,6 @@ import type { AppEnv } from '@/container';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
 import { requirePermission, requireTenantOrSupportTicket } from '@/iam/services/auth-middleware';
 
-// Public storefront menu snapshot reads (`/api/catalog`)
 export const catalogRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
@@ -21,11 +21,20 @@ catalogRoutes.openapi(getBranchMenuSnapshotRoute, (c) =>
     .getBranchMenuSnapshot(c, c.req.valid('param'), c.req.valid('query')),
 );
 
-// Authenticated POS / Merchant catalog & pricing mutations (`/api/pos/catalog`)
 export const posCatalogRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
 
+posCatalogRoutes.get(
+  '/categories',
+  requireTenantOrSupportTicket({
+    tenantPermissions: [
+      'orders:read',
+      'catalog:items:manage',
+    ],
+    supportScope: 'platform:support:catalog-override',
+  }),
+);
 posCatalogRoutes.put('/pricing-policy', requirePermission('pricing:policy:manage'));
 posCatalogRoutes.put(
   '/branches/:branchId/menu/:itemId',
@@ -55,6 +64,9 @@ posCatalogRoutes.post(
   }),
 );
 
+posCatalogRoutes.openapi(listBrandCategoriesRoute, (c) =>
+  c.var.di.get('catalogController').listBrandCategories(c, c.req.valid('query')),
+);
 posCatalogRoutes.openapi(upsertPricingPolicyRoute, (c) =>
   c.var.di.get('catalogController').upsertPricingPolicy(c, c.req.valid('json')),
 );

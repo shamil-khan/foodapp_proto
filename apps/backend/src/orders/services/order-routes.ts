@@ -11,6 +11,7 @@ import {
   deliveryWebhookRoute,
   getCartRoute,
   getOrderDetailRoute,
+  listMyOrdersRoute,
   listPosOrdersRoute,
   placePosOrderRoute,
   previewOrderRoute,
@@ -30,6 +31,7 @@ export function createStorefrontOrderRoutes(idempotencyStore: IdempotencyStorePo
   // Customer-only cart & checkout routes (Mobile OTP login required; auth runs BEFORE idempotency lock)
   routes.use('/cart/*', requirePermission('storefront:orders:place'));
   routes.use('/checkout', requirePermission('storefront:orders:place'));
+  routes.get('/me', requirePermission('storefront:orders:read'));
   routes.use(
     '/checkout',
     idempotencyMiddleware({
@@ -55,6 +57,7 @@ export function createStorefrontOrderRoutes(idempotencyStore: IdempotencyStorePo
   routes.openapi(checkoutOrderRoute, (c) =>
     c.var.di.get('orderController').checkoutOrder(c, c.req.valid('json')),
   );
+  routes.openapi(listMyOrdersRoute, (c) => c.var.di.get('orderController').listMyOrders(c));
   routes.get('/:id/stream', (c) =>
     c.var.di.get('orderController').streamOrderEvents(c, c.req.param('id')),
   );

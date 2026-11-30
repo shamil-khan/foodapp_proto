@@ -138,6 +138,7 @@ export const RegisterBrandBodySchema = z
       .optional(),
     ownerName: z.string().min(2).max(100),
     ownerEmail: z.email(),
+    ownerPhone: z.string().min(7).max(30).optional(),
     ownerPassword: z.string().min(8),
   })
   .openapi('RegisterBrandBody');
@@ -682,6 +683,116 @@ export const reviewWhitelistRoute = createRoute({
     },
     409: {
       description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const listBrandBranchesRoute = createRoute({
+  method: 'get',
+  path: '/branches',
+  tags: [
+    'POS Brands & Branches',
+  ],
+  summary: 'List all active branches for the active brand',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    query: z.object({
+      restaurantId: z
+        .uuid()
+        .optional()
+        .openapi({
+          param: {
+            name: 'restaurantId',
+            in: 'query',
+          },
+        }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Brand branches',
+      content: {
+        'application/json': {
+          schema: z.object({
+            branches: z.array(z.record(z.string(), z.unknown())),
+          }),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const listAdminBrandsRoute = createRoute({
+  method: 'get',
+  path: '/brands',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'List all active and suspended brands for platform oversight (PLATFORM_ADMIN only)',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    query: z.object({
+      search: z
+        .string()
+        .optional()
+        .openapi({
+          param: {
+            name: 'search',
+            in: 'query',
+          },
+        }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'All platform brands',
+      content: {
+        'application/json': {
+          schema: z.object({
+            brands: z.array(z.record(z.string(), z.unknown())),
+          }),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
       content: {
         'application/json': {
           schema: DomainErrorResponseSchema,

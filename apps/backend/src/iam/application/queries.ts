@@ -33,6 +33,7 @@ export class GetCurrentActorHandler
         .select([
           cols.id,
           cols.name,
+          cols.username,
           cols.email,
           cols.role,
           cols.restaurantId,
@@ -44,11 +45,14 @@ export class GetCurrentActorHandler
       const staff = await this.readRepo.findOne(q);
       if (!staff) return null;
 
+      const fallbackEmail =
+        staff.email ?? `${staff.username ?? staff.id.slice(0, 8)}@staff.foodapp.local`;
+
       return {
         id: staff.id,
         source: 'POS_STAFF',
         name: staff.name,
-        email: staff.email,
+        email: fallbackEmail,
         role: staff.role,
         restaurantId: staff.restaurantId,
         branchId: this.request.branchId,

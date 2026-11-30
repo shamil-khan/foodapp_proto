@@ -109,12 +109,12 @@ FROM
   ) AS perm_def (role_name, permission) ON sr."name" = perm_def.role_name
 ON CONFLICT DO NOTHING;
 
-
 INSERT INTO
   "RestaurantStaff" (
     "id",
     "restaurantId",
     "email",
+    "username",
     "passwordHash",
     "name",
     "role",
@@ -126,6 +126,7 @@ SELECT
   staff_def.staff_id::UUID,
   r."id",
   staff_def.email,
+  staff_def.username,
   '$2b$10$MockHashedPasswordStringForTenantStaff',
   staff_def.staff_name,
   staff_def.tenant_role::"TenantRole",
@@ -135,17 +136,17 @@ SELECT
 FROM
   (
     VALUES
-      ('c0000000-0000-4000-8000-000000000001', 'zaras-kitchen', 'zara@zaras-kitchen.com', 'Zara', 'OWNER', 'BRAND_OWNER'),
-      ('c0000000-0000-4000-8000-000000000002', 'bitein', 'john@bitein.com', 'John', 'OWNER', 'BRAND_OWNER'),
-      ('c0000000-0000-4000-8000-000000000003', 'burgerlab-cloud', 'leo@burgerlab-cloud.com', 'Leo', 'OWNER', 'BRAND_OWNER'),
-      ('c0000000-0000-4000-8000-000000000004', 'pizzain', 'sam@pizzain.com', 'Sam', 'OWNER', 'BRAND_OWNER'),
-      ('c0000000-0000-4000-8000-000000000005', 'pizzain', 'mia@pizzain.com', 'Mia', 'MANAGER', 'BRANCH_MANAGER'),
-      ('c0000000-0000-4000-8000-000000000006', 'pizzain', 'ella@pizzain.com', 'Ella', 'ORDER_TAKER', 'CASHIER'),
-      ('c0000000-0000-4000-8000-000000000007', 'pizza-hut', 'tom@pizza-hut.com', 'Tom', 'OWNER', 'BRAND_OWNER'),
-      ('c0000000-0000-4000-8000-000000000008', 'pizza-hut', 'max@pizza-hut.com', 'Max', 'ADMIN', 'OPERATIONAL_MANAGER'),
-      ('c0000000-0000-4000-8000-000000000009', 'pizza-hut', 'ben@pizza-hut.com', 'Ben', 'MANAGER', 'BRANCH_MANAGER'),
-      ('c0000000-0000-4000-8000-000000000010', 'pizza-hut', 'amy@pizza-hut.com', 'Amy', 'ORDER_TAKER', 'CASHIER')
-  ) AS staff_def (staff_id, brand_handle, email, staff_name, tenant_role, pbac_role)
+      ('c0000000-0000-4000-8000-000000000001', 'zaras-kitchen', 'zara@zaras-kitchen.com', 'zara', 'Zara', 'OWNER', 'BRAND_OWNER'),
+      ('c0000000-0000-4000-8000-000000000002', 'bitein', 'john@bitein.com', 'john', 'John', 'OWNER', 'BRAND_OWNER'),
+      ('c0000000-0000-4000-8000-000000000003', 'burgerlab-cloud', 'leo@burgerlab-cloud.com', 'leo', 'Leo', 'OWNER', 'BRAND_OWNER'),
+      ('c0000000-0000-4000-8000-000000000004', 'pizzain', 'sam@pizzain.com', 'sam', 'Sam', 'OWNER', 'BRAND_OWNER'),
+      ('c0000000-0000-4000-8000-000000000005', 'pizzain', 'mia@pizzain.com', 'mia', 'Mia', 'MANAGER', 'BRANCH_MANAGER'),
+      ('c0000000-0000-4000-8000-000000000006', 'pizzain', 'ella@pizzain.com', 'ella', 'Ella', 'ORDER_TAKER', 'CASHIER'),
+      ('c0000000-0000-4000-8000-000000000007', 'pizza-hut', 'tom@pizza-hut.com', 'tom', 'Tom', 'OWNER', 'BRAND_OWNER'),
+      ('c0000000-0000-4000-8000-000000000008', 'pizza-hut', 'max@pizza-hut.com', 'max', 'Max', 'ADMIN', 'OPERATIONAL_MANAGER'),
+      ('c0000000-0000-4000-8000-000000000009', 'pizza-hut', 'ben@pizza-hut.com', 'ben', 'Ben', 'MANAGER', 'BRANCH_MANAGER'),
+      ('c0000000-0000-4000-8000-000000000010', 'pizza-hut', 'amy@pizza-hut.com', 'amy', 'Amy', 'ORDER_TAKER', 'CASHIER')
+  ) AS staff_def (staff_id, brand_handle, email, username, staff_name, tenant_role, pbac_role)
   JOIN "Restaurant" r ON r."handle" = staff_def.brand_handle
   JOIN "StaffRole" sr ON sr."restaurantId" = r."id"
   AND sr."name" = staff_def.pbac_role

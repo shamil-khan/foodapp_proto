@@ -1,51 +1,119 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
-import { apiQueries } from '@/api/endpoints.generated';
-import type { RedeemLoyaltyPointsBody } from '@/api/models.generated';
+import { useQuery } from '@tanstack/react-query';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { useState } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/api-client';
+import { ActorSource, authStore } from '@/lib/auth-store';
+
+interface CustomerLoyaltyPayload {
+  userId: string;
+  issuerScope: 'PLATFORM' | 'MERCHANT';
+  availablePoints: number;
+  heldPoints: number;
+  pendingMaturationPoints: number;
+  recentEntries: Array<{
+    id: string;
+    orderId: string | null;
+    txType: string;
+    sourceType: string;
+    status: string;
+    pointsDelta: number;
+    createdAt: string;
+  }>;
+}
 
 export const Route = createFileRoute('/account/loyalty')({
-  loader: ({ context }) => context.queryClient.ensureQueryData(apiQueries.getApiLedgerLoyaltyMe()),
+  beforeLoad: () => {
+    const session = authStore.getSession();
+    if (session?.actorSource !== ActorSource.CUSTOMER) {
+      throw redirect({
+        to: '/account/login',
+      });
+    }
+  },
   component: CustomerLoyaltyPage,
 });
 
 function CustomerLoyaltyPage() {
-  const qc = useQueryClient();
-  const { data: response } = useSuspenseQuery(apiQueries.getApiLedgerLoyaltyMe());
-  const totalPoints = response.data?.totalPoints ?? 0;
+  const [scope, setScope] = useState<'PLATFORM' | 'MERCHANT'>('PLATFORM');
 
-  const redeemMutation = useMutation({
-    mutationFn: async (body: RedeemLoyaltyPointsBody) => {
-      const { data } = await api.POST('/api/ledger/loyalty/redeem', {
-        body,
+  const { data, isLoading } = useQuery({
+    queryKey: [
+      'loyalty-me',
+      scope,
+    ],
+    queryFn: async () => {
+      const resp = await api.GET('/api/loyalty/me', {
+        params: {
+          query: {
+            scope,
+          },
+        },
       });
-      return data;
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({
-        queryKey: [
-          '/api/ledger/loyalty/me',
-        ],
-      });
+      return resp.data as unknown as CustomerLoyaltyPayload;
     },
   });
 
   return (
-    <main className='mx-auto max-w-lg p-6 space-y-6'>
-      <h1 className='text-2xl font-bold'>Loyalty Rewards</h1>
-      <div className='rounded-3xl border border-border p-6 space-y-4'>
-        <p className='text-3xl font-bold'>{totalPoints} pts</p>
-        <Button
-          onPress={() =>
-            redeemMutation.mutate({
-              pointsToRedeem: 50,
-            })
-          }
-          isDisabled={totalPoints < 50 || redeemMutation.isPending}>
-          Redeem 50 Points
-        </Button>
+    <main className='mx-auto max-w-3xl space-y-6 p-6'>
+      <header className='flex items-center justify-between'>
+        <h1 className='text-2xl font-bold'>Loyalty Rewards</h1>
+        <Link to='/' className='text-sm underline'>
+          Storefront
+        </Link>
+      </header>
+
+      <div className='flex gap-2'>
+        {(
+          [
+            'PLATFORM',
+            'MERCHANT',
+          ] as const
+        ).map((s) => (
+          <Button
+            key={s}
+            size='sm'
+            variant={scope === s ? 'default' : 'outline'}
+            onPress={() => setScope(s)}>
+            {s} Wallet
+          </Button>
+        ))}
       </div>
+
+      {isLoading || !data ? (
+        <p className='text-sm text-muted-foreground'>Loading loyalty wallet...</p>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>{data.availablePoints} pts available</CardTitle>
+            <CardDescription>
+              Held on Checkout: {data.heldPoints} pts • Pending Maturation:{' '}
+              {data.pendingMaturationPoints} pts (£0.01/pt at checkout)
+            </CardDescription>
+          </CardHeader>
+          <CardContent className='space-y-2'>
+            {data.recentEntries.length === 0 ? (
+              <p className='text-xs text-muted-foreground'>No loyalty transactions yet.</p>
+            ) : (
+              data.recentEntries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className='flex items-center justify-between rounded-2xl border border-border px-3 py-2 text-xs'>
+                  <div className='flex items-center gap-2'>
+                    <Badge variant='secondary'>{entry.txType}</Badge>
+                    <span>{entry.status}</span>
+                  </div>
+                  <span className='font-semibold'>
+                    {entry.pointsDelta > 0 ? `+${entry.pointsDelta}` : entry.pointsDelta} pts
+                  </span>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      )}
     </main>
   );
 }

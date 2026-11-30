@@ -1,4 +1,5 @@
 import type { Context } from 'hono';
+import type { BrandCategoryDto } from '@/catalog/application/queries';
 import type { CompiledMenuSnapshot } from '@/catalog/domain/menu-snapshot-builder';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
@@ -49,6 +50,34 @@ export class CatalogController {
         404,
       );
     return c.json(snapshot, 200);
+  }
+
+  async listBrandCategories(
+    c: Context<AppEnv>,
+    query: {
+      restaurantId?: string;
+    },
+  ) {
+    const restaurantId =
+      query.restaurantId ?? this.request.supportGrant?.restaurantId ?? this.request.restaurantId;
+    if (!restaurantId) {
+      return c.json(
+        {
+          code: 'MISSING_TENANT',
+          error: 'restaurantId is required',
+        },
+        403,
+      );
+    }
+    const categories = await this.queryBus.ask<BrandCategoryDto[]>('ListBrandCategories', {
+      restaurantId,
+    });
+    return c.json(
+      {
+        categories,
+      },
+      200,
+    );
   }
 
   async upsertPricingPolicy(c: Context<AppEnv>, body: Record<string, unknown>) {

@@ -16,7 +16,8 @@ import type { RolePermissionCache } from '@/iam/infrastructure/role-permission-c
 
 export interface LoginPosStaffCommand extends Command<Result<PosStaffSessionClaims>> {
   readonly brandHandle: string;
-  readonly email: string;
+  readonly identifier?: string;
+  readonly email?: string;
   readonly password: string;
   readonly branchId?: string;
 }
@@ -47,19 +48,55 @@ export class LoginPosStaffHandler
     this.rolePermissionCache = rolePermissionCache;
   }
 
+  private async resolveAuthenticatedStaff(
+    restaurantId: string,
+    rawIdentifier: string,
+    password: string,
+  ) {
+    const sCols = RestaurantStaffTable.cols;
+    const staffBuilder = sqlSelect(RestaurantStaffTable)
+      .select([
+        sCols.id,
+        sCols.restaurantId,
+        sCols.email,
+        sCols.username,
+        sCols.name,
+        sCols.role,
+        sCols.passwordHash,
+      ])
+      .whereEq(sCols.restaurantId, restaurantId)
+      .activeOnly();
+    if (rawIdentifier.includes('@')) {
+      staffBuilder.whereEq(sCols.email, rawIdentifier);
+    } else {
+      staffBuilder.whereEq(sCols.username, rawIdentifier);
+    }
+    const staff = await this.uow.queryOne(staffBuilder.compile());
+    if (!staff || !verifyStaffPassword(password, staff.passwordHash)) {
+      return null;
+    }
+    return staff;
+  }
+
   async execute(cmd: LoginPosStaffCommand): Promise<Result<PosStaffSessionClaims>> {
     const cleanHandle = cmd.brandHandle.trim().toLowerCase();
+    const rawIdentifier = (cmd.identifier ?? cmd.email ?? '').trim().toLowerCase();
+    if (!rawIdentifier) {
+      return err(new DomainError('INVALID_CREDENTIALS', 'Invalid POS staff credentials.', 401));
+    }
+
     const rCols = RestaurantTable.cols;
-    const restQuery = sqlSelect(RestaurantTable)
-      .select([
-        rCols.id,
-        rCols.handle,
-        rCols.isActiveOverride,
-      ])
-      .whereEq(rCols.handle, cleanHandle)
-      .activeOnly()
-      .compile();
-    const brand = await this.uow.queryOne(restQuery);
+    const brand = await this.uow.queryOne(
+      sqlSelect(RestaurantTable)
+        .select([
+          rCols.id,
+          rCols.handle,
+          rCols.isActiveOverride,
+        ])
+        .whereEq(rCols.handle, cleanHandle)
+        .activeOnly()
+        .compile(),
+    );
     if (!brand) {
       return err(new DomainError('INVALID_CREDENTIALS', 'Invalid POS staff credentials.', 401));
     }
@@ -73,36 +110,22 @@ export class LoginPosStaffHandler
       );
     }
 
-    const sCols = RestaurantStaffTable.cols;
-    const staffQuery = sqlSelect(RestaurantStaffTable)
-      .select([
-        sCols.id,
-        sCols.restaurantId,
-        sCols.email,
-        sCols.name,
-        sCols.role,
-        sCols.passwordHash,
-      ])
-      .whereEq(sCols.restaurantId, brand.id)
-      .whereEq(sCols.email, cmd.email.trim().toLowerCase())
-      .activeOnly()
-      .compile();
-    const staff = await this.uow.queryOne(staffQuery);
-    if (!staff || !verifyStaffPassword(cmd.password, staff.passwordHash)) {
+    const staff = await this.resolveAuthenticatedStaff(brand.id, rawIdentifier, cmd.password);
+    if (!staff) {
       return err(new DomainError('INVALID_CREDENTIALS', 'Invalid POS staff credentials.', 401));
     }
-
     const aCols = StaffBranchAssignmentTable.cols;
-    const assignQuery = sqlSelect(StaffBranchAssignmentTable)
-      .select([
-        aCols.branchId,
-        aCols.staffRoleId,
-        aCols.isPrimary,
-      ])
-      .whereEq(aCols.staffId, staff.id)
-      .activeOnly()
-      .compile();
-    const assignments = await this.uow.queryMany(assignQuery);
+    const assignments = await this.uow.queryMany(
+      sqlSelect(StaffBranchAssignmentTable)
+        .select([
+          aCols.branchId,
+          aCols.staffRoleId,
+          aCols.isPrimary,
+        ])
+        .whereEq(aCols.staffId, staff.id)
+        .activeOnly()
+        .compile(),
+    );
     if (assignments.length === 0) {
       return err(
         new DomainError(
@@ -114,21 +137,22 @@ export class LoginPosStaffHandler
     }
 
     const bCols = RestaurantBranchTable.cols;
-    const branchQuery = sqlSelect(RestaurantBranchTable)
-      .select([
-        bCols.id,
-        bCols.name,
-        bCols.branchKey,
-        bCols.city,
-        bCols.cityKey,
-      ])
-      .whereIn(
-        bCols.id,
-        assignments.map((a) => a.branchId),
-      )
-      .activeOnly()
-      .compile();
-    const branches = await this.uow.queryMany(branchQuery);
+    const branches = await this.uow.queryMany(
+      sqlSelect(RestaurantBranchTable)
+        .select([
+          bCols.id,
+          bCols.name,
+          bCols.branchKey,
+          bCols.city,
+          bCols.cityKey,
+        ])
+        .whereIn(
+          bCols.id,
+          assignments.map((a) => a.branchId),
+        )
+        .activeOnly()
+        .compile(),
+    );
     const branchMap = new Map(
       branches.map((b) => [
         b.id,
@@ -137,18 +161,19 @@ export class LoginPosStaffHandler
     );
 
     const srCols = StaffRoleTable.cols;
-    const rolesQuery = sqlSelect(StaffRoleTable)
-      .select([
-        srCols.id,
-        srCols.name,
-      ])
-      .whereIn(
-        srCols.id,
-        assignments.map((a) => a.staffRoleId),
-      )
-      .activeOnly()
-      .compile();
-    const roleRows = await this.uow.queryMany(rolesQuery);
+    const roleRows = await this.uow.queryMany(
+      sqlSelect(StaffRoleTable)
+        .select([
+          srCols.id,
+          srCols.name,
+        ])
+        .whereIn(
+          srCols.id,
+          assignments.map((a) => a.staffRoleId),
+        )
+        .activeOnly()
+        .compile(),
+    );
     const roleNameMap = new Map(
       roleRows.map((r) => [
         r.id,
@@ -188,6 +213,9 @@ export class LoginPosStaffHandler
         activeBranch.id,
       );
 
+    const displayEmail =
+      staff.email ?? `${staff.username ?? staff.id.slice(0, 8)}@${brand.handle}.staff.local`;
+
     return ok({
       staffId: staff.id,
       restaurantId: staff.restaurantId,
@@ -197,7 +225,7 @@ export class LoginPosStaffHandler
       roleId: activeAssignment.staffRoleId,
       role: staff.role as TenantRole,
       name: staff.name,
-      email: staff.email,
+      email: displayEmail,
       permissions: effectivePermissions,
       assignedBranches,
     });

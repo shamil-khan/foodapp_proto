@@ -38,6 +38,8 @@ import {
 } from '@/brand/application/brand-commands';
 import { BrandOnboardingSaga } from '@/brand/application/brand-onboarding-saga';
 import {
+  ListAdminBrandsHandler,
+  ListBrandBranchesHandler,
   ListBrandsHandler,
   ResolveBranchBySlugHandler,
   ResolveBrandByHandleHandler,
@@ -53,7 +55,10 @@ import {
   UpsertBranchMenuOverrideHandler,
   UpsertPricingPolicyHandler,
 } from '@/catalog/application/pricing-policy-commands';
-import { GetBranchMenuSnapshotHandler } from '@/catalog/application/queries';
+import {
+  GetBranchMenuSnapshotHandler,
+  ListBrandCategoriesHandler,
+} from '@/catalog/application/queries';
 import { CatalogRepository } from '@/catalog/infrastructure/catalog-repository';
 import { CatalogController } from '@/catalog/services/catalog-controller';
 import { AuthorizationPolicy, type RequestContext } from '@/core/application/authorization';
@@ -72,6 +77,12 @@ import { RedisIdempotencyStore } from '@/core/services/idempotency-middleware';
 import { SwitchPosBranchHandler } from '@/iam/application/branch-switch-command';
 import { BrandIamOnboardingHandler } from '@/iam/application/brand-onboarding-handlers';
 import { LoginPosStaffHandler } from '@/iam/application/pos-login-command';
+import {
+  CreatePosStaffHandler,
+  ListPosStaffHandler,
+  LoginCustomerPhoneHandler,
+  LoginPlatformAdminHandler,
+} from '@/iam/application/prototype-auth-staff-handlers';
 import { GetCurrentActorHandler } from '@/iam/application/queries';
 import {
   AssignStaffBranchAccessHandler,
@@ -112,6 +123,7 @@ import {
   GetOrderByIdHandler,
   GetOrderEventsSinceHandler,
   GetRestaurantOrdersHandler,
+  ListCustomerOrdersHandler,
 } from '@/orders/application/queries';
 import { ConsoleCaptureNotifier } from '@/orders/infrastructure/mocks/console-capture-notifier';
 import { DeterministicOrderGatewayAdapter } from '@/orders/infrastructure/mocks/deterministic-order-gateway';
@@ -158,7 +170,11 @@ export const DI_TOKENS = {
   IAM: {
     ROLE_PERMISSION_CACHE: 'rolePermissionCache',
     BRAND_ONBOARDING_HANDLER: 'brandIamOnboardingHandler',
+    LOGIN_CUSTOMER_PHONE_HANDLER: 'loginCustomerPhoneHandler',
+    LOGIN_PLATFORM_ADMIN_HANDLER: 'loginPlatformAdminHandler',
     LOGIN_POS_STAFF_HANDLER: 'loginPosStaffHandler',
+    CREATE_POS_STAFF_HANDLER: 'createPosStaffHandler',
+    LIST_POS_STAFF_HANDLER: 'listPosStaffHandler',
     SWITCH_POS_BRANCH_HANDLER: 'switchPosBranchHandler',
     GET_ASSIGNABLE_PERMISSIONS_HANDLER: 'getAssignablePermissionsHandler',
     GET_CURRENT_ACTOR_HANDLER: 'getCurrentActorHandler',
@@ -173,6 +189,8 @@ export const DI_TOKENS = {
     BRANCH_STATUS_CACHE: 'branchStatusCache',
     ONBOARDING_SAGA: 'brandOnboardingSaga',
     LIST_BRANDS_HANDLER: 'listBrandsHandler',
+    LIST_ADMIN_BRANDS_HANDLER: 'listAdminBrandsHandler',
+    LIST_BRAND_BRANCHES_HANDLER: 'listBrandBranchesHandler',
     RESOLVE_BRAND_BY_HANDLE_HANDLER: 'resolveBrandByHandleHandler',
     RESOLVE_BRANCH_BY_SLUG_HANDLER: 'resolveBranchBySlugHandler',
     REGISTER_BRAND_HANDLER: 'registerBrandHandler',
@@ -189,6 +207,7 @@ export const DI_TOKENS = {
     BRAND_ONBOARDING_HANDLER: 'brandCatalogOnboardingHandler',
     BRANCH_SYNC_SAGA: 'branchCatalogSyncSaga',
     GET_MENU_SNAPSHOT_HANDLER: 'getMenuSnapshotHandler',
+    LIST_BRAND_CATEGORIES_HANDLER: 'listBrandCategoriesHandler',
     UPSERT_PRICING_POLICY_HANDLER: 'upsertPricingPolicyHandler',
     UPSERT_BRANCH_MENU_OVERRIDE_HANDLER: 'upsertBranchMenuOverrideHandler',
     REVIEW_PRICE_OVERRIDE_HANDLER: 'reviewPriceOverrideHandler',
@@ -211,6 +230,7 @@ export const DI_TOKENS = {
     SETTLE_ORDER_HANDLER: 'settlePosOrderHandler',
     SYNC_POS_ORDERS_HANDLER: 'syncPosOrdersHandler',
     GET_ORDERS_HANDLER: 'getRestaurantOrdersHandler',
+    LIST_CUSTOMER_ORDERS_HANDLER: 'listCustomerOrdersHandler',
     GET_ORDER_BY_ID_HANDLER: 'getOrderByIdHandler',
     GET_ORDER_EVENTS_SINCE_HANDLER: 'getOrderEventsSinceHandler',
     CONTROLLER: 'orderController',
@@ -400,6 +420,8 @@ type BrandProvides = {
   branchStatusCache: Spec<BranchStatusCache, 'singleton'>;
   brandOnboardingSaga: Spec<BrandOnboardingSaga, 'singleton'>;
   listBrandsHandler: Spec<ListBrandsHandler, 'singleton'>;
+  listAdminBrandsHandler: Spec<ListAdminBrandsHandler, 'singleton'>;
+  listBrandBranchesHandler: Spec<ListBrandBranchesHandler, 'singleton'>;
   resolveBrandByHandleHandler: WithRequirements<
     Spec<ResolveBrandByHandleHandler, 'scoped'>,
     'request'
@@ -445,6 +467,8 @@ const brandModule = defineBoundedContext<BrandProvides>({
   ],
   queryDeps: [
     DI_TOKENS.BRAND.LIST_BRANDS_HANDLER,
+    DI_TOKENS.BRAND.LIST_ADMIN_BRANDS_HANDLER,
+    DI_TOKENS.BRAND.LIST_BRAND_BRANCHES_HANDLER,
     DI_TOKENS.BRAND.RESOLVE_BRAND_BY_HANDLE_HANDLER,
     DI_TOKENS.BRAND.RESOLVE_BRANCH_BY_SLUG_HANDLER,
   ],
@@ -471,6 +495,22 @@ const brandModule = defineBoundedContext<BrandProvides>({
       .registerClass(
         DI_TOKENS.BRAND.LIST_BRANDS_HANDLER,
         ListBrandsHandler,
+        [
+          DI_TOKENS.CORE.READ_REPO,
+        ],
+        'singleton',
+      )
+      .registerClass(
+        DI_TOKENS.BRAND.LIST_ADMIN_BRANDS_HANDLER,
+        ListAdminBrandsHandler,
+        [
+          DI_TOKENS.CORE.READ_REPO,
+        ],
+        'singleton',
+      )
+      .registerClass(
+        DI_TOKENS.BRAND.LIST_BRAND_BRANCHES_HANDLER,
+        ListBrandBranchesHandler,
         [
           DI_TOKENS.CORE.READ_REPO,
         ],
@@ -613,6 +653,10 @@ const brandModule = defineBoundedContext<BrandProvides>({
   },
   queries: (c, queryBus) => {
     queryBus.register('ListBrands', c.get(DI_TOKENS.BRAND.LIST_BRANDS_HANDLER));
+    queryBus.register('ListAdminBrands', c.get(DI_TOKENS.BRAND.LIST_ADMIN_BRANDS_HANDLER), {
+      requiredPermission: 'platform:restaurants:manage',
+    });
+    queryBus.register('ListBrandBranches', c.get(DI_TOKENS.BRAND.LIST_BRAND_BRANCHES_HANDLER));
     queryBus.register(
       'ResolveBrandByHandle',
       c.get(DI_TOKENS.BRAND.RESOLVE_BRAND_BY_HANDLE_HANDLER),
@@ -631,7 +675,11 @@ const brandModule = defineBoundedContext<BrandProvides>({
 
 type IamProvides = {
   rolePermissionCache: Spec<RolePermissionCache, 'singleton'>;
+  loginCustomerPhoneHandler: Spec<LoginCustomerPhoneHandler, 'singleton'>;
+  loginPlatformAdminHandler: Spec<LoginPlatformAdminHandler, 'singleton'>;
   loginPosStaffHandler: Spec<LoginPosStaffHandler, 'singleton'>;
+  createPosStaffHandler: WithRequirements<Spec<CreatePosStaffHandler, 'scoped'>, 'request'>;
+  listPosStaffHandler: WithRequirements<Spec<ListPosStaffHandler, 'scoped'>, 'request'>;
   switchPosBranchHandler: WithRequirements<Spec<SwitchPosBranchHandler, 'scoped'>, 'request'>;
   getAssignablePermissionsHandler: Spec<GetAssignablePermissionsHandler, 'singleton'>;
   getCurrentActorHandler: WithRequirements<Spec<GetCurrentActorHandler, 'scoped'>, 'request'>;
@@ -652,7 +700,10 @@ type IamProvides = {
 const iamModule = defineBoundedContext<IamProvides>({
   name: 'Iam',
   commandDeps: [
+    DI_TOKENS.IAM.LOGIN_CUSTOMER_PHONE_HANDLER,
+    DI_TOKENS.IAM.LOGIN_PLATFORM_ADMIN_HANDLER,
     DI_TOKENS.IAM.LOGIN_POS_STAFF_HANDLER,
+    DI_TOKENS.IAM.CREATE_POS_STAFF_HANDLER,
     DI_TOKENS.IAM.SWITCH_POS_BRANCH_HANDLER,
     DI_TOKENS.IAM.CREATE_STAFF_ROLE_HANDLER,
     DI_TOKENS.IAM.UPDATE_STAFF_ROLE_HANDLER,
@@ -661,6 +712,7 @@ const iamModule = defineBoundedContext<IamProvides>({
   ],
   queryDeps: [
     DI_TOKENS.IAM.GET_CURRENT_ACTOR_HANDLER,
+    DI_TOKENS.IAM.LIST_POS_STAFF_HANDLER,
     DI_TOKENS.IAM.GET_ASSIGNABLE_PERMISSIONS_HANDLER,
     DI_TOKENS.IAM.GET_RESTAURANT_STAFF_ROLES_HANDLER,
   ],
@@ -676,6 +728,22 @@ const iamModule = defineBoundedContext<IamProvides>({
         'singleton',
       )
       .registerClass(
+        DI_TOKENS.IAM.LOGIN_CUSTOMER_PHONE_HANDLER,
+        LoginCustomerPhoneHandler,
+        [
+          DI_TOKENS.CORE.UOW,
+        ],
+        'singleton',
+      )
+      .registerClass(
+        DI_TOKENS.IAM.LOGIN_PLATFORM_ADMIN_HANDLER,
+        LoginPlatformAdminHandler,
+        [
+          DI_TOKENS.CORE.UOW,
+        ],
+        'singleton',
+      )
+      .registerClass(
         DI_TOKENS.IAM.LOGIN_POS_STAFF_HANDLER,
         LoginPosStaffHandler,
         [
@@ -683,6 +751,26 @@ const iamModule = defineBoundedContext<IamProvides>({
           DI_TOKENS.IAM.ROLE_PERMISSION_CACHE,
         ],
         'singleton',
+      )
+      .registerClass(
+        DI_TOKENS.IAM.CREATE_POS_STAFF_HANDLER,
+        CreatePosStaffHandler,
+        [
+          DI_TOKENS.CORE.UOW,
+          DI_TOKENS.CORE.AUTHZ,
+          DI_TOKENS.IAM.ROLE_PERMISSION_CACHE,
+          DI_TOKENS.CORE.REQUEST,
+        ],
+        'scoped',
+      )
+      .registerClass(
+        DI_TOKENS.IAM.LIST_POS_STAFF_HANDLER,
+        ListPosStaffHandler,
+        [
+          DI_TOKENS.CORE.READ_REPO,
+          DI_TOKENS.CORE.AUTHZ,
+        ],
+        'scoped',
       )
       .registerClass(
         DI_TOKENS.IAM.SWITCH_POS_BRANCH_HANDLER,
@@ -771,7 +859,12 @@ const iamModule = defineBoundedContext<IamProvides>({
         'singleton',
       ),
   commands: (c, commandBus) => {
+    commandBus.register('LoginCustomerPhone', c.get(DI_TOKENS.IAM.LOGIN_CUSTOMER_PHONE_HANDLER));
+    commandBus.register('LoginPlatformAdmin', c.get(DI_TOKENS.IAM.LOGIN_PLATFORM_ADMIN_HANDLER));
     commandBus.register('LoginPosStaff', c.get(DI_TOKENS.IAM.LOGIN_POS_STAFF_HANDLER));
+    commandBus.register('CreatePosStaff', c.get(DI_TOKENS.IAM.CREATE_POS_STAFF_HANDLER), {
+      requiredPermission: 'staff:manage',
+    });
     commandBus.register('SwitchPosBranch', c.get(DI_TOKENS.IAM.SWITCH_POS_BRANCH_HANDLER));
     commandBus.register('CreateStaffRole', c.get(DI_TOKENS.IAM.CREATE_STAFF_ROLE_HANDLER), {
       requiredPermission: 'staff:roles:manage',
@@ -792,6 +885,9 @@ const iamModule = defineBoundedContext<IamProvides>({
   },
   queries: (c, queryBus) => {
     queryBus.register('GetCurrentActor', c.get(DI_TOKENS.IAM.GET_CURRENT_ACTOR_HANDLER));
+    queryBus.register('ListPosStaff', c.get(DI_TOKENS.IAM.LIST_POS_STAFF_HANDLER), {
+      requiredPermission: 'staff:manage',
+    });
     queryBus.register(
       'GetAssignablePermissions',
       c.get(DI_TOKENS.IAM.GET_ASSIGNABLE_PERMISSIONS_HANDLER),
@@ -821,6 +917,7 @@ type CatalogProvides = {
   brandCatalogOnboardingHandler: Spec<BrandCatalogOnboardingHandler, 'singleton'>;
   branchCatalogSyncSaga: Spec<BranchCatalogSyncSaga, 'singleton'>;
   getMenuSnapshotHandler: Spec<GetBranchMenuSnapshotHandler, 'singleton'>;
+  listBrandCategoriesHandler: Spec<ListBrandCategoriesHandler, 'singleton'>;
   upsertPricingPolicyHandler: WithRequirements<
     Spec<UpsertPricingPolicyHandler, 'scoped'>,
     'request'
@@ -848,6 +945,7 @@ const catalogModule = defineBoundedContext<CatalogProvides>({
   ],
   queryDeps: [
     DI_TOKENS.CATALOG.GET_MENU_SNAPSHOT_HANDLER,
+    DI_TOKENS.CATALOG.LIST_BRAND_CATEGORIES_HANDLER,
   ],
   module: (container) =>
     container
@@ -885,6 +983,14 @@ const catalogModule = defineBoundedContext<CatalogProvides>({
         [
           DI_TOKENS.CATALOG.REPO,
           DI_TOKENS.CORE.REDIS,
+        ],
+        'singleton',
+      )
+      .registerClass(
+        DI_TOKENS.CATALOG.LIST_BRAND_CATEGORIES_HANDLER,
+        ListBrandCategoriesHandler,
+        [
+          DI_TOKENS.CORE.READ_REPO,
         ],
         'singleton',
       )
@@ -970,6 +1076,10 @@ const catalogModule = defineBoundedContext<CatalogProvides>({
   },
   queries: (c, queryBus) => {
     queryBus.register('GetBranchMenuSnapshot', c.get(DI_TOKENS.CATALOG.GET_MENU_SNAPSHOT_HANDLER));
+    queryBus.register(
+      'ListBrandCategories',
+      c.get(DI_TOKENS.CATALOG.LIST_BRAND_CATEGORIES_HANDLER),
+    );
   },
   subscribers: (scope, bus) => {
     scope.get(DI_TOKENS.CATALOG.BRAND_ONBOARDING_HANDLER).register(bus);
@@ -1349,6 +1459,7 @@ type OrdersProvides = {
     Spec<GetRestaurantOrdersHandler, 'scoped'>,
     'request'
   >;
+  listCustomerOrdersHandler: Spec<ListCustomerOrdersHandler, 'singleton'>;
   getOrderByIdHandler: WithRequirements<Spec<GetOrderByIdHandler, 'scoped'>, 'request'>;
   getOrderEventsSinceHandler: Spec<GetOrderEventsSinceHandler, 'singleton'>;
 };
@@ -1365,6 +1476,7 @@ const ordersModule = defineBoundedContext<OrdersProvides>({
   ],
   queryDeps: [
     DI_TOKENS.ORDERS.GET_ORDERS_HANDLER,
+    DI_TOKENS.ORDERS.LIST_CUSTOMER_ORDERS_HANDLER,
     DI_TOKENS.ORDERS.GET_ORDER_BY_ID_HANDLER,
     DI_TOKENS.ORDERS.GET_ORDER_EVENTS_SINCE_HANDLER,
   ],
@@ -1488,6 +1600,14 @@ const ordersModule = defineBoundedContext<OrdersProvides>({
         'scoped',
       )
       .registerClass(
+        DI_TOKENS.ORDERS.LIST_CUSTOMER_ORDERS_HANDLER,
+        ListCustomerOrdersHandler,
+        [
+          DI_TOKENS.CORE.READ_REPO,
+        ],
+        'singleton',
+      )
+      .registerClass(
         DI_TOKENS.ORDERS.GET_ORDER_BY_ID_HANDLER,
         GetOrderByIdHandler,
         [
@@ -1519,10 +1639,12 @@ const ordersModule = defineBoundedContext<OrdersProvides>({
       requiredPermission: 'orders:place',
     });
   },
+
   queries: (c, queryBus) => {
     queryBus.register('GetRestaurantOrders', c.get(DI_TOKENS.ORDERS.GET_ORDERS_HANDLER), {
       requiredPermission: 'orders:read',
     });
+    queryBus.register('ListCustomerOrders', c.get(DI_TOKENS.ORDERS.LIST_CUSTOMER_ORDERS_HANDLER));
     queryBus.register('GetOrderById', c.get(DI_TOKENS.ORDERS.GET_ORDER_BY_ID_HANDLER));
     queryBus.register(
       'GetOrderEventsSince',

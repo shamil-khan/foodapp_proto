@@ -9,6 +9,13 @@ const POS_COOKIE_NAME = 'pos_staff_token';
 const SHIFT_TTL_SECONDS = 60 * 60 * 12;
 const ALLOWED_PERMS = new Set<string>(TENANT_PERMISSIONS);
 
+export interface AppUserJwtClaims {
+  readonly userId: string;
+  readonly actorSource: 'CUSTOMER' | 'PLATFORM_STAFF';
+  readonly email: string;
+  readonly name: string;
+}
+
 export class PosTokenService {
   async issueShiftSession(c: Context, claims: PosStaffSessionClaims): Promise<string> {
     const token = await sign(
@@ -46,6 +53,9 @@ export class PosTokenService {
 
     try {
       const payload = await verify(rawToken, POS_JWT_SECRET, 'HS256');
+      if (payload.tokenKind === 'APP_USER' || !payload.staffId) {
+        return null;
+      }
       const rawPerms = Array.isArray(payload.permissions) ? payload.permissions : [];
       const permissions = rawPerms
         .map(String)
@@ -66,6 +76,46 @@ export class PosTokenService {
         email: String(payload.email),
         permissions,
         assignedBranches,
+      };
+    } catch {
+      return null;
+    }
+  }
+}
+
+export class AppUserTokenService {
+  async issueUserToken(claims: AppUserJwtClaims): Promise<string> {
+    return await sign(
+      {
+        tokenKind: 'APP_USER',
+        userId: claims.userId,
+        actorSource: claims.actorSource,
+        email: claims.email,
+        name: claims.name,
+        exp: Math.floor(Date.now() / 1000) + SHIFT_TTL_SECONDS * 14,
+      },
+      POS_JWT_SECRET,
+      'HS256',
+    );
+  }
+
+  async verifyUserToken(c: Context): Promise<AppUserJwtClaims | null> {
+    const rawToken = c.req.header('Authorization')?.replace(/^Bearer\s+/i, '');
+    if (!rawToken) {
+      return null;
+    }
+
+    try {
+      const payload = await verify(rawToken, POS_JWT_SECRET, 'HS256');
+      if (payload.tokenKind !== 'APP_USER' || !payload.userId) {
+        return null;
+      }
+      const actorSource = payload.actorSource === 'PLATFORM_STAFF' ? 'PLATFORM_STAFF' : 'CUSTOMER';
+      return {
+        userId: String(payload.userId),
+        actorSource,
+        email: String(payload.email ?? ''),
+        name: String(payload.name ?? ''),
       };
     } catch {
       return null;

@@ -1,0 +1,120 @@
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { apiQueries } from '@/api/endpoints.generated';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { api } from '@/lib/api-client';
+import { authStore } from '@/lib/auth-store';
+import { formatPrice } from '@/lib/format';
+
+interface BillingSummaryPayload {
+  restaurantId: string;
+  unsettledOnlinePayableGbp: string;
+  unsettledCashReceivableGbp: string;
+  recentJournalLines: Array<{
+    id: string;
+    orderId: string | null;
+    accountCode: string;
+    entryType: 'DEBIT' | 'CREDIT';
+    amount: string;
+    description: string;
+  }>;
+  settlements: Array<{
+    id: string;
+    netPayoutGbp: string;
+    status: string;
+    payoutReference: string | null;
+  }>;
+}
+
+export const Route = createFileRoute('/pos/_authenticated/billing')({
+  beforeLoad: () => {
+    if (!authStore.hasPermission('ledger:read')) {
+      throw redirect({
+        to: '/pos',
+      });
+    }
+  },
+  loader: ({ context }) =>
+    context.queryClient.ensureQueryData(apiQueries.getApiBillingRestaurant()),
+  component: PosBillingPage,
+});
+
+function PosBillingPage() {
+  const { session } = Route.useRouteContext();
+  const qc = useQueryClient();
+  const restaurantId = session.restaurantId ?? '';
+
+  const { data: resp } = useSuspenseQuery(apiQueries.getApiBillingRestaurant());
+  const summary = resp.data as unknown as BillingSummaryPayload;
+
+  const settleMutation = useMutation({
+    mutationFn: async () => {
+      await api.POST('/api/billing/merchants/{restaurantId}/settle', {
+        params: {
+          path: {
+            restaurantId,
+          },
+        },
+        body: {
+          applyLoyaltyOffset: true,
+          markPaidReference: `FPS-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+        },
+      });
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({
+        queryKey: [
+          '/api/billing/restaurant',
+        ],
+      });
+    },
+  });
+
+  return (
+    <div className='mx-auto max-w-5xl space-y-6'>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <div>
+          <h1 className='text-xl font-bold'>Double-Entry GBP Ledger & B2B Payouts</h1>
+          <p className='text-xs text-muted-foreground'>
+            Online Payable: {formatPrice(summary.unsettledOnlinePayableGbp)} • Cash Commission
+            Receivable: {formatPrice(summary.unsettledCashReceivableGbp)}
+          </p>
+        </div>
+        <Button
+          size='sm'
+          onPress={() => settleMutation.mutate()}
+          isDisabled={settleMutation.isPending}>
+          {settleMutation.isPending ? 'Settling...' : 'Create B2B Settlement'}
+        </Button>
+      </div>
+
+      {settleMutation.isError && (
+        <p className='text-xs text-destructive'>{settleMutation.error.message}</p>
+      )}
+
+      <Card size='sm'>
+        <CardHeader>
+          <CardTitle>Recent Double-Entry Journal Lines</CardTitle>
+          <CardDescription>Balanced UK GAAP debit & credit postings</CardDescription>
+        </CardHeader>
+        <CardContent className='space-y-2'>
+          {(summary.recentJournalLines ?? []).slice(0, 15).map((line) => (
+            <div
+              key={line.id}
+              className='flex items-center justify-between rounded-2xl border border-border px-3 py-2 text-xs'>
+              <div className='space-y-0.5'>
+                <p className='font-mono font-semibold'>{line.accountCode}</p>
+                <p className='text-muted-foreground'>{line.description}</p>
+              </div>
+              <Badge variant={line.entryType === 'DEBIT' ? 'outline' : 'secondary'}>
+                {line.entryType} {formatPrice(line.amount)}
+              </Badge>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

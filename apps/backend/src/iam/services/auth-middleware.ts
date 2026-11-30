@@ -1,12 +1,8 @@
 import * as crypto from 'node:crypto';
-import {
-  ANONYMOUS_ACTOR_ID,
-  type Permission,
-  type PlatformRole,
-  type PlatformSupportScope,
-  type TenantRole,
-} from '@foodapp/db';
+import type { Permission, PlatformRole, PlatformSupportScope, TenantRole } from '@foodapp/db';
+import { ANONYMOUS_ACTOR_ID } from '@foodapp/db';
 import { inferdiHono } from '@inferdi/hono';
+import type { Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { type AppEnv, type RequestContext, rootContainer } from '@/container';
 import {
@@ -14,11 +10,82 @@ import {
   resolveDefaultPermissionsForActor,
 } from '@/core/application/authorization';
 import { auth } from '@/iam/infrastructure/better-auth';
-import { PosTokenService } from '@/iam/infrastructure/pos-token-service';
+import { AppUserTokenService, PosTokenService } from '@/iam/infrastructure/pos-token-service';
 import type { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
 import { AppLogger } from '@/logger';
 
 const posTokenService = new PosTokenService();
+const appUserTokenService = new AppUserTokenService();
+
+async function resolveBaseActorContext(
+  c: Context,
+  requestId: string,
+  roleCache: RolePermissionCache,
+): Promise<RequestContext> {
+  const posClaims = await posTokenService.verifyRequestToken(c);
+  if (posClaims) {
+    const livePermissions =
+      posClaims.staffId && posClaims.activeBranchId
+        ? await roleCache.getEffectivePermissionsForStaffBranch(
+            posClaims.staffId,
+            posClaims.activeBranchId,
+          )
+        : posClaims.permissions;
+
+    return {
+      requestId,
+      actorId: posClaims.staffId,
+      actorSource: 'POS_STAFF',
+      restaurantId: posClaims.restaurantId,
+      branchId: posClaims.activeBranchId,
+      roleId: posClaims.roleId,
+      tenantRole: posClaims.role,
+      permissions: resolveDefaultPermissionsForActor({
+        actorSource: 'POS_STAFF',
+        resolvedTenantPermissions: livePermissions,
+      }),
+    };
+  }
+
+  const appUserClaims = await appUserTokenService.verifyUserToken(c);
+  if (appUserClaims) {
+    return {
+      requestId,
+      actorId: appUserClaims.userId,
+      actorSource: appUserClaims.actorSource,
+      permissions: resolveDefaultPermissionsForActor({
+        actorSource: appUserClaims.actorSource,
+      }),
+    };
+  }
+
+  const session = await auth.api.getSession({
+    headers: c.req.raw.headers,
+  });
+  if (session?.user) {
+    const userWithRole = session.user as {
+      role?: string;
+    };
+    const dbRole = (userWithRole.role as PlatformRole) ?? 'CUSTOMER';
+    // Corporate-email PLATFORM_ADMIN maps to PLATFORM_STAFF; Mobile+OTP CUSTOMER maps to CUSTOMER
+    const actorSource: ActorSource = dbRole === 'PLATFORM_ADMIN' ? 'PLATFORM_STAFF' : 'CUSTOMER';
+    return {
+      requestId,
+      actorId: session.user.id,
+      actorSource,
+      permissions: resolveDefaultPermissionsForActor({
+        actorSource,
+      }),
+    };
+  }
+
+  return {
+    requestId,
+    actorId: ANONYMOUS_ACTOR_ID,
+    actorSource: 'ANONYMOUS',
+    permissions: [],
+  };
+}
 
 export const initDiScope = inferdiHono<
   typeof rootContainer,
@@ -30,61 +97,8 @@ export const initDiScope = inferdiHono<
     const requestId = c.get('requestId') ?? c.req.header('X-Request-Id') ?? crypto.randomUUID();
     c.header('X-Request-Id', requestId);
 
-    // Unauthenticated HTTP callers initialize strictly as ANONYMOUS with zero permissions
-    let context: RequestContext = {
-      requestId,
-      actorId: ANONYMOUS_ACTOR_ID,
-      actorSource: 'ANONYMOUS',
-      permissions: [],
-    };
-
-    const posClaims = await posTokenService.verifyRequestToken(c);
-    if (posClaims) {
-      const roleCache: RolePermissionCache = root.get('rolePermissionCache');
-      const livePermissions =
-        posClaims.staffId && posClaims.activeBranchId
-          ? await roleCache.getEffectivePermissionsForStaffBranch(
-              posClaims.staffId,
-              posClaims.activeBranchId,
-            )
-          : posClaims.permissions;
-
-      context = {
-        requestId,
-        actorId: posClaims.staffId,
-        actorSource: 'POS_STAFF',
-        restaurantId: posClaims.restaurantId,
-        branchId: posClaims.activeBranchId,
-        roleId: posClaims.roleId,
-        tenantRole: posClaims.role,
-        permissions: resolveDefaultPermissionsForActor({
-          actorSource: 'POS_STAFF',
-          resolvedTenantPermissions: livePermissions,
-        }),
-      };
-    } else {
-      const session = await auth.api.getSession({
-        headers: c.req.raw.headers,
-      });
-
-      if (session?.user) {
-        const userWithRole = session.user as {
-          role?: string;
-        };
-        const dbRole = (userWithRole.role as PlatformRole) ?? 'CUSTOMER';
-        // Corporate-email PLATFORM_ADMIN maps to PLATFORM_STAFF; Mobile+OTP CUSTOMER maps to CUSTOMER
-        const actorSource: ActorSource =
-          dbRole === 'PLATFORM_ADMIN' ? 'PLATFORM_STAFF' : 'CUSTOMER';
-        context = {
-          requestId,
-          actorId: session.user.id,
-          actorSource,
-          permissions: resolveDefaultPermissionsForActor({
-            actorSource,
-          }),
-        };
-      }
-    }
+    const roleCache: RolePermissionCache = root.get('rolePermissionCache');
+    const context = await resolveBaseActorContext(c, requestId, roleCache);
 
     return root.createScope({
       request: context,

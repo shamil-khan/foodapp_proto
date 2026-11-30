@@ -1,10 +1,15 @@
-import { createFileRoute, redirect } from '@tanstack/react-router';
-import { TerminalMode } from '@/lib/auth-store';
+import { useQuery } from '@tanstack/react-query';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { apiQueries } from '@/api/endpoints.generated';
+import { Badge } from '@/components/ui/badge';
+import { LinkButton } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { authStore, TerminalMode } from '@/lib/auth-store';
+import { formatPrice } from '@/lib/format';
 
 export const Route = createFileRoute('/pos/_authenticated/')({
-  beforeLoad: ({ context }) => {
-    const lock = context.auth.getTerminalLock();
-
+  beforeLoad: () => {
+    const lock = authStore.getTerminalLock();
     if (lock?.mode === TerminalMode.KDS) {
       throw redirect({
         to: '/pos/kds',
@@ -15,8 +20,126 @@ export const Route = createFileRoute('/pos/_authenticated/')({
         to: '/pos/kiosk',
       });
     }
-    throw redirect({
-      to: '/pos/register',
-    });
+    const isOwnerOrManager = authStore.hasAnyPermission(
+      'ledger:read',
+      'pricing:policy:manage',
+      'branch:status:manage',
+    );
+    if (!isOwnerOrManager) {
+      if (authStore.hasPermission('orders:place')) {
+        throw redirect({
+          to: '/pos/register',
+        });
+      }
+      throw redirect({
+        to: '/pos/kds',
+      });
+    }
   },
+  component: PosRoleAdaptiveHomePage,
 });
+
+function PosRoleAdaptiveHomePage() {
+  const session = authStore.getSession();
+  const canReadLedger = authStore.hasPermission('ledger:read');
+
+  const ordersQuery = useQuery(apiQueries.getApiPosOrders());
+  const billingQuery = useQuery({
+    ...apiQueries.getApiBillingRestaurant(),
+    enabled: canReadLedger,
+  });
+
+  const orders =
+    (
+      ordersQuery.data?.data as
+        | {
+            orders?: Array<{
+              id: string;
+              status: string;
+            }>;
+          }
+        | undefined
+    )?.orders ?? [];
+  const activeOrdersCount = orders.filter(
+    (o) => o.status !== 'COMPLETED' && o.status !== 'CANCELLED' && o.status !== 'REJECTED',
+  ).length;
+  const billing = billingQuery.data?.data as
+    | {
+        unsettledOnlinePayableGbp?: string;
+        unsettledCashReceivableGbp?: string;
+      }
+    | undefined;
+
+  return (
+    <main className='mx-auto max-w-5xl space-y-6 p-4'>
+      <header className='flex flex-wrap items-center justify-between gap-3'>
+        <div>
+          <h1 className='text-2xl font-bold'>
+            {canReadLedger ? 'Brand & Operations Overview' : 'Branch Operations Cockpit'}
+          </h1>
+          <p className='text-sm text-muted-foreground'>
+            Signed in as {session?.name} ({session?.role}) • Active Branch{' '}
+            {session?.activeBranchKey ?? session?.activeBranchId?.slice(0, 8)}
+          </p>
+        </div>
+        <div className='flex gap-2'>
+          <LinkButton href='/pos/register'>Open Register</LinkButton>
+          <LinkButton href='/pos/kds' variant='outline'>
+            Open KDS
+          </LinkButton>
+        </div>
+      </header>
+
+      <div className='grid gap-4 sm:grid-cols-3'>
+        <Card size='sm'>
+          <CardHeader>
+            <CardTitle>Active Branch Orders</CardTitle>
+            <CardDescription>Live queue requiring kitchen or counter action</CardDescription>
+          </CardHeader>
+          <CardContent className='flex items-center justify-between'>
+            <span className='text-2xl font-bold'>{activeOrdersCount}</span>
+            <Link to='/pos/orders' className='text-xs underline'>
+              View Board
+            </Link>
+          </CardContent>
+        </Card>
+
+        <Card size='sm'>
+          <CardHeader>
+            <CardTitle>Assigned Locations</CardTitle>
+            <CardDescription>Branches accessible on your shift token</CardDescription>
+          </CardHeader>
+          <CardContent className='flex items-center justify-between'>
+            <span className='text-2xl font-bold'>{session?.assignedBranches?.length ?? 1}</span>
+            <Link to='/pos/branches' className='text-xs underline'>
+              Manage
+            </Link>
+          </CardContent>
+        </Card>
+
+        {canReadLedger && (
+          <Card size='sm'>
+            <CardHeader>
+              <CardTitle>Unsettled GBP Balance</CardTitle>
+              <CardDescription>Platform payable / cash commission receivable</CardDescription>
+            </CardHeader>
+            <CardContent className='space-y-1 text-xs'>
+              <div className='flex justify-between'>
+                <span>Online Payable</span>
+                <Badge variant='outline'>
+                  {formatPrice(billing?.unsettledOnlinePayableGbp ?? '0.00')}
+                </Badge>
+              </div>
+              <div className='flex justify-between'>
+                <span>Cash Receivable</span>
+                <Badge variant='secondary'>
+                  {formatPrice(billing?.unsettledCashReceivableGbp ?? '0.00')}
+                </Badge>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </main>
+  );
+}

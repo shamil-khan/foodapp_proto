@@ -117,6 +117,61 @@ export const getBranchMenuSnapshotRoute = createRoute({
   },
 });
 
+export const listBrandCategoriesRoute = createRoute({
+  method: 'get',
+  path: '/categories',
+  tags: [
+    'POS Catalog & Pricing',
+  ],
+  summary: 'List active menu categories for the active brand',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    query: z.object({
+      restaurantId: z
+        .uuid()
+        .optional()
+        .openapi({
+          param: {
+            name: 'restaurantId',
+            in: 'query',
+          },
+        }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Brand categories',
+      content: {
+        'application/json': {
+          schema: z.object({
+            categories: z.array(z.record(z.string(), z.unknown())),
+          }),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
 export const upsertPricingPolicyRoute = createRoute({
   method: 'put',
   path: '/pricing-policy',

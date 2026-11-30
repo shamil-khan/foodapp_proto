@@ -406,6 +406,48 @@ export const checkoutOrderRoute = createRoute({
   },
 });
 
+export const listMyOrdersRoute = createRoute({
+  method: 'get',
+  path: '/me',
+  tags: [
+    'Storefront Orders',
+  ],
+  summary: 'List order history for the authenticated customer',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  responses: {
+    200: {
+      description: 'Customer orders',
+      content: {
+        'application/json': {
+          schema: z.object({
+            orders: z.array(z.record(z.string(), z.unknown())),
+          }),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
 export const getOrderDetailRoute = createRoute({
   method: 'get',
   path: '/{id}',

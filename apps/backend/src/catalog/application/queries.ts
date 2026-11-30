@@ -1,7 +1,8 @@
-import { ANONYMOUS_ACTOR_ID, type redisClient } from '@foodapp/db';
+import { ANONYMOUS_ACTOR_ID, CategoryTable, type redisClient, sqlSelect } from '@foodapp/db';
 import type { CompiledMenuSnapshot } from '@/catalog/domain/menu-snapshot-builder';
 import type { CatalogRepository } from '@/catalog/infrastructure/catalog-repository';
 import type { Query, QueryHandler } from '@/core/application/cqrs';
+import type { ReadRepository } from '@/core/infrastructure/read-repository';
 
 type RedisClientType = typeof redisClient;
 
@@ -64,5 +65,51 @@ export class GetBranchMenuSnapshotHandler
         }))
         .filter((cat) => cat.items.length > 0),
     };
+  }
+}
+
+export interface BrandCategoryDto {
+  readonly id: string;
+  readonly restaurantId: string;
+  readonly name: string;
+  readonly sortWeight: number;
+}
+
+export interface ListBrandCategoriesQuery extends Query<BrandCategoryDto[]> {
+  readonly restaurantId: string;
+}
+
+export class ListBrandCategoriesHandler
+  implements QueryHandler<ListBrandCategoriesQuery, BrandCategoryDto[]>
+{
+  private readonly readRepo: ReadRepository;
+
+  constructor(readRepo: ReadRepository) {
+    this.readRepo = readRepo;
+  }
+
+  async execute(query: ListBrandCategoriesQuery): Promise<BrandCategoryDto[]> {
+    const cCols = CategoryTable.cols;
+    const rows = await this.readRepo.findMany(
+      sqlSelect(CategoryTable)
+        .select([
+          cCols.id,
+          cCols.restaurantId,
+          cCols.name,
+          cCols.sortWeight,
+        ])
+        .whereEq(cCols.restaurantId, query.restaurantId)
+        .activeOnly()
+        .orderBy(cCols.sortWeight, 'ASC')
+        .orderBy(cCols.name, 'ASC')
+        .compile(),
+    );
+
+    return rows.map((r) => ({
+      id: r.id,
+      restaurantId: r.restaurantId,
+      name: r.name,
+      sortWeight: r.sortWeight,
+    }));
   }
 }

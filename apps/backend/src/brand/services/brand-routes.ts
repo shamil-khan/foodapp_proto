@@ -2,6 +2,8 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import {
   createBrandBranchRoute,
   createBrandByAdminRoute,
+  listAdminBrandsRoute,
+  listBrandBranchesRoute,
   listBrandsRoute,
   registerBrandRoute,
   resolveBranchBySlugRoute,
@@ -38,6 +40,7 @@ export const posBrandRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
 
+posBrandRoutes.get('/branches', requirePermission('orders:read'));
 posBrandRoutes.post('/branches', requirePermission('brand:branches:create'));
 posBrandRoutes.patch(
   '/branches/:branchId/status',
@@ -55,9 +58,13 @@ posBrandRoutes.patch(
 posBrandRoutes.patch('/branches/:branchId/settings', requirePermission('branch:settings:manage'));
 posBrandRoutes.post('/branches/:branchId/whitelist', requirePermission('branch:whitelist:manage'));
 
+posBrandRoutes.openapi(listBrandBranchesRoute, (c) =>
+  c.var.di.get('brandController').listBrandBranches(c, c.req.valid('query')),
+);
 posBrandRoutes.openapi(createBrandBranchRoute, (c) =>
   c.var.di.get('brandController').createBrandBranch(c, c.req.valid('json')),
 );
+
 posBrandRoutes.openapi(updateBranchStatusRoute, (c) =>
   c.var.di.get('brandController').updateBranchStatus(c, c.req.valid('param'), c.req.valid('json')),
 );
@@ -78,9 +85,13 @@ export const adminBrandRoutes = new OpenAPIHono<AppEnv>({
 adminBrandRoutes.use('/brands', requirePermission('platform:restaurants:manage'));
 adminBrandRoutes.use('/brands/*', requirePermission('platform:restaurants:manage'));
 
+adminBrandRoutes.openapi(listAdminBrandsRoute, (c) =>
+  c.var.di.get('brandController').listBrandsByAdmin(c, c.req.valid('query')),
+);
 adminBrandRoutes.openapi(createBrandByAdminRoute, (c) =>
   c.var.di.get('brandController').createBrandByAdmin(c, c.req.valid('json')),
 );
+
 adminBrandRoutes.openapi(updateBrandStatusByAdminRoute, (c) =>
   c.var.di
     .get('brandController')

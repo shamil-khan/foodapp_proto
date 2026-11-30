@@ -8,6 +8,7 @@ import type { CartLineInput, CartStorePort } from '@/orders/application/cart-ser
 import type { DeliveryProviderPort } from '@/orders/application/delivery-provider-port';
 import type { OfflinePosOrderBatchItem } from '@/orders/application/pos-sync-command';
 import type {
+  CustomerOrderSummaryDto,
   OrderDetailDto,
   OrderStreamEventDto,
   PosOrderSummaryDto,
@@ -167,12 +168,35 @@ export class OrderController {
     return c.json(res.value, 201);
   }
 
+  async listMyOrders(c: Context<AppEnv>) {
+    if (this.request.actorSource !== 'CUSTOMER') {
+      return c.json(
+        {
+          code: 'FORBIDDEN',
+          error: 'Customer session required',
+        },
+        403,
+      );
+    }
+    const orders = await this.queryBus.ask<CustomerOrderSummaryDto[]>('ListCustomerOrders', {
+      customerId: this.request.actorId,
+    });
+    return c.json(
+      {
+        orders,
+      },
+      200,
+    );
+  }
+
   async getOrderDetail(
     c: Context<AppEnv>,
     params: {
       id: string;
     },
   ) {
+    // bottom marker
+
     try {
       const detail = await this.queryBus.ask<OrderDetailDto | null>('GetOrderById', {
         orderId: params.id,
