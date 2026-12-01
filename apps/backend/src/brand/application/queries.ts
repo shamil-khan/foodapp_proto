@@ -25,6 +25,8 @@ export interface StorefrontBranchDto {
   branchKey: string;
   city: string;
   cityKey: string;
+  county: string | null;
+  servesOnline: boolean;
   kitchenType: KitchenType;
   operationalStatus: OperationalStatus;
   statusLockedUntil: string | null;
@@ -69,6 +71,10 @@ export type BrandStorefrontResponseDto =
 
 export interface ListBrandsQuery extends Query<StorefrontBrandDto[]> {
   readonly search?: string;
+  readonly city?: string;
+  readonly county?: string;
+  readonly postcode?: string;
+  readonly onlineOnly?: boolean;
   readonly skip?: number;
   readonly take?: number;
 }
@@ -80,7 +86,41 @@ export class ListBrandsHandler implements QueryHandler<ListBrandsQuery, Storefro
     this.readRepo = readRepo;
   }
 
+  private async resolveMatchingRestaurantIds(query: ListBrandsQuery): Promise<Set<string> | null> {
+    const hasBranchFilter = Boolean(
+      query.onlineOnly || query.city?.trim() || query.county?.trim() || query.postcode?.trim(),
+    );
+    if (!hasBranchFilter) return null;
+
+    const bCols = RestaurantBranchTable.cols;
+    const branchBuilder = sqlSelect(RestaurantBranchTable)
+      .select([
+        bCols.restaurantId,
+      ])
+      .whereEq(bCols.isActive, true)
+      .activeOnly();
+
+    if (query.onlineOnly) {
+      branchBuilder.whereEq(bCols.servesOnline, true);
+    }
+    if (query.city?.trim()) {
+      branchBuilder.whereILike(bCols.city, `%${query.city.trim()}%`);
+    }
+    if (query.county?.trim()) {
+      branchBuilder.whereILike(bCols.county, `%${query.county.trim()}%`);
+    }
+    if (query.postcode?.trim()) {
+      branchBuilder.whereILike(bCols.postcodeSector, `${query.postcode.trim().toUpperCase()}%`);
+    }
+
+    const branchRows = await this.readRepo.findMany(branchBuilder.compile());
+    return new Set(branchRows.map((b) => b.restaurantId));
+  }
+
   async execute(query: ListBrandsQuery): Promise<StorefrontBrandDto[]> {
+    const eligibleIds = await this.resolveMatchingRestaurantIds(query);
+    if (eligibleIds && eligibleIds.size === 0) return [];
+
     const rCols = RestaurantTable.cols;
     const builder = sqlSelect(RestaurantTable)
       .select([
@@ -94,6 +134,9 @@ export class ListBrandsHandler implements QueryHandler<ListBrandsQuery, Storefro
       .whereEq(rCols.isActiveOverride, true)
       .activeOnly();
 
+    if (eligibleIds) {
+      builder.whereIn(rCols.id, Array.from(eligibleIds));
+    }
     if (query.search?.trim()) {
       builder.whereILike(rCols.name, `%${query.search.trim()}%`);
     }
@@ -239,6 +282,8 @@ export class ResolveBrandByHandleHandler
           branchKey: b.branchKey,
           city: b.city,
           cityKey: b.cityKey,
+          county: b.county,
+          servesOnline: b.servesOnline,
           kitchenType: b.kitchenType as KitchenType,
           operationalStatus: (cachedStatus?.operationalStatus ??
             b.operationalStatus) as OperationalStatus,
@@ -451,6 +496,8 @@ export interface BrandBranchSummaryDto {
   readonly branchKey: string;
   readonly city: string;
   readonly cityKey: string;
+  readonly county: string | null;
+  readonly servesOnline: boolean;
   readonly kitchenType: KitchenType;
   readonly postcodeSector: string;
   readonly streetAddress: string;
@@ -494,6 +541,8 @@ export class ListBrandBranchesHandler
       branchKey: b.branchKey,
       city: b.city,
       cityKey: b.cityKey,
+      county: b.county,
+      servesOnline: b.servesOnline,
       kitchenType: b.kitchenType as KitchenType,
       postcodeSector: b.postcodeSector,
       streetAddress: b.streetAddress,

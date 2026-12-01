@@ -2,13 +2,20 @@ import { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '@/container';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
 import { auth } from '@/iam/infrastructure/better-auth';
-import { requirePermission, requirePosStaff } from '@/iam/services/auth-middleware';
+import {
+  requireCustomer,
+  requirePermission,
+  requirePosStaff,
+} from '@/iam/services/auth-middleware';
 import {
   assignStaffBranchAccessRoute,
+  createCustomerAddressRoute,
   createPosStaffRoute,
   createStaffRoleRoute,
+  deleteCustomerAddressRoute,
   deleteStaffRoleRoute,
   getCurrentActorRoute,
+  getCustomerPreferencesRoute,
   listAssignablePermissionsRoute,
   listPosStaffRoute,
   listStaffRolesRoute,
@@ -16,7 +23,11 @@ import {
   loginPlatformAdminRoute,
   loginPosStaffRoute,
   logoutPosStaffRoute,
+  resolveIpGeoRoute,
+  saveCustomerSearchRoute,
   switchPosBranchRoute,
+  syncGuestCustomerDataRoute,
+  toggleCustomerFavoriteRoute,
   updateStaffRoleRoute,
 } from '@/iam/services/iam-schemas';
 
@@ -32,7 +43,28 @@ iamRoutes.openapi(loginPlatformAdminRoute, (c) =>
   c.var.di.get('iamController').loginPlatformAdmin(c, c.req.valid('json')),
 );
 
-// Better Auth handles Global User sessions, Mobile OTP (`/auth/phone-number/*`), and Platform Admin auth
+iamRoutes.openapi(resolveIpGeoRoute, (c) => c.var.di.get('iamController').resolveIpGeo(c));
+
+iamRoutes.use('/customer/*', requireCustomer());
+iamRoutes.openapi(getCustomerPreferencesRoute, (c) =>
+  c.var.di.get('iamController').getCustomerPreferences(c),
+);
+iamRoutes.openapi(createCustomerAddressRoute, (c) =>
+  c.var.di.get('iamController').createCustomerAddress(c, c.req.valid('json')),
+);
+iamRoutes.openapi(deleteCustomerAddressRoute, (c) =>
+  c.var.di.get('iamController').deleteCustomerAddress(c, c.req.valid('param')),
+);
+iamRoutes.openapi(saveCustomerSearchRoute, (c) =>
+  c.var.di.get('iamController').saveCustomerSearch(c, c.req.valid('json')),
+);
+iamRoutes.openapi(toggleCustomerFavoriteRoute, (c) =>
+  c.var.di.get('iamController').toggleCustomerFavorite(c, c.req.valid('json')),
+);
+iamRoutes.openapi(syncGuestCustomerDataRoute, (c) =>
+  c.var.di.get('iamController').syncGuestCustomerData(c, c.req.valid('json')),
+);
+
 iamRoutes.on(
   [
     'POST',

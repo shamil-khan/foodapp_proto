@@ -1,0 +1,9 @@
+<svg xmlns="http://w3.org" viewBox="0 0 400 260" fill="none">
+  <title>Default dish pizza</title>
+  <rect width="400" height="260" rx="24" fill="#FEF3C7"/>
+  <path d="M200 44L306 206H94L200 44Z" fill="#F59E0B" stroke="#92400E" stroke-width="6" stroke-linejoin="round"/>
+  <circle cx="195" cy="128" r="14" fill="#DC2626"/>
+  <circle cx="165" cy="172" r="13" fill="#DC2626"/>
+  <circle cx="232" cy="174" r="13" fill="#DC2626"/>
+  <path d="M108 188h184" stroke="#B45309" stroke-width="10" stroke-linecap="round"/>
+</svg>

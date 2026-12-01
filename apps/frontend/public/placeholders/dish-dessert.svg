@@ -1,0 +1,7 @@
+<svg xmlns="http://w3.org" viewBox="0 0 400 260" fill="none">
+  <title>Default dish dessert</title>
+  <rect width="400" height="260" rx="24" fill="#FCE7F3"/>
+  <path d="M126 130h148l-16 68H142l-16-68Z" fill="#DB2777"/>
+  <path d="M122 130c0-24 35-42 78-42s78 18 78 42H122Z" fill="#F472B6"/>
+  <circle cx="200" cy="74" r="12" fill="#BE123C"/>
+</svg>

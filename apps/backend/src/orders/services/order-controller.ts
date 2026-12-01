@@ -266,6 +266,15 @@ export class OrderController {
     });
 
     return streamSSE(c, async (stream) => {
+      await stream.writeSSE({
+        id: String(afterVersion),
+        event: 'connected',
+        data: JSON.stringify({
+          orderId,
+          connected: true,
+        }),
+      });
+
       for (const ev of missedEvents) {
         await stream.writeSSE({
           id: String(ev.version),
@@ -313,7 +322,14 @@ export class OrderController {
       this.eventBus.subscribe('OrderCancelledOrRejected', forwarder);
 
       try {
-        await stream.sleep(1000);
+        while (active) {
+          await stream.sleep(15_000);
+          if (!active) break;
+          await stream.writeSSE({
+            event: 'ping',
+            data: new Date().toISOString(),
+          });
+        }
       } finally {
         cleanup();
       }

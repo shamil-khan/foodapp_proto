@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { CustomerPhoneLoginBody, Permission } from '@/api/models.generated';
+import { CustomerShell } from '@/components/storefront/customer-shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -61,58 +62,60 @@ function CustomerLoginPage() {
   });
 
   return (
-    <main className='mx-auto flex min-h-dvh max-w-md flex-col justify-center p-6'>
-      <Card>
-        <CardHeader>
-          <CardTitle>Customer Sign In</CardTitle>
-          <CardDescription>
-            Sign in with your UK mobile number to manage your basket, checkout, and track live
-            orders.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className='space-y-4'>
-          <div className='space-y-1.5'>
-            <label className='text-xs font-medium' htmlFor='cust-phone'>
-              UK Mobile Number
-            </label>
-            <Input
-              id='cust-phone'
-              type='tel'
-              value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)}
-              placeholder='+447700900555'
-            />
-          </div>
-          <div className='space-y-1.5'>
-            <label className='text-xs font-medium' htmlFor='cust-name'>
-              Display Name (optional)
-            </label>
-            <Input
-              id='cust-name'
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder='Alex Smith'
-            />
-          </div>
+    <CustomerShell>
+      <div className='mx-auto flex max-w-md flex-col justify-center py-8'>
+        <Card>
+          <CardHeader>
+            <CardTitle>Customer Sign In</CardTitle>
+            <CardDescription>
+              Sign in with your UK mobile number to manage your basket, checkout, and track live
+              orders.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className='space-y-4'>
+            <div className='space-y-1.5'>
+              <label className='font-medium text-xs' htmlFor='cust-phone'>
+                UK Mobile Number
+              </label>
+              <Input
+                id='cust-phone'
+                type='tel'
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
+                placeholder='+447700900555'
+              />
+            </div>
+            <div className='space-y-1.5'>
+              <label className='font-medium text-xs' htmlFor='cust-name'>
+                Display Name (optional)
+              </label>
+              <Input
+                id='cust-name'
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder='Alex Smith'
+              />
+            </div>
 
-          {loginMutation.isError && (
-            <p className='text-xs text-destructive'>{loginMutation.error.message}</p>
-          )}
+            {loginMutation.isError && (
+              <p className='text-destructive text-xs'>{loginMutation.error.message}</p>
+            )}
 
-          <Button
-            className='w-full'
-            onPress={() => loginMutation.mutate()}
-            isDisabled={phoneNumber.trim().length < 7 || loginMutation.isPending}>
-            {loginMutation.isPending ? 'Signing In...' : 'Continue with Mobile Number'}
-          </Button>
+            <Button
+              className='w-full'
+              onPress={() => loginMutation.mutate()}
+              isDisabled={phoneNumber.trim().length < 7 || loginMutation.isPending}>
+              {loginMutation.isPending ? 'Signing In...' : 'Continue with Mobile Number'}
+            </Button>
 
-          <div className='pt-1 text-center text-xs text-muted-foreground'>
-            <Link to='/' className='underline'>
-              Back to Storefront Directory
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-    </main>
+            <div className='pt-1 text-center text-muted-foreground text-xs'>
+              <Link to='/' className='underline'>
+                Back to Storefront Directory
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </CustomerShell>
   );
 }

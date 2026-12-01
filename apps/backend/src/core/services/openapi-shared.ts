@@ -1,5 +1,6 @@
 import { type Hook, z } from '@hono/zod-openapi';
 import type { AppEnv } from '@/container';
+import { AppLogger } from '@/logger';
 
 export const ValidationIssueSchema = z
   .object({
@@ -71,14 +72,18 @@ export const openApiValidationHook: Hook<unknown, AppEnv, string, Response | und
   c,
 ) => {
   if (!result.success) {
+    const issues = result.error.issues.map((issue) => ({
+      path: issue.path.join('.'),
+      message: issue.message,
+    }));
+    const log = c.var.di?.get('log') ?? new AppLogger(c.req.header('X-Request-Id') ?? 'validation');
+    log.info`VALIDATION_ERROR ${c.req.method} ${c.req.path} target=${result.target} issues=${JSON.stringify(issues)}`;
+
     return c.json(
       {
         code: 'VALIDATION_ERROR' as const,
         error: 'Invalid request payload or parameters',
-        issues: result.error.issues.map((issue) => ({
-          path: issue.path.join('.'),
-          message: issue.message,
-        })),
+        issues,
       },
       400,
     );

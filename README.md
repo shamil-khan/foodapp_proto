@@ -7,7 +7,7 @@ An **offline-first Point of Sale (POS) and Storefront Food Ordering platform** b
 ## Platform Overview
 
 - **Multi-Format Hospitality & Kitchen Support:** Enables commercial restaurant branches, online-only cloud/dark kitchens, and residential home kitchens to onboard and manage dine-in, takeaway, public collection drop points, and platform delivery channels.
-- **Unified Storefront & POS Experience:** Delivers a responsive customer ordering app alongside a terminal-locked cashier register, Kitchen Display System (KDS), and self-order kiosk capable of operating offline and syncing automatically when connectivity returns.
+- **Unified Storefront & POS Experience:** Delivers a UK location-aware customer ordering app (cross-brand dish feed, zero-dialog branch-locked search, and real-time SSE tracking) alongside a terminal-locked cashier register, Kitchen Display System (KDS), and self-order kiosk capable of operating offline and syncing automatically when connectivity returns.
 - **Zero-Trust Access & Financial Integrity:** Enforces strict separation between customers, branch staff, and platform specialists, backed by double-entry accounting ledgers, merchant payout netting, and multi-scope loyalty rewards.
 
 ---
@@ -17,7 +17,7 @@ An **offline-first Point of Sale (POS) and Storefront Food Ordering platform** b
 - **Monorepo & Tooling:** `pnpm` workspaces, **Turborepo**, and **Biome v2** with strict TypeScript (`"strict": true`, `"verbatimModuleSyntax": true`, `"erasableSyntaxOnly": true`).
 - **Backend (`apps/backend` — `@foodapp/backend`):** Hono + OpenAPI 3.1 (`@hono/zod-openapi`, Scalar `/api/reference`), Domain-Driven Design (DDD), CQRS, Event Sourcing (`PgEventStore` + Mementos), Saga orchestration (`PgSagaRepository`), `UnitOfWork` / `ReadRepository`, `decimal.js` double-entry ledgers, and zero-trust four-actor PBAC across 7 isolated bounded contexts (`iam`, `support`, `brand`, `catalog`, `orders`, `billing`, `loyalty`).
 - **Database (`packages/db` — `@foodapp/db`):** PostgreSQL 18 migrations, automated schema introspection (`schema.generated.ts`), typed SQL builders, and Redis 8 caching.
-- **Frontend (`apps/frontend` — `@foodapp/frontend`):** Vite 8 + React 19 + Tailwind CSS v4 + accessible `react-aria-components` UI (`aria-luma`), TanStack Router SPA, offline-first TanStack Query, typed `openapi-fetch` client, Web PWA (`vite-plugin-pwa`), and Capacitor v8 native Android/iOS shells (`com.foodapp.pos`).
+- **Frontend (`apps/frontend` — `@foodapp/frontend`):** Vite 8 + React 19 + Tailwind CSS v4 + accessible `react-aria-components` UI (`aria-luma`), TanStack Router SPA, offline-first TanStack Query, IndexedDB offline persistence, typed `openapi-fetch` client, Web PWA (`vite-plugin-pwa`), and Capacitor v8 native Android/iOS shells (`com.foodapp.pos`).
 
 ```text
 foodapp_proto/
@@ -63,5 +63,5 @@ pnpm --filter frontend dev
 ## Documentation Index
 
 - **[Backend Architecture & Reference](./apps/backend/README.md)** — Functional overview, 7 bounded contexts, risk mitigations, domain flows, deferred crons, and test commands.
-- **[Frontend PWA & Mobile Guide](./apps/frontend/README.md)** — Offline-first PWA, Capacitor Android/iOS builds, and OpenAPI client codegen.
+- **[Frontend PWA & Mobile Guide](./apps/frontend/README.md)** — Multi-actor storefront, offline POS/KDS/Kiosk UI, IndexedDB sync, Capacitor Android/iOS builds, and OpenAPI client codegen.
 - **[Architecture Decision Records & Protocols](./docs/README.md)** — Master ADR log, task history, and AI agent execution protocols.

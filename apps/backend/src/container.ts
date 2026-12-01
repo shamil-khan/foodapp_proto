@@ -49,6 +49,7 @@ import { BrandController } from '@/brand/services/brand-controller';
 import { BrandCatalogOnboardingHandler } from '@/catalog/application/brand-catalog-onboarding-handlers';
 import { BranchCatalogSyncSaga } from '@/catalog/application/brand-catalog-sync-saga';
 import { UpdateMenuItemPriceHandler } from '@/catalog/application/commands';
+
 import {
   CreateMenuItemHandler,
   ReviewPriceOverrideHandler,
@@ -56,6 +57,7 @@ import {
   UpsertPricingPolicyHandler,
 } from '@/catalog/application/pricing-policy-commands';
 import {
+  DiscoverUkDishesHandler,
   GetBranchMenuSnapshotHandler,
   ListBrandCategoriesHandler,
 } from '@/catalog/application/queries';
@@ -76,6 +78,15 @@ import { ReadRepository } from '@/core/infrastructure/read-repository';
 import { RedisIdempotencyStore } from '@/core/services/idempotency-middleware';
 import { SwitchPosBranchHandler } from '@/iam/application/branch-switch-command';
 import { BrandIamOnboardingHandler } from '@/iam/application/brand-onboarding-handlers';
+import {
+  CreateCustomerAddressHandler,
+  DeleteCustomerAddressHandler,
+  GetCustomerPreferencesHandler,
+  ResolveIpGeoLocationHandler,
+  SaveCustomerSearchHandler,
+  SyncGuestCustomerDataHandler,
+  ToggleCustomerFavoriteHandler,
+} from '@/iam/application/customer-preferences-handlers';
 import { LoginPosStaffHandler } from '@/iam/application/pos-login-command';
 import {
   CreatePosStaffHandler,
@@ -183,6 +194,13 @@ export const DI_TOKENS = {
     UPDATE_STAFF_ROLE_HANDLER: 'updateStaffRoleHandler',
     DELETE_STAFF_ROLE_HANDLER: 'deleteStaffRoleHandler',
     ASSIGN_STAFF_BRANCH_ACCESS_HANDLER: 'assignStaffBranchAccessHandler',
+    RESOLVE_IP_GEO_HANDLER: 'resolveIpGeoLocationHandler',
+    GET_CUSTOMER_PREFERENCES_HANDLER: 'getCustomerPreferencesHandler',
+    CREATE_CUSTOMER_ADDRESS_HANDLER: 'createCustomerAddressHandler',
+    DELETE_CUSTOMER_ADDRESS_HANDLER: 'deleteCustomerAddressHandler',
+    SAVE_CUSTOMER_SEARCH_HANDLER: 'saveCustomerSearchHandler',
+    TOGGLE_CUSTOMER_FAVORITE_HANDLER: 'toggleCustomerFavoriteHandler',
+    SYNC_GUEST_CUSTOMER_DATA_HANDLER: 'syncGuestCustomerDataHandler',
     CONTROLLER: 'iamController',
   },
   BRAND: {
@@ -206,6 +224,7 @@ export const DI_TOKENS = {
     REPO: 'catalogRepo',
     BRAND_ONBOARDING_HANDLER: 'brandCatalogOnboardingHandler',
     BRANCH_SYNC_SAGA: 'branchCatalogSyncSaga',
+    DISCOVER_UK_DISHES_HANDLER: 'discoverUkDishesHandler',
     GET_MENU_SNAPSHOT_HANDLER: 'getMenuSnapshotHandler',
     LIST_BRAND_CATEGORIES_HANDLER: 'listBrandCategoriesHandler',
     UPSERT_PRICING_POLICY_HANDLER: 'upsertPricingPolicyHandler',
@@ -694,6 +713,28 @@ type IamProvides = {
     Spec<AssignStaffBranchAccessHandler, 'scoped'>,
     'request'
   >;
+  resolveIpGeoLocationHandler: Spec<ResolveIpGeoLocationHandler, 'singleton'>;
+  getCustomerPreferencesHandler: WithRequirements<
+    Spec<GetCustomerPreferencesHandler, 'scoped'>,
+    'request'
+  >;
+  createCustomerAddressHandler: WithRequirements<
+    Spec<CreateCustomerAddressHandler, 'scoped'>,
+    'request'
+  >;
+  deleteCustomerAddressHandler: WithRequirements<
+    Spec<DeleteCustomerAddressHandler, 'scoped'>,
+    'request'
+  >;
+  saveCustomerSearchHandler: WithRequirements<Spec<SaveCustomerSearchHandler, 'scoped'>, 'request'>;
+  toggleCustomerFavoriteHandler: WithRequirements<
+    Spec<ToggleCustomerFavoriteHandler, 'scoped'>,
+    'request'
+  >;
+  syncGuestCustomerDataHandler: WithRequirements<
+    Spec<SyncGuestCustomerDataHandler, 'scoped'>,
+    'request'
+  >;
   brandIamOnboardingHandler: Spec<BrandIamOnboardingHandler, 'singleton'>;
 };
 
@@ -709,12 +750,19 @@ const iamModule = defineBoundedContext<IamProvides>({
     DI_TOKENS.IAM.UPDATE_STAFF_ROLE_HANDLER,
     DI_TOKENS.IAM.DELETE_STAFF_ROLE_HANDLER,
     DI_TOKENS.IAM.ASSIGN_STAFF_BRANCH_ACCESS_HANDLER,
+    DI_TOKENS.IAM.CREATE_CUSTOMER_ADDRESS_HANDLER,
+    DI_TOKENS.IAM.DELETE_CUSTOMER_ADDRESS_HANDLER,
+    DI_TOKENS.IAM.SAVE_CUSTOMER_SEARCH_HANDLER,
+    DI_TOKENS.IAM.TOGGLE_CUSTOMER_FAVORITE_HANDLER,
+    DI_TOKENS.IAM.SYNC_GUEST_CUSTOMER_DATA_HANDLER,
   ],
   queryDeps: [
     DI_TOKENS.IAM.GET_CURRENT_ACTOR_HANDLER,
     DI_TOKENS.IAM.LIST_POS_STAFF_HANDLER,
     DI_TOKENS.IAM.GET_ASSIGNABLE_PERMISSIONS_HANDLER,
     DI_TOKENS.IAM.GET_RESTAURANT_STAFF_ROLES_HANDLER,
+    DI_TOKENS.IAM.RESOLVE_IP_GEO_HANDLER,
+    DI_TOKENS.IAM.GET_CUSTOMER_PREFERENCES_HANDLER,
   ],
   module: (container) =>
     container
@@ -850,6 +898,66 @@ const iamModule = defineBoundedContext<IamProvides>({
         'scoped',
       )
       .registerClass(
+        DI_TOKENS.IAM.RESOLVE_IP_GEO_HANDLER,
+        ResolveIpGeoLocationHandler,
+        [],
+        'singleton',
+      )
+      .registerClass(
+        DI_TOKENS.IAM.GET_CUSTOMER_PREFERENCES_HANDLER,
+        GetCustomerPreferencesHandler,
+        [
+          DI_TOKENS.CORE.READ_REPO,
+          DI_TOKENS.CORE.REQUEST,
+        ],
+        'scoped',
+      )
+      .registerClass(
+        DI_TOKENS.IAM.CREATE_CUSTOMER_ADDRESS_HANDLER,
+        CreateCustomerAddressHandler,
+        [
+          DI_TOKENS.CORE.UOW,
+          DI_TOKENS.CORE.REQUEST,
+        ],
+        'scoped',
+      )
+      .registerClass(
+        DI_TOKENS.IAM.DELETE_CUSTOMER_ADDRESS_HANDLER,
+        DeleteCustomerAddressHandler,
+        [
+          DI_TOKENS.CORE.UOW,
+          DI_TOKENS.CORE.REQUEST,
+        ],
+        'scoped',
+      )
+      .registerClass(
+        DI_TOKENS.IAM.SAVE_CUSTOMER_SEARCH_HANDLER,
+        SaveCustomerSearchHandler,
+        [
+          DI_TOKENS.CORE.UOW,
+          DI_TOKENS.CORE.REQUEST,
+        ],
+        'scoped',
+      )
+      .registerClass(
+        DI_TOKENS.IAM.TOGGLE_CUSTOMER_FAVORITE_HANDLER,
+        ToggleCustomerFavoriteHandler,
+        [
+          DI_TOKENS.CORE.UOW,
+          DI_TOKENS.CORE.REQUEST,
+        ],
+        'scoped',
+      )
+      .registerClass(
+        DI_TOKENS.IAM.SYNC_GUEST_CUSTOMER_DATA_HANDLER,
+        SyncGuestCustomerDataHandler,
+        [
+          DI_TOKENS.CORE.UOW,
+          DI_TOKENS.CORE.REQUEST,
+        ],
+        'scoped',
+      )
+      .registerClass(
         DI_TOKENS.IAM.BRAND_ONBOARDING_HANDLER,
         BrandIamOnboardingHandler,
         [
@@ -882,6 +990,23 @@ const iamModule = defineBoundedContext<IamProvides>({
         requiredPermission: 'staff:manage',
       },
     );
+    commandBus.register(
+      'CreateCustomerAddress',
+      c.get(DI_TOKENS.IAM.CREATE_CUSTOMER_ADDRESS_HANDLER),
+    );
+    commandBus.register(
+      'DeleteCustomerAddress',
+      c.get(DI_TOKENS.IAM.DELETE_CUSTOMER_ADDRESS_HANDLER),
+    );
+    commandBus.register('SaveCustomerSearch', c.get(DI_TOKENS.IAM.SAVE_CUSTOMER_SEARCH_HANDLER));
+    commandBus.register(
+      'ToggleCustomerFavorite',
+      c.get(DI_TOKENS.IAM.TOGGLE_CUSTOMER_FAVORITE_HANDLER),
+    );
+    commandBus.register(
+      'SyncGuestCustomerData',
+      c.get(DI_TOKENS.IAM.SYNC_GUEST_CUSTOMER_DATA_HANDLER),
+    );
   },
   queries: (c, queryBus) => {
     queryBus.register('GetCurrentActor', c.get(DI_TOKENS.IAM.GET_CURRENT_ACTOR_HANDLER));
@@ -902,6 +1027,11 @@ const iamModule = defineBoundedContext<IamProvides>({
         requiredPermission: 'staff:roles:manage',
       },
     );
+    queryBus.register('ResolveIpGeoLocation', c.get(DI_TOKENS.IAM.RESOLVE_IP_GEO_HANDLER));
+    queryBus.register(
+      'GetCustomerPreferences',
+      c.get(DI_TOKENS.IAM.GET_CUSTOMER_PREFERENCES_HANDLER),
+    );
   },
   subscribers: (scope, bus) => {
     scope.get(DI_TOKENS.IAM.BRAND_ONBOARDING_HANDLER).register(bus);
@@ -916,6 +1046,7 @@ type CatalogProvides = {
   catalogRepo: Spec<CatalogRepository, 'singleton'>;
   brandCatalogOnboardingHandler: Spec<BrandCatalogOnboardingHandler, 'singleton'>;
   branchCatalogSyncSaga: Spec<BranchCatalogSyncSaga, 'singleton'>;
+  discoverUkDishesHandler: Spec<DiscoverUkDishesHandler, 'singleton'>;
   getMenuSnapshotHandler: Spec<GetBranchMenuSnapshotHandler, 'singleton'>;
   listBrandCategoriesHandler: Spec<ListBrandCategoriesHandler, 'singleton'>;
   upsertPricingPolicyHandler: WithRequirements<
@@ -944,6 +1075,7 @@ const catalogModule = defineBoundedContext<CatalogProvides>({
     DI_TOKENS.CATALOG.UPDATE_ITEM_PRICE_HANDLER,
   ],
   queryDeps: [
+    DI_TOKENS.CATALOG.DISCOVER_UK_DISHES_HANDLER,
     DI_TOKENS.CATALOG.GET_MENU_SNAPSHOT_HANDLER,
     DI_TOKENS.CATALOG.LIST_BRAND_CATEGORIES_HANDLER,
   ],
@@ -974,6 +1106,14 @@ const catalogModule = defineBoundedContext<CatalogProvides>({
           DI_TOKENS.CATALOG.REPO,
           DI_TOKENS.CORE.REDIS,
           DI_TOKENS.CORE.SAGA_REPO,
+        ],
+        'singleton',
+      )
+      .registerClass(
+        DI_TOKENS.CATALOG.DISCOVER_UK_DISHES_HANDLER,
+        DiscoverUkDishesHandler,
+        [
+          DI_TOKENS.CORE.READ_REPO,
         ],
         'singleton',
       )
@@ -1075,6 +1215,7 @@ const catalogModule = defineBoundedContext<CatalogProvides>({
     });
   },
   queries: (c, queryBus) => {
+    queryBus.register('DiscoverUkDishes', c.get(DI_TOKENS.CATALOG.DISCOVER_UK_DISHES_HANDLER));
     queryBus.register('GetBranchMenuSnapshot', c.get(DI_TOKENS.CATALOG.GET_MENU_SNAPSHOT_HANDLER));
     queryBus.register(
       'ListBrandCategories',

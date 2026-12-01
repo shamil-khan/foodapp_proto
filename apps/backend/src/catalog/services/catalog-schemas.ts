@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import {
   DomainErrorResponseSchema,
+  PaginationQuerySchema,
   SuccessFlagResponseSchema,
   ValidationErrorResponseSchema,
 } from '@/core/services/openapi-shared';
@@ -64,6 +65,7 @@ export const CreateMenuItemBodySchema = z.object({
   description: z.string().optional(),
   basePrice: z.number().min(0),
   vatRate: z.number().min(0).max(100).optional(),
+  imageUrl: z.string().max(500).nullable().optional(),
   allergenFlags: z.array(z.string()).optional(),
   ingredientTags: z.array(z.string()).optional(),
   kdsTarget: z
@@ -73,6 +75,118 @@ export const CreateMenuItemBodySchema = z.object({
       'PASTRY_STATION',
     ])
     .optional(),
+});
+export const DiscoveryDishItemSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    description: z.string().nullable(),
+    effectivePrice: z.number(),
+    basePrice: z.number(),
+    imageUrl: z.string().nullable(),
+    categoryName: z.string(),
+    ingredientTags: z.array(z.string()),
+    allergenFlags: z.array(z.string()),
+    brandId: z.uuid(),
+    brandName: z.string(),
+    brandHandle: z.string(),
+    brandLogoUrl: z.string().nullable(),
+    branchId: z.uuid(),
+    branchName: z.string(),
+    branchKey: z.string(),
+    city: z.string(),
+    cityKey: z.string(),
+    county: z.string().nullable(),
+    postcodeSector: z.string(),
+    kitchenType: z.string(),
+    averagePrepTimeMinutes: z.number().int(),
+    supportsTakeaway: z.boolean(),
+    supportsPlatformDelivery: z.boolean(),
+  })
+  .openapi('DiscoveryDishItem');
+
+export const discoverUkDishesRoute = createRoute({
+  method: 'get',
+  path: '/discovery/items',
+  tags: [
+    'Catalog',
+  ],
+  summary:
+    'Discover online-serving UK dishes across brands with skip/take pagination, location filters, #tags, and branch lock',
+  request: {
+    query: PaginationQuerySchema.extend({
+      city: z
+        .string()
+        .optional()
+        .openapi({
+          param: {
+            name: 'city',
+            in: 'query',
+          },
+        }),
+      county: z
+        .string()
+        .optional()
+        .openapi({
+          param: {
+            name: 'county',
+            in: 'query',
+          },
+        }),
+      postcode: z
+        .string()
+        .optional()
+        .openapi({
+          param: {
+            name: 'postcode',
+            in: 'query',
+          },
+        }),
+      q: z
+        .string()
+        .optional()
+        .openapi({
+          param: {
+            name: 'q',
+            in: 'query',
+          },
+        }),
+      tag: z
+        .string()
+        .optional()
+        .openapi({
+          param: {
+            name: 'tag',
+            in: 'query',
+          },
+        }),
+      branchId: z
+        .uuid()
+        .optional()
+        .openapi({
+          param: {
+            name: 'branchId',
+            in: 'query',
+          },
+        }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Paginated cross-brand UK dish feed',
+      content: {
+        'application/json': {
+          schema: z.object({
+            items: z.array(DiscoveryDishItemSchema),
+            total: z.number().int(),
+            skip: z.number().int(),
+            take: z.number().int(),
+            hasMore: z.boolean(),
+          }),
+        },
+      },
+    },
+  },
 });
 
 export const getBranchMenuSnapshotRoute = createRoute({
@@ -116,7 +230,6 @@ export const getBranchMenuSnapshotRoute = createRoute({
     },
   },
 });
-
 export const listBrandCategoriesRoute = createRoute({
   method: 'get',
   path: '/categories',
@@ -326,7 +439,6 @@ export const upsertBranchMenuOverrideRoute = createRoute({
     },
   },
 });
-
 export const reviewPriceOverrideRoute = createRoute({
   method: 'post',
   path: '/branches/{branchId}/menu/{itemId}/review',

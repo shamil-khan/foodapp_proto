@@ -37,11 +37,23 @@ export class BrandController {
     c: Context<AppEnv>,
     query: {
       search?: string;
+      city?: string;
+      county?: string;
+      postcode?: string;
+      onlineOnly?: 'true' | 'false';
       skip?: number;
       take?: number;
     },
   ) {
-    const brands = await this.queryBus.ask<StorefrontBrandDto[]>('ListBrands', query);
+    const brands = await this.queryBus.ask<StorefrontBrandDto[]>('ListBrands', {
+      search: query.search,
+      city: query.city,
+      county: query.county,
+      postcode: query.postcode,
+      onlineOnly: query.onlineOnly === 'true',
+      skip: query.skip,
+      take: query.take,
+    });
     return c.json(
       {
         brands,
@@ -58,7 +70,6 @@ export class BrandController {
     if (!result.ok) return mapBrandError(c, result.error);
     return c.json(result.value, 201);
   }
-
   async resolveBrandByHandle(
     c: Context<AppEnv>,
     params: {
@@ -135,7 +146,6 @@ export class BrandController {
       200,
     );
   }
-
   async createBrandBranch(c: Context<AppEnv>, body: Record<string, unknown>) {
     const restaurantId = (body.restaurantId as string | undefined) ?? this.request.restaurantId;
     if (!restaurantId)

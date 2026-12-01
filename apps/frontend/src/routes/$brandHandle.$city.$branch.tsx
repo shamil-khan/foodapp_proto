@@ -1,24 +1,19 @@
-import { useMutation, useQuery, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { ShoppingBag, Tag } from 'lucide-react';
-import { useState } from 'react';
+import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { Heart, Tag } from 'lucide-react';
+import { useState, useSyncExternalStore } from 'react';
 import { apiQueries } from '@/api/endpoints.generated';
-import type { CheckoutOrderBody, OrderLineInput } from '@/api/models.generated';
+import { CustomerShell } from '@/components/storefront/customer-shell';
+import { DishArtwork } from '@/components/storefront/dish-artwork';
 import { Badge } from '@/components/ui/badge';
-import { Button, LinkButton } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import {
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
 import { api } from '@/lib/api-client';
 import { ActorSource, authStore } from '@/lib/auth-store';
+import { customerBasketStore } from '@/lib/customer-basket-store';
 import { formatPrice } from '@/lib/format';
+import { customerPreferencesStore } from '@/lib/idb-customer-store';
 
 interface BranchMenuSnapshot {
   branchId: string;
@@ -59,7 +54,6 @@ interface ResolvedBranchPayload {
     handle: string;
   };
 }
-
 export const Route = createFileRoute('/$brandHandle/$city/$branch')({
   loader: async ({ context, params }) => {
     const resolved = await context.queryClient.ensureQueryData(
@@ -85,20 +79,20 @@ export const Route = createFileRoute('/$brandHandle/$city/$branch')({
   },
   component: BranchStorefrontMenuPage,
 });
+
 function BranchStorefrontMenuPage() {
   const { brandHandle, city, branch } = Route.useParams();
-  const navigate = useNavigate();
-  const session = authStore.getSession();
+  const session = useSyncExternalStore(authStore.subscribe, authStore.getSession);
+  const customerState = useSyncExternalStore(
+    customerPreferencesStore.subscribe,
+    customerPreferencesStore.getSnapshot,
+  );
+  const basket = useSyncExternalStore(
+    customerBasketStore.subscribe,
+    customerBasketStore.getSnapshot,
+  );
 
   const [tagFilter, setTagFilter] = useState('');
-  const [cartLines, setCartLines] = useState<OrderLineInput[]>([]);
-  const [orderSource, setOrderSource] = useState<'ONLINE_DELIVERY' | 'TAKEAWAY' | 'DINE_IN'>(
-    'ONLINE_DELIVERY',
-  );
-  const [paymentMode, setPaymentMode] =
-    useState<CheckoutOrderBody['paymentMode']>('ONLINE_GATEWAY');
-  const [promoCode, setPromoCode] = useState('');
-  const [loyaltyPointsToRedeem, setLoyaltyPointsToRedeem] = useState(0);
 
   const { data: branchResp } = useSuspenseQuery(
     apiQueries.getApiBrandsByBrandByCityByBranch({
@@ -109,8 +103,12 @@ function BranchStorefrontMenuPage() {
       },
     }),
   );
+
   const resolved = branchResp.data as unknown as ResolvedBranchPayload;
   const branchId = resolved.branch.id;
+  const isFav = customerState.favorites.some(
+    (f) => f.targetType === 'BRANCH' && f.targetId === branchId,
+  );
 
   const { data: menuResp } = useSuspenseQuery(
     apiQueries.getApiCatalogBranchesByBranchIdMenu({
@@ -126,31 +124,10 @@ function BranchStorefrontMenuPage() {
   );
   const menu = menuResp.data as unknown as BranchMenuSnapshot;
 
-  const previewQuery = useQuery({
-    queryKey: [
-      'order-preview',
-      branchId,
-      orderSource,
-      promoCode,
-      cartLines,
-    ],
-    enabled: cartLines.length > 0,
-    queryFn: async () => {
-      const { data } = await api.POST('/api/orders/preview', {
-        body: {
-          branchId,
-          orderSource,
-          promoCode: promoCode.trim() || undefined,
-          items: cartLines,
-        },
-      });
-      return data as Record<string, unknown>;
-    },
-  });
-
   const syncCartMutation = useMutation({
-    mutationFn: async (nextLines: OrderLineInput[]) => {
+    mutationFn: async () => {
       if (session?.actorSource !== ActorSource.CUSTOMER) return;
+      const snap = customerBasketStore.getSnapshot();
       await api.PUT('/api/orders/cart/{branchId}', {
         params: {
           path: {
@@ -158,298 +135,170 @@ function BranchStorefrontMenuPage() {
           },
         },
         body: {
-          orderSource,
-          promoCode: promoCode.trim() || undefined,
-          lines: nextLines,
+          orderSource: snap.orderSource,
+          lines: snap.lines.map((l) => ({
+            menuItemId: l.menuItemId,
+            quantity: l.quantity,
+          })),
         },
       });
     },
   });
-
-  const checkoutMutation = useMutation({
-    mutationFn: async () => {
-      const { data } = await api.POST('/api/orders/checkout', {
-        body: {
-          branchId,
-          orderSource,
-          paymentMode,
-          promoCode: promoCode.trim() || undefined,
-          loyaltyPointsToRedeem: loyaltyPointsToRedeem > 0 ? loyaltyPointsToRedeem : undefined,
-          loyaltyWalletScope: 'PLATFORM',
-          items: cartLines,
-        },
-      });
-      return data as {
-        orderId: string;
-      };
+  const updateItemQty = async (
+    item: {
+      id: string;
+      name: string;
+      effectivePrice: string;
     },
-    onSuccess: async (data) => {
-      setCartLines([]);
-      await navigate({
-        to: '/orders/$orderId',
-        params: {
-          orderId: data.orderId,
-        },
-      });
-    },
-  });
-  const updateItemQty = (menuItemId: string, delta: number) => {
-    setCartLines((prev) => {
-      const existing = prev.find((l) => l.menuItemId === menuItemId);
-      const nextQty = (existing?.quantity ?? 0) + delta;
-      const next =
-        nextQty <= 0
-          ? prev.filter((l) => l.menuItemId !== menuItemId)
-          : existing
-            ? prev.map((l) =>
-                l.menuItemId === menuItemId
-                  ? {
-                      ...l,
-                      quantity: nextQty,
-                    }
-                  : l,
-              )
-            : [
-                ...prev,
-                {
-                  menuItemId,
-                  quantity: nextQty,
-                },
-              ];
-      syncCartMutation.mutate(next);
-      return next;
+    delta: number,
+  ) => {
+    await customerBasketStore.addOrIncrementItem({
+      branch: {
+        branchId,
+        brandHandle: resolved.brand.handle,
+        brandName: resolved.brand.name,
+        branchName: resolved.branch.name,
+        cityKey: city,
+        branchKey: branch,
+      },
+      item: {
+        menuItemId: item.id,
+        name: item.name,
+        unitPrice: Number(item.effectivePrice),
+      },
+      delta,
     });
+    syncCartMutation.mutate();
   };
 
-  const totalCount = cartLines.reduce((acc, l) => acc + l.quantity, 0);
-
   return (
-    <main className='mx-auto max-w-5xl space-y-6 p-6 pb-24'>
-      <header className='flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5'>
-        <div className='space-y-1'>
-          <div className='flex items-center gap-2'>
-            <h1 className='text-2xl font-bold'>
-              {resolved.brand.name} — {resolved.branch.name}
-            </h1>
-            <Badge>{resolved.branch.operationalStatus}</Badge>
-          </div>
-          <p className='text-sm text-muted-foreground'>
-            {resolved.branch.city} • {resolved.branch.postcodeSector}
-          </p>
-          {resolved.branch.dropPointConfig && (
-            <p className='text-xs text-muted-foreground'>
-              Collection Drop-Point: {resolved.branch.dropPointConfig.label}
+    <CustomerShell>
+      <div className='space-y-6 pb-20'>
+        <header className='flex flex-wrap items-start justify-between gap-4 border-b border-border pb-5'>
+          <div className='space-y-1'>
+            <div className='flex items-center gap-2'>
+              <h1 className='font-bold text-2xl'>
+                {resolved.brand.name} — {resolved.branch.name}
+              </h1>
+              <Badge>{resolved.branch.operationalStatus}</Badge>
+            </div>
+            <p className='text-muted-foreground text-sm'>
+              {resolved.branch.city} • {resolved.branch.postcodeSector}
             </p>
-          )}
-        </div>
-
-        <div className='flex items-center gap-3'>
-          <Link
-            to='/$brandHandle'
-            params={{
-              brandHandle,
-            }}
-            className='text-sm underline'>
-            All Locations
-          </Link>
-
-          <SheetTrigger>
-            <Button>
-              <ShoppingBag className='size-4' />
-              Basket ({totalCount})
-            </Button>
-            <SheetContent side='right' className='w-full sm:max-w-md'>
-              <SheetHeader>
-                <SheetTitle>Your Order Basket</SheetTitle>
-                <SheetDescription>
-                  {resolved.brand.name} ({resolved.branch.name})
-                </SheetDescription>
-              </SheetHeader>
-
-              <div className='flex-1 space-y-4 overflow-y-auto px-6'>
-                <div className='flex gap-1.5'>
-                  {(
-                    [
-                      'ONLINE_DELIVERY',
-                      'TAKEAWAY',
-                      'DINE_IN',
-                    ] as const
-                  ).map((mode) => (
-                    <Button
-                      key={mode}
-                      size='xs'
-                      variant={orderSource === mode ? 'default' : 'outline'}
-                      onPress={() => setOrderSource(mode)}>
-                      {mode.replace('_', ' ')}
-                    </Button>
-                  ))}
-                </div>
-                {cartLines.length === 0 ? (
-                  <p className='text-sm text-muted-foreground'>Your basket is empty.</p>
-                ) : (
-                  <div className='space-y-2'>
-                    {cartLines.map((line) => (
-                      <div
-                        key={line.menuItemId}
-                        className='flex items-center justify-between rounded-2xl border border-border p-3'>
-                        <span className='font-mono text-xs'>
-                          Item {line.menuItemId.slice(0, 8)} × {line.quantity}
-                        </span>
-                        <div className='flex gap-1'>
-                          <Button
-                            size='icon-xs'
-                            variant='outline'
-                            onPress={() => updateItemQty(line.menuItemId, -1)}>
-                            -
-                          </Button>
-                          <Button
-                            size='icon-xs'
-                            variant='outline'
-                            onPress={() => updateItemQty(line.menuItemId, 1)}>
-                            +
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className='space-y-2'>
-                  <Input
-                    value={promoCode}
-                    onChange={(e) => setPromoCode(e.target.value)}
-                    placeholder='Promo code (optional)'
-                  />
-                  <Input
-                    type='number'
-                    min={0}
-                    value={String(loyaltyPointsToRedeem)}
-                    onChange={(e) => setLoyaltyPointsToRedeem(Number(e.target.value) || 0)}
-                    placeholder='Loyalty points to redeem'
-                  />
-                </div>
-                <div className='flex flex-wrap gap-1.5'>
-                  {(
-                    [
-                      'ONLINE_GATEWAY',
-                      'COD',
-                      'CASH',
-                    ] as const
-                  ).map((pm) => (
-                    <Button
-                      key={pm}
-                      size='xs'
-                      variant={paymentMode === pm ? 'default' : 'outline'}
-                      onPress={() => setPaymentMode(pm)}>
-                      {pm}
-                    </Button>
-                  ))}
-                </div>
-                {previewQuery.data && (
-                  <div className='rounded-2xl bg-muted p-3 text-xs space-y-1'>
-                    <div className='flex justify-between'>
-                      <span>Subtotal</span>
-                      <span>{formatPrice(previewQuery.data.subtotal)}</span>
-                    </div>
-                    <div className='flex justify-between'>
-                      <span>UK VAT</span>
-                      <span>{formatPrice(previewQuery.data.vatTotal)}</span>
-                    </div>
-                    <div className='flex justify-between font-bold'>
-                      <span>Total</span>
-                      <span>{formatPrice(previewQuery.data.totalAmount)}</span>
-                    </div>
-                  </div>
-                )}
-                {checkoutMutation.isError && (
-                  <p className='text-xs text-destructive'>{checkoutMutation.error.message}</p>
-                )}
-              </div>
-
-              <SheetFooter>
-                {session?.actorSource === ActorSource.CUSTOMER ? (
-                  <Button
-                    className='w-full'
-                    onPress={() => checkoutMutation.mutate()}
-                    isDisabled={cartLines.length === 0 || checkoutMutation.isPending}>
-                    {checkoutMutation.isPending ? 'Placing Order...' : 'Place Order'}
-                  </Button>
-                ) : (
-                  <LinkButton href='/account/login' className='w-full'>
-                    Sign In with Mobile to Checkout
-                  </LinkButton>
-                )}
-              </SheetFooter>
-            </SheetContent>
-          </SheetTrigger>
-        </div>
-      </header>
-
-      <div className='flex items-center gap-2'>
-        <Tag className='size-4 text-muted-foreground' />
-        <Input
-          value={tagFilter}
-          onChange={(e) => setTagFilter(e.target.value)}
-          placeholder='Filter by dietary/ingredient tag (e.g. #halal, #vegan, #spicy)'
-          className='max-w-sm'
-        />
-      </div>
-
-      {(menu?.categories ?? []).map((category) => (
-        <section key={category.id} className='space-y-3'>
-          <h2 className='text-lg font-semibold'>{category.name}</h2>
-          <div className='grid gap-4 sm:grid-cols-2'>
-            {category.items.map((item) => {
-              const qty = cartLines.find((l) => l.menuItemId === item.id)?.quantity ?? 0;
-              return (
-                <Card key={item.id} size='sm'>
-                  <CardHeader>
-                    <div className='flex items-start justify-between gap-2'>
-                      <CardTitle>{item.name}</CardTitle>
-                      <span className='font-semibold'>{formatPrice(item.effectivePrice)}</span>
-                    </div>
-                  </CardHeader>
-                  <CardContent className='space-y-3'>
-                    {item.description && (
-                      <p className='text-xs text-muted-foreground'>{item.description}</p>
-                    )}
-                    <div className='flex flex-wrap gap-1'>
-                      {item.ingredientTags.map((t) => (
-                        <Badge key={t} variant='secondary'>
-                          {t}
-                        </Badge>
-                      ))}
-                      {item.allergenFlags.map((a) => (
-                        <Badge key={a} variant='outline'>
-                          {a}
-                        </Badge>
-                      ))}
-                    </div>
-                    <div className='flex items-center justify-end gap-2'>
-                      {qty > 0 && (
-                        <>
-                          <Button
-                            size='xs'
-                            variant='outline'
-                            onPress={() => updateItemQty(item.id, -1)}>
-                            -
-                          </Button>
-                          <span className='text-xs font-semibold'>{qty}</span>
-                        </>
-                      )}
-                      <Button
-                        size='xs'
-                        isDisabled={!item.isAvailable}
-                        onPress={() => updateItemQty(item.id, 1)}>
-                        {item.isAvailable ? 'Add' : 'Sold Out'}
-                      </Button>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
+            {resolved.branch.dropPointConfig && (
+              <p className='text-muted-foreground text-xs'>
+                Collection Drop-Point: {resolved.branch.dropPointConfig.label}
+              </p>
+            )}
           </div>
-        </section>
-      ))}
-    </main>
+
+          <div className='flex items-center gap-3'>
+            <Button
+              variant='outline'
+              size='sm'
+              onPress={() =>
+                void customerPreferencesStore.toggleFavorite({
+                  targetType: 'BRANCH',
+                  targetId: branchId,
+                  titleSnapshot: `${resolved.brand.name} — ${resolved.branch.name}`,
+                  subtitleSnapshot: `${resolved.branch.city} • ${resolved.branch.postcodeSector}`,
+                  imageUrlSnapshot: null,
+                  brandHandle: resolved.brand.handle,
+                  branchId,
+                  cityKey: city,
+                  branchKey: branch,
+                })
+              }>
+              <Heart className={`size-4 ${isFav ? 'fill-rose-500 text-rose-500' : ''}`} />
+              {isFav ? 'Saved' : 'Save'}
+            </Button>
+            <Link
+              to='/$brandHandle'
+              params={{
+                brandHandle,
+              }}
+              className='text-sm underline'>
+              All Locations
+            </Link>
+          </div>
+        </header>
+
+        <div className='flex items-center gap-2'>
+          <Tag className='size-4 text-muted-foreground' />
+          <Input
+            value={tagFilter}
+            onChange={(e) => setTagFilter(e.target.value)}
+            placeholder='Filter by dietary/ingredient tag (e.g. #halal, #vegan, #spicy)'
+            className='max-w-sm'
+          />
+        </div>
+
+        {(menu?.categories ?? []).map((category) => (
+          <section key={category.id} className='space-y-3'>
+            <h2 className='font-semibold text-lg'>{category.name}</h2>
+            <div className='grid gap-4 sm:grid-cols-2'>
+              {category.items.map((item) => {
+                const qty =
+                  basket.branchId === branchId
+                    ? (basket.lines.find((l) => l.menuItemId === item.id)?.quantity ?? 0)
+                    : 0;
+                return (
+                  <Card key={item.id} size='sm' className='overflow-hidden pt-0'>
+                    <DishArtwork
+                      categoryName={category.name}
+                      itemName={item.name}
+                      tags={item.ingredientTags}
+                      className='h-32 w-full'
+                    />
+                    <CardHeader>
+                      <div className='flex items-start justify-between gap-2'>
+                        <CardTitle>{item.name}</CardTitle>
+                        <span className='font-semibold'>{formatPrice(item.effectivePrice)}</span>
+                      </div>
+                    </CardHeader>
+                    <CardContent className='space-y-3'>
+                      {item.description && (
+                        <p className='text-muted-foreground text-xs'>{item.description}</p>
+                      )}
+                      <div className='flex flex-wrap gap-1'>
+                        {item.ingredientTags.map((t) => (
+                          <Badge key={t} variant='secondary'>
+                            {t}
+                          </Badge>
+                        ))}
+                        {item.allergenFlags.map((a) => (
+                          <Badge key={a} variant='outline'>
+                            {a}
+                          </Badge>
+                        ))}
+                      </div>
+                      <div className='flex items-center justify-end gap-2'>
+                        {qty > 0 && (
+                          <>
+                            <Button
+                              size='xs'
+                              variant='outline'
+                              onPress={() => void updateItemQty(item, -1)}>
+                              -
+                            </Button>
+                            <span className='font-semibold text-xs'>{qty}</span>
+                          </>
+                        )}
+                        <Button
+                          size='xs'
+                          isDisabled={!item.isAvailable}
+                          onPress={() => void updateItemQty(item, 1)}>
+                          {item.isAvailable ? 'Add' : 'Sold Out'}
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+    </CustomerShell>
   );
 }

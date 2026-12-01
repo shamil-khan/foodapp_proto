@@ -432,6 +432,93 @@ export class ReviewPriceOverrideHandler
   }
 }
 
+export interface CreateMenuCategoryCommand
+  extends Command<
+    Result<{
+      categoryId: string;
+      name: string;
+    }>
+  > {
+  readonly restaurantId: string;
+  readonly name: string;
+  readonly sortWeight?: number;
+}
+
+export class CreateMenuCategoryHandler
+  implements
+    CommandHandler<
+      CreateMenuCategoryCommand,
+      Result<{
+        categoryId: string;
+        name: string;
+      }>
+    >
+{
+  private readonly uow: UnitOfWork;
+  private readonly authz: AuthorizationPolicy;
+  private readonly request: RequestContext;
+
+  constructor(uow: UnitOfWork, authz: AuthorizationPolicy, request: RequestContext) {
+    this.uow = uow;
+    this.authz = authz;
+    this.request = request;
+  }
+
+  async execute(cmd: CreateMenuCategoryCommand): Promise<
+    Result<{
+      categoryId: string;
+      name: string;
+    }>
+  > {
+    const access = this.authz.assertRestaurantAccess(
+      cmd.restaurantId,
+      'catalog:items:manage',
+      'platform:support:catalog-override',
+    );
+    if (!access.ok) return access;
+
+    const cleanName = cmd.name.trim();
+    const cCols = CategoryTable.cols;
+    const dup = await this.uow.queryOne(
+      sqlSelect(CategoryTable)
+        .select([
+          cCols.id,
+          cCols.name,
+        ])
+        .whereEq(cCols.restaurantId, cmd.restaurantId)
+        .whereILike(cCols.name, cleanName)
+        .activeOnly()
+        .compile(),
+    );
+    if (dup) {
+      return ok({
+        categoryId: dup.id,
+        name: dup.name,
+      });
+    }
+
+    const row = await this.uow.queryOne(
+      sqlInsert(CategoryTable)
+        .values({
+          restaurantId: cmd.restaurantId,
+          name: cleanName,
+          sortWeight: cmd.sortWeight ?? 10,
+          createdBy: this.request.actorId,
+          updatedBy: this.request.actorId,
+        })
+        .returning([
+          cCols.id,
+        ])
+        .compile(),
+    );
+    if (!row?.id) throw new Error('Failed to create Category');
+    return ok({
+      categoryId: row.id,
+      name: cleanName,
+    });
+  }
+}
+
 export interface CreateMenuItemCommand
   extends Command<
     Result<{
@@ -445,6 +532,7 @@ export interface CreateMenuItemCommand
   readonly description?: string;
   readonly basePrice: number;
   readonly vatRate?: number;
+  readonly imageUrl?: string | null;
   readonly allergenFlags?: readonly string[];
   readonly ingredientTags?: readonly string[];
   readonly kdsTarget?: KdsRoutingTarget;
@@ -541,6 +629,7 @@ export class CreateMenuItemHandler
         description: cmd.description?.trim() ?? null,
         basePrice: cmd.basePrice.toFixed(2),
         vatRate: (cmd.vatRate ?? 20).toFixed(2),
+        imageUrl: cmd.imageUrl?.trim() || null,
         allergenFlags: [
           ...(cmd.allergenFlags ?? []),
         ],

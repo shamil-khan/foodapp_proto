@@ -1,12 +1,15 @@
 import * as crypto from 'node:crypto';
 import {
   CatalogBranchProjectionTable,
+  CategoryTable,
   type DbExecutor,
+  MenuSnapshotTable,
   PricingPolicyTable,
   ProcessedEventTable,
   sqlInsert,
   type UnitOfWork,
 } from '@foodapp/db';
+import { MenuSnapshotBuilder } from '@/catalog/domain/menu-snapshot-builder';
 import type { EventBus } from '@/core/application/event-bus';
 import { AppLogger } from '@/logger';
 
@@ -60,8 +63,14 @@ export class BrandCatalogOnboardingHandler {
 
   private async purgeCatalogRecords(restaurantId: string, branchId: string): Promise<void> {
     await this.uow.transaction(async (tx) => {
+      await tx.executeRaw(`DELETE FROM "MenuSnapshot" WHERE "branchId" = $1`, [
+        branchId,
+      ]);
       await tx.executeRaw(`DELETE FROM "CatalogBranchProjection" WHERE "branchId" = $1`, [
         branchId,
+      ]);
+      await tx.executeRaw(`DELETE FROM "Category" WHERE "restaurantId" = $1`, [
+        restaurantId,
       ]);
       await tx.executeRaw(`DELETE FROM "PricingPolicy" WHERE "restaurantId" = $1`, [
         restaurantId,
@@ -78,32 +87,69 @@ export class BrandCatalogOnboardingHandler {
         committed = await this.uow.transaction(async (tx) => {
           if (!(await this.claimEventOnce(event.eventId, tx))) return false;
 
-          const policyQ = sqlInsert(PricingPolicyTable)
-            .values({
-              restaurantId: p.restaurantId,
-              branchId: null,
-              menuPricingMode: p.isMultiBranchEnterprise ? 'THRESHOLD_HYBRID' : 'BRANCH_DIRECT',
-              maxDirectPriceDeltaPercent: p.isMultiBranchEnterprise ? '10.00' : '25.00',
-              allowBranchLocalItems: true,
-              createdBy: event.metadata.actorId,
-              updatedBy: event.metadata.actorId,
-            })
-            .compile();
-          await tx.execute(policyQ);
+          await tx.execute(
+            sqlInsert(PricingPolicyTable)
+              .values({
+                restaurantId: p.restaurantId,
+                branchId: null,
+                menuPricingMode: p.isMultiBranchEnterprise ? 'THRESHOLD_HYBRID' : 'BRANCH_DIRECT',
+                maxDirectPriceDeltaPercent: p.isMultiBranchEnterprise ? '10.00' : '25.00',
+                allowBranchLocalItems: true,
+                createdBy: event.metadata.actorId,
+                updatedBy: event.metadata.actorId,
+              })
+              .compile(),
+          );
 
-          const projQ = sqlInsert(CatalogBranchProjectionTable)
-            .values({
-              branchId: p.branchId,
+          await tx.execute(
+            sqlInsert(CatalogBranchProjectionTable)
+              .values({
+                branchId: p.branchId,
+                restaurantId: p.restaurantId,
+                brandName: p.brandName,
+                branchName: p.branchName,
+                postcodeSector: p.postcodeSector,
+                menuSelectionMode: 'ALL_BRAND_ITEMS',
+                createdBy: event.metadata.actorId,
+                updatedBy: event.metadata.actorId,
+              })
+              .compile(),
+          );
+
+          await tx.execute(
+            sqlInsert(CategoryTable)
+              .values({
+                restaurantId: p.restaurantId,
+                name: 'Main Menu',
+                sortWeight: 1,
+                createdBy: event.metadata.actorId,
+                updatedBy: event.metadata.actorId,
+              })
+              .compile(),
+          );
+
+          const initialSnap = new MenuSnapshotBuilder()
+            .setBranchContext({
               restaurantId: p.restaurantId,
+              branchId: p.branchId,
               brandName: p.brandName,
               branchName: p.branchName,
               postcodeSector: p.postcodeSector,
-              menuSelectionMode: 'ALL_BRAND_ITEMS',
-              createdBy: event.metadata.actorId,
-              updatedBy: event.metadata.actorId,
             })
-            .compile();
-          await tx.execute(projQ);
+            .build();
+
+          await tx.execute(
+            sqlInsert(MenuSnapshotTable)
+              .values({
+                branchId: p.branchId,
+                versionHash: initialSnap.versionHash,
+                serializedMenu: initialSnap as unknown as Record<string, unknown>,
+                createdBy: event.metadata.actorId,
+                updatedBy: event.metadata.actorId,
+              })
+              .compile(),
+          );
+
           return true;
         });
       } catch (error) {
@@ -146,8 +192,7 @@ export class BrandCatalogOnboardingHandler {
           metadata: event.metadata,
         },
       ]);
-      this.log
-        .info`Initialized default PricingPolicy & CatalogBranchProjection for ${p.restaurantId}`;
+      this.log.info`Initialized PricingPolicy, Main Menu Category & Snapshot for ${p.restaurantId}`;
     });
 
     eventBus.subscribe('BrandOnboardingCompensationRequested', async (event) => {

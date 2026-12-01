@@ -1,0 +1,6 @@
+<svg xmlns="http://w3.org" viewBox="0 0 120 120" fill="none">
+  <title>Default brand placeholder</title>
+  <rect width="120" height="120" rx="28" fill="#F4F4F5"/>
+  <path d="M36 46h48l-4 38H40l-4-38Z" stroke="#18181B" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M48 46v-6a12 12 0 0 1 24 0v6" stroke="#18181B" stroke-width="4" stroke-linecap="round"/>
+</svg>

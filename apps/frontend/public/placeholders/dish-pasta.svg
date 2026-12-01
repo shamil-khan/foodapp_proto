@@ -1,0 +1,7 @@
+<svg xmlns="http://w3.org" viewBox="0 0 400 260" fill="none">
+  <title>Default dish pasta</title>
+  <rect width="400" height="260" rx="24" fill="#FEF9C3"/>
+  <path d="M100 144h200c-10 42-46 64-100 64s-90-22-100-64Z" fill="#EAB308"/>
+  <path d="M132 136c20-26 48-26 68 0s48 26 68 0" stroke="#CA8A04" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="200" cy="116" r="14" fill="#16A34A"/>
+</svg>

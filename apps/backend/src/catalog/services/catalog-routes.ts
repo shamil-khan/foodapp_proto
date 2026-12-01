@@ -1,6 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import {
   createMenuItemRoute,
+  discoverUkDishesRoute,
   getBranchMenuSnapshotRoute,
   listBrandCategoriesRoute,
   reviewPriceOverrideRoute,
@@ -14,6 +15,10 @@ import { requirePermission, requireTenantOrSupportTicket } from '@/iam/services/
 export const catalogRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
+
+catalogRoutes.openapi(discoverUkDishesRoute, (c) =>
+  c.var.di.get('catalogController').discoverUkDishes(c, c.req.valid('query')),
+);
 
 catalogRoutes.openapi(getBranchMenuSnapshotRoute, (c) =>
   c.var.di

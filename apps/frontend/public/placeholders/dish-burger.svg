@@ -1,0 +1,8 @@
+<svg xmlns="http://w3.org" viewBox="0 0 400 260" fill="none">
+  <title>Default dish burger</title>
+  <rect width="400" height="260" rx="24" fill="#FFEDD5"/>
+  <path d="M112 118c0-34 39-58 88-58s88 24 88 58H112Z" fill="#D97706"/>
+  <rect x="104" y="128" width="192" height="18" rx="9" fill="#16A34A"/>
+  <rect x="108" y="152" width="184" height="22" rx="11" fill="#78350F"/>
+  <path d="M114 182h172c0 16-24 26-86 26s-86-10-86-26Z" fill="#D97706"/>
+</svg>

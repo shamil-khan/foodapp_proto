@@ -4,8 +4,7 @@
   "description": "",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "build": "tsc",
-    "build-2": "tsc --noEmit",
+    "build": "tsc --noEmit",
     "format": "biome format --write src tests",
     "lint": "biome lint src tests",
     "fixed": "biome check --write src tests",

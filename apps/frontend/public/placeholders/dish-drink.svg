@@ -1,0 +1,6 @@
+<svg xmlns="http://w3.org" viewBox="0 0 400 260" fill="none">
+  <title>Default dish drink</title>
+  <rect width="400" height="260" rx="24" fill="#E0F2FE"/>
+  <path d="M156 84h88l-12 120h-64L156 84Z" fill="#0284C7" stroke="#0369A1" stroke-width="5"/>
+  <path d="M206 84l24-34h22" stroke="#0369A1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

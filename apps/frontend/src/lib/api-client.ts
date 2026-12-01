@@ -6,17 +6,56 @@ import { authStore } from './auth-store';
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly issues?: readonly {
+    readonly path: string;
+    readonly message: string;
+  }[];
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    issues?: readonly {
+      readonly path: string;
+      readonly message: string;
+    }[],
+  ) {
     super(message);
     this.name = 'ApiClientError';
     this.status = status;
     this.code = code;
+    this.issues = issues;
   }
 }
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
 
+const requestPayloads = new WeakMap<Request, unknown>();
+
+async function captureRequestBody(request: Request): Promise<unknown> {
+  if (request.method === 'GET' || request.method === 'HEAD' || !request.body) {
+    return undefined;
+  }
+  try {
+    const raw = await request.clone().text();
+    if (!raw) return undefined;
+    try {
+      return JSON.parse(raw) as unknown;
+    } catch {
+      return raw;
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+async function cloneJsonSafe(response: Response): Promise<unknown> {
+  try {
+    return (await response.clone().json()) as unknown;
+  } catch {
+    return undefined;
+  }
+}
 const posMiddleware: Middleware = {
   async onRequest({ request }) {
     const session = authStore.getSession();
@@ -27,39 +66,62 @@ const posMiddleware: Middleware = {
       request.headers.set('X-Support-Ticket-Id', session.activeSupportTicketId);
     }
 
-    if (!request.signal) {
-      return new Request(request, {
-        signal: AbortSignal.timeout(10_000),
-      });
+    const captured = await captureRequestBody(request);
+    const nextRequest = request.signal
+      ? request
+      : new Request(request, {
+          signal: AbortSignal.timeout(10_000),
+        });
+    if (captured !== undefined) {
+      requestPayloads.set(nextRequest, captured);
     }
-
-    return request;
+    return nextRequest;
   },
 
   async onResponse({ request, response }) {
+    const body = await cloneJsonSafe(response);
+
     if (response.ok) {
+      logger.info('API request succeeded: {method} {url} -> {status}', {
+        method: request.method,
+        url: request.url,
+        status: response.status,
+        requestBody: requestPayloads.get(request),
+        responseBody: body,
+      });
       return response;
     }
 
     let code = `HTTP_${response.status}`;
     let message = response.statusText || 'Unexpected server error';
+    let issues:
+      | readonly {
+          readonly path: string;
+          readonly message: string;
+        }[]
+      | undefined;
 
-    try {
-      const payload = (await response.clone().json()) as {
-        code?: string;
-        error?: string;
-        message?: string;
-      };
-      if (payload.code) {
-        code = payload.code;
-      }
-      if (payload.error) {
-        message = payload.error;
-      } else if (payload.message) {
-        message = payload.message;
-      }
-    } catch {
-      // Non-JSON error response body
+    const payload = body as
+      | {
+          code?: string;
+          error?: string;
+          message?: string;
+          issues?: Array<{
+            path: string;
+            message: string;
+          }>;
+        }
+      | undefined;
+
+    if (payload?.code) code = payload.code;
+    if (Array.isArray(payload?.issues) && payload.issues.length > 0) {
+      issues = payload.issues;
+      const formatted = payload.issues.map((i) => `${i.path || 'body'}: ${i.message}`).join('; ');
+      message = `${payload.error ?? 'Validation error'} (${formatted})`;
+    } else if (payload?.error) {
+      message = payload.error;
+    } else if (payload?.message) {
+      message = payload.message;
     }
 
     logger.warning('API request failed: {method} {url} -> {status} ({code})', {
@@ -67,13 +129,17 @@ const posMiddleware: Middleware = {
       url: request.url,
       status: response.status,
       code,
+      message,
+      requestBody: requestPayloads.get(request),
+      responseBody: body,
+      issues,
     });
 
     if (response.status === 401 && navigator.onLine) {
       await authStore.clearSession();
     }
 
-    throw new ApiClientError(response.status, code, message);
+    throw new ApiClientError(response.status, code, message, issues);
   },
 };
 

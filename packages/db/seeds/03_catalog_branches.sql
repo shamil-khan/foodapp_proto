@@ -6,6 +6,8 @@ INSERT INTO
     "branchKey",
     "city",
     "cityKey",
+    "county",
+    "servesOnline",
     "kitchenType",
     "postcodeSector",
     "streetAddress",
@@ -36,6 +38,8 @@ VALUES
     'whitechapel',
     'London',
     'london',
+    'Greater London',
+    TRUE,
     'HOME_KITCHEN',
     'E1',
     'Flat 4, 118 Brick Lane, Whitechapel, London E1 6RL',
@@ -65,6 +69,8 @@ VALUES
     'westminster',
     'London',
     'london',
+    'Greater London',
+    TRUE,
     'RESTAURANT_BRANCH',
     'SW1A',
     '18 Victoria Street, Westminster, London SW1A 0NZ',
@@ -94,6 +100,8 @@ VALUES
     'shoreditch',
     'London',
     'london',
+    'Greater London',
+    TRUE,
     'CLOUD_KITCHEN',
     'E2',
     'Unit 6, Hackney Road Kitchen Hub, Shoreditch, London E2 7NX',
@@ -123,6 +131,8 @@ VALUES
     'deansgate',
     'Manchester',
     'manchester',
+    'Greater Manchester',
+    TRUE,
     'RESTAURANT_BRANCH',
     'M3',
     '142 Deansgate, Manchester M3 2BY',
@@ -152,6 +162,8 @@ VALUES
     'didsbury',
     'Manchester',
     'manchester',
+    'Greater Manchester',
+    TRUE,
     'RESTAURANT_BRANCH',
     'M20',
     '712 Wilmslow Road, Didsbury, Manchester M20 2DW',
@@ -181,6 +193,8 @@ VALUES
     'clifton',
     'Bristol',
     'bristol',
+    'City of Bristol',
+    TRUE,
     'RESTAURANT_BRANCH',
     'BS8',
     '44 Queens Road, Clifton, Bristol BS8 1RE',
@@ -210,6 +224,8 @@ VALUES
     'edgbaston',
     'Birmingham',
     'birmingham',
+    'West Midlands',
+    TRUE,
     'RESTAURANT_BRANCH',
     'B15',
     '120 Hagley Road, Edgbaston, Birmingham B16 8LD',
@@ -239,6 +255,8 @@ VALUES
     'solihull',
     'Birmingham',
     'birmingham',
+    'West Midlands',
+    TRUE,
     'RESTAURANT_BRANCH',
     'B91',
     '22 High Street, Solihull, Birmingham B91 3TB',
@@ -278,7 +296,6 @@ SET
     WHEN "kitchenType" = 'CLOUD_KITCHEN' THEN 'stuart'
     ELSE NULL
   END;
-
 
 INSERT INTO
   "CatalogBranchProjection" (

@@ -96,7 +96,6 @@ export const BranchIdParamSchema = z.object({
     },
   }),
 });
-
 export const RegisterBrandBodySchema = z
   .object({
     brandName: z.string().min(2).max(120),
@@ -115,6 +114,8 @@ export const RegisterBrandBodySchema = z
     branchName: z.string().min(2).max(120),
     branchKey: z.string().min(2).max(63).optional(),
     city: z.string().min(2).max(80),
+    county: z.string().min(2).max(80).optional(),
+    servesOnline: z.boolean().optional(),
     postcodeSector: z.string().min(2).max(20),
     streetAddress: z.string().min(4).max(255),
     areaLocality: z.string().optional(),
@@ -149,6 +150,8 @@ export const CreateBranchBodySchema = z
     name: z.string().min(2).max(120),
     branchKey: z.string().min(2).max(63).optional(),
     city: z.string().min(2).max(80),
+    county: z.string().min(2).max(80).optional(),
+    servesOnline: z.boolean().optional(),
     kitchenType: KitchenTypeSchema.default('RESTAURANT_BRANCH'),
     postcodeSector: z.string().min(2).max(20),
     streetAddress: z.string().min(4).max(255),
@@ -169,13 +172,14 @@ export const CreateBranchBodySchema = z
       .optional(),
   })
   .openapi('CreateBranchBody');
-
 export const UpdateBranchStatusBodySchema = z.object({
   operationalStatus: OperationalStatusSchema,
   reason: z.string().max(255).optional(),
 });
 
 export const UpdateBranchSettingsBodySchema = z.object({
+  county: z.string().min(2).max(80).nullable().optional(),
+  servesOnline: z.boolean().optional(),
   supportsDineIn: z.boolean().optional(),
   supportsTakeaway: z.boolean().optional(),
   supportsPlatformDelivery: z.boolean().optional(),
@@ -221,7 +225,7 @@ export const listBrandsRoute = createRoute({
   tags: [
     'Brands',
   ],
-  summary: 'List active storefront brands',
+  summary: 'List active storefront brands filtered by UK city, county, postcode, or search',
   request: {
     query: PaginationQuerySchema.extend({
       search: z
@@ -230,6 +234,45 @@ export const listBrandsRoute = createRoute({
         .openapi({
           param: {
             name: 'search',
+            in: 'query',
+          },
+        }),
+      city: z
+        .string()
+        .optional()
+        .openapi({
+          param: {
+            name: 'city',
+            in: 'query',
+          },
+        }),
+      county: z
+        .string()
+        .optional()
+        .openapi({
+          param: {
+            name: 'county',
+            in: 'query',
+          },
+        }),
+      postcode: z
+        .string()
+        .optional()
+        .openapi({
+          param: {
+            name: 'postcode',
+            in: 'query',
+          },
+        }),
+      onlineOnly: z
+        .enum([
+          'true',
+          'false',
+        ])
+        .optional()
+        .openapi({
+          param: {
+            name: 'onlineOnly',
             in: 'query',
           },
         }),
@@ -248,7 +291,6 @@ export const listBrandsRoute = createRoute({
     },
   },
 });
-
 export const registerBrandRoute = createRoute({
   method: 'post',
   path: '/register',
@@ -380,7 +422,6 @@ export const resolveBranchBySlugRoute = createRoute({
     },
   },
 });
-
 export const createBrandBranchRoute = createRoute({
   method: 'post',
   path: '/branches',
@@ -613,7 +654,6 @@ export const updateBranchSettingsRoute = createRoute({
     },
   },
 });
-
 export const reviewWhitelistRoute = createRoute({
   method: 'post',
   path: '/branches/{branchId}/whitelist',

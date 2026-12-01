@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { BrandCategoryDto } from '@/catalog/application/queries';
+import type { BrandCategoryDto, DiscoverUkDishesResultDto } from '@/catalog/application/queries';
 import type { CompiledMenuSnapshot } from '@/catalog/domain/menu-snapshot-builder';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
@@ -28,6 +28,42 @@ export class CatalogController {
     this.request = request;
   }
 
+  async discoverUkDishes(
+    c: Context<AppEnv>,
+    query: {
+      city?: string;
+      county?: string;
+      postcode?: string;
+      q?: string;
+      tag?: string;
+      branchId?: string;
+      skip?: number;
+      take?: number;
+    },
+  ) {
+    const result = await this.queryBus.ask<DiscoverUkDishesResultDto>('DiscoverUkDishes', query);
+    return c.json(
+      {
+        items: [
+          ...result.items,
+        ].map((item) => ({
+          ...item,
+          ingredientTags: [
+            ...item.ingredientTags,
+          ],
+          allergenFlags: [
+            ...item.allergenFlags,
+          ],
+        })),
+        total: result.total,
+        skip: result.skip,
+        take: result.take,
+        hasMore: result.hasMore,
+      },
+      200,
+    );
+  }
+
   async getBranchMenuSnapshot(
     c: Context<AppEnv>,
     params: {
@@ -51,7 +87,6 @@ export class CatalogController {
       );
     return c.json(snapshot, 200);
   }
-
   async listBrandCategories(
     c: Context<AppEnv>,
     query: {

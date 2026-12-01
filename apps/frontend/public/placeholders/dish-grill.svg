@@ -1,0 +1,8 @@
+<svg xmlns="http://w3.org" viewBox="0 0 400 260" fill="none">
+  <title>Default dish grill</title>
+  <rect width="400" height="260" rx="24" fill="#F3E8FF"/>
+  <line x1="110" y1="190" x2="290" y2="70" stroke="#52525B" stroke-width="6" stroke-linecap="round"/>
+  <rect x="142" y="138" width="38" height="34" rx="10" transform="rotate(-33 142 138)" fill="#B45309"/>
+  <rect x="184" y="110" width="38" height="34" rx="10" transform="rotate(-33 184 110)" fill="#16A34A"/>
+  <rect x="226" y="82" width="38" height="34" rx="10" transform="rotate(-33 226 82)" fill="#DC2626"/>
+</svg>

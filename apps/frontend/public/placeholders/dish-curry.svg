@@ -1,0 +1,7 @@
+<svg xmlns="http://w3.org" viewBox="0 0 400 260" fill="none">
+  <title>Default dish curry</title>
+  <rect width="400" height="260" rx="24" fill="#FEE2E2"/>
+  <path d="M106 126h188c-6 48-42 76-94 76s-88-28-94-76Z" fill="#EA580C" stroke="#9A3412" stroke-width="6"/>
+  <ellipse cx="200" cy="126" rx="94" ry="18" fill="#F97316"/>
+  <path d="M168 84c0-14 12-14 12-28M200 84c0-14 12-14 12-28M232 84c0-14 12-14 12-28" stroke="#9A3412" stroke-width="5" stroke-linecap="round"/>
+</svg>

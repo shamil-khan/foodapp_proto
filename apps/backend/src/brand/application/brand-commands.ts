@@ -68,6 +68,8 @@ export interface RegisterBrandCommand
   readonly branchName: string;
   readonly branchKey?: string;
   readonly city: string;
+  readonly county?: string;
+  readonly servesOnline?: boolean;
   readonly postcodeSector: string;
   readonly streetAddress: string;
   readonly areaLocality?: string;
@@ -141,6 +143,10 @@ export class RegisterBrandHandler
     const restaurantId = restaurantRow?.id;
     if (!restaurantId) throw new Error('Failed to insert Restaurant');
 
+    const supportsTakeaway = cmd.supportsTakeaway ?? plan.fulfillmentDefaults.supportsTakeaway;
+    const supportsPlatformDelivery =
+      cmd.supportsPlatformDelivery ?? plan.fulfillmentDefaults.supportsPlatformDelivery;
+
     const bCols = RestaurantBranchTable.cols;
     const branchIns = sqlInsert(RestaurantBranchTable)
       .values({
@@ -149,6 +155,8 @@ export class RegisterBrandHandler
         branchKey,
         city: cmd.city.trim(),
         cityKey,
+        county: cmd.county?.trim() || null,
+        servesOnline: cmd.servesOnline ?? (supportsTakeaway || supportsPlatformDelivery),
         kitchenType: cmd.kitchenType,
         postcodeSector: cmd.postcodeSector.trim().toUpperCase(),
         streetAddress: cmd.streetAddress.trim(),
@@ -159,9 +167,8 @@ export class RegisterBrandHandler
         contactPersonPhone: cmd.contactPersonPhone.trim(),
         contactPersonEmail: cmd.contactPersonEmail?.trim() ?? null,
         supportsDineIn: cmd.supportsDineIn ?? plan.fulfillmentDefaults.supportsDineIn,
-        supportsTakeaway: cmd.supportsTakeaway ?? plan.fulfillmentDefaults.supportsTakeaway,
-        supportsPlatformDelivery:
-          cmd.supportsPlatformDelivery ?? plan.fulfillmentDefaults.supportsPlatformDelivery,
+        supportsTakeaway,
+        supportsPlatformDelivery,
         dropPointConfig: (cmd.dropPointConfig ?? null) as unknown as Record<string, unknown>,
         createdBy: this.request.actorId,
         updatedBy: this.request.actorId,
@@ -178,7 +185,6 @@ export class RegisterBrandHandler
       branchId,
     };
   }
-
   async execute(cmd: RegisterBrandCommand): Promise<
     Result<{
       restaurantId: string;
@@ -262,7 +268,6 @@ export class RegisterBrandHandler
 
     const ownerStaffId = crypto.randomUUID();
 
-    // Publish BrandRegistered strictly post-commit so IAM & Catalog onboarding subscribers read committed brand rows
     await this.eventBus.publish([
       {
         eventId: crypto.randomUUID(),
@@ -317,6 +322,8 @@ export interface CreateBrandBranchCommand
   readonly name: string;
   readonly branchKey?: string;
   readonly city: string;
+  readonly county?: string;
+  readonly servesOnline?: boolean;
   readonly kitchenType: KitchenType;
   readonly postcodeSector: string;
   readonly streetAddress: string;
@@ -360,6 +367,55 @@ export class CreateBrandBranchHandler
     this.request = request;
   }
 
+  private async insertBranchRow(
+    cmd: CreateBrandBranchCommand,
+    cityKey: string,
+    branchKey: string,
+    postcodeSector: string,
+    menuSelectionMode: MenuSelectionMode,
+  ): Promise<string> {
+    const plan = resolveTenantBootstrapPlan({
+      kitchenType: cmd.kitchenType,
+    });
+    const bCols = RestaurantBranchTable.cols;
+    const supportsTakeaway = cmd.supportsTakeaway ?? plan.fulfillmentDefaults.supportsTakeaway;
+    const supportsPlatformDelivery =
+      cmd.supportsPlatformDelivery ?? plan.fulfillmentDefaults.supportsPlatformDelivery;
+
+    const ins = sqlInsert(RestaurantBranchTable)
+      .values({
+        restaurantId: cmd.restaurantId,
+        name: cmd.name.trim(),
+        branchKey,
+        city: cmd.city.trim(),
+        cityKey,
+        county: cmd.county?.trim() || null,
+        servesOnline: cmd.servesOnline ?? (supportsTakeaway || supportsPlatformDelivery),
+        kitchenType: cmd.kitchenType,
+        postcodeSector,
+        streetAddress: cmd.streetAddress.trim(),
+        areaLocality: cmd.areaLocality?.trim() ?? null,
+        latitude: cmd.latitude !== undefined ? cmd.latitude.toFixed(6) : null,
+        longitude: cmd.longitude !== undefined ? cmd.longitude.toFixed(6) : null,
+        contactPersonName: cmd.contactPersonName.trim(),
+        contactPersonPhone: cmd.contactPersonPhone.trim(),
+        contactPersonEmail: cmd.contactPersonEmail?.trim() ?? null,
+        supportsDineIn: cmd.supportsDineIn ?? plan.fulfillmentDefaults.supportsDineIn,
+        supportsTakeaway,
+        supportsPlatformDelivery,
+        menuSelectionMode,
+        createdBy: this.request.actorId,
+        updatedBy: this.request.actorId,
+      })
+      .returning([
+        bCols.id,
+      ])
+      .compile();
+    const inserted = await this.uow.queryOne(ins);
+    if (!inserted?.id) throw new Error('Failed to create branch');
+    return inserted.id;
+  }
+
   async execute(cmd: CreateBrandBranchCommand): Promise<
     Result<{
       branchId: string;
@@ -371,23 +427,19 @@ export class CreateBrandBranchHandler
     if (!access.ok) return access;
 
     const rCols = RestaurantTable.cols;
-    const brandQ = sqlSelect(RestaurantTable)
-      .select([
-        rCols.name,
-      ])
-      .whereEq(rCols.id, cmd.restaurantId)
-      .activeOnly()
-      .compile();
-    const brandRow = await this.uow.queryOne(brandQ);
-    const brandName = brandRow?.name ?? cmd.name.trim();
+    const brandRow = await this.uow.queryOne(
+      sqlSelect(RestaurantTable)
+        .select([
+          rCols.name,
+        ])
+        .whereEq(rCols.id, cmd.restaurantId)
+        .activeOnly()
+        .compile(),
+    );
 
     const cityKey = slugifyKey(cmd.city);
     const branchKey = slugifyKey(cmd.branchKey ?? cmd.name);
-    const plan = resolveTenantBootstrapPlan({
-      kitchenType: cmd.kitchenType,
-    });
     const bCols = RestaurantBranchTable.cols;
-
     const dup = sqlSelect(RestaurantBranchTable)
       .select([
         bCols.id,
@@ -406,41 +458,17 @@ export class CreateBrandBranchHandler
         ),
       );
     }
+
     const menuSelectionMode = cmd.menuSelectionMode ?? 'ALL_BRAND_ITEMS';
     const postcodeSector = cmd.postcodeSector.trim().toUpperCase();
-    const ins = sqlInsert(RestaurantBranchTable)
-      .values({
-        restaurantId: cmd.restaurantId,
-        name: cmd.name.trim(),
-        branchKey,
-        city: cmd.city.trim(),
-        cityKey,
-        kitchenType: cmd.kitchenType,
-        postcodeSector,
-        streetAddress: cmd.streetAddress.trim(),
-        areaLocality: cmd.areaLocality?.trim() ?? null,
-        latitude: cmd.latitude !== undefined ? cmd.latitude.toFixed(6) : null,
-        longitude: cmd.longitude !== undefined ? cmd.longitude.toFixed(6) : null,
-        contactPersonName: cmd.contactPersonName.trim(),
-        contactPersonPhone: cmd.contactPersonPhone.trim(),
-        contactPersonEmail: cmd.contactPersonEmail?.trim() ?? null,
-        supportsDineIn: cmd.supportsDineIn ?? plan.fulfillmentDefaults.supportsDineIn,
-        supportsTakeaway: cmd.supportsTakeaway ?? plan.fulfillmentDefaults.supportsTakeaway,
-        supportsPlatformDelivery:
-          cmd.supportsPlatformDelivery ?? plan.fulfillmentDefaults.supportsPlatformDelivery,
-        menuSelectionMode,
-        createdBy: this.request.actorId,
-        updatedBy: this.request.actorId,
-      })
-      .returning([
-        bCols.id,
-      ])
-      .compile();
-    const inserted = await this.uow.queryOne(ins);
-    const branchId = inserted?.id;
-    if (!branchId) throw new Error('Failed to create branch');
+    const branchId = await this.insertBranchRow(
+      cmd,
+      cityKey,
+      branchKey,
+      postcodeSector,
+      menuSelectionMode,
+    );
 
-    // Emit BranchCreated post-commit so Catalog context syncs BranchCatalogProjection & MenuSnapshot
     await this.eventBus.publish([
       {
         eventId: crypto.randomUUID(),
@@ -451,7 +479,7 @@ export class CreateBrandBranchHandler
         occurredAt: new Date(),
         payload: {
           restaurantId: cmd.restaurantId,
-          brandName,
+          brandName: brandRow?.name ?? cmd.name.trim(),
           branchId,
           branchName: cmd.name.trim(),
           postcodeSector,
@@ -588,6 +616,8 @@ export class UpdateBranchOperationalStatusHandler
 
 export interface UpdateBranchSettingsCommand extends Command<Result<void>> {
   readonly branchId: string;
+  readonly county?: string | null;
+  readonly servesOnline?: boolean;
   readonly supportsDineIn?: boolean;
   readonly supportsTakeaway?: boolean;
   readonly supportsPlatformDelivery?: boolean;
@@ -639,6 +669,8 @@ export class UpdateBranchSettingsHandler
 
     const upd = sqlUpdate(RestaurantBranchTable)
       .set({
+        county: cmd.county !== undefined ? (cmd.county?.trim() ?? null) : undefined,
+        servesOnline: cmd.servesOnline,
         supportsDineIn: cmd.supportsDineIn,
         supportsTakeaway: cmd.supportsTakeaway,
         supportsPlatformDelivery: cmd.supportsPlatformDelivery,

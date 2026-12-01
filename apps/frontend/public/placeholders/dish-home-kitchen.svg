@@ -1,0 +1,7 @@
+<svg xmlns="http://w3.org" viewBox="0 0 400 260" fill="none">
+  <title>Default dish home kitchen</title>
+  <rect width="400" height="260" rx="24" fill="#DCFCE7"/>
+  <path d="M110 124l90-64 90 64" stroke="#15803D" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="134" y="122" width="132" height="80" rx="16" fill="#22C55E"/>
+  <circle cx="200" cy="162" r="18" fill="#F0FDF4"/>
+</svg>

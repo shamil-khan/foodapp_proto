@@ -1,5 +1,5 @@
 // AUTO-GENERATED FILE — DO NOT EDIT MANUALLY
-// Generated at: 2026-11-30T01:32:25.355Z
+// Generated at: 2026-11-28T04:51:13.523Z
 // Run `pnpm db:codegen` after applying new SQL migrations.
 
 export interface TableMeta<TCols extends Record<string, string>, TRow, TInsert = Partial<TRow>> {
@@ -336,6 +336,257 @@ export const CategoryTable: TableMeta<
     restaurantId: '"restaurantId"',
     name: '"name"',
     sortWeight: '"sortWeight"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface CustomerAddressRow {
+  id: string;
+  userId: string;
+  label: string;
+  recipientName: string;
+  city: string;
+  county: string | null;
+  postcodeSector: string;
+  streetAddress: string;
+  isDefault: boolean;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface CustomerAddressInsert {
+  id?: string;
+  userId: string;
+  label: string;
+  recipientName: string;
+  city: string;
+  county?: string | null;
+  postcodeSector: string;
+  streetAddress: string;
+  isDefault?: boolean;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const CustomerAddressTable: TableMeta<
+  {
+    id: '"id"';
+    userId: '"userId"';
+    label: '"label"';
+    recipientName: '"recipientName"';
+    city: '"city"';
+    county: '"county"';
+    postcodeSector: '"postcodeSector"';
+    streetAddress: '"streetAddress"';
+    isDefault: '"isDefault"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  CustomerAddressRow,
+  CustomerAddressInsert
+> = {
+  table: '"CustomerAddress"',
+  cols: {
+    id: '"id"',
+    userId: '"userId"',
+    label: '"label"',
+    recipientName: '"recipientName"',
+    city: '"city"',
+    county: '"county"',
+    postcodeSector: '"postcodeSector"',
+    streetAddress: '"streetAddress"',
+    isDefault: '"isDefault"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface CustomerFavoriteRow {
+  id: string;
+  userId: string;
+  targetType: string;
+  targetId: string;
+  titleSnapshot: string;
+  subtitleSnapshot: string | null;
+  imageUrlSnapshot: string | null;
+  brandHandle: string | null;
+  branchId: string | null;
+  cityKey: string | null;
+  branchKey: string | null;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface CustomerFavoriteInsert {
+  id?: string;
+  userId: string;
+  targetType: string;
+  targetId: string;
+  titleSnapshot: string;
+  subtitleSnapshot?: string | null;
+  imageUrlSnapshot?: string | null;
+  brandHandle?: string | null;
+  branchId?: string | null;
+  cityKey?: string | null;
+  branchKey?: string | null;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const CustomerFavoriteTable: TableMeta<
+  {
+    id: '"id"';
+    userId: '"userId"';
+    targetType: '"targetType"';
+    targetId: '"targetId"';
+    titleSnapshot: '"titleSnapshot"';
+    subtitleSnapshot: '"subtitleSnapshot"';
+    imageUrlSnapshot: '"imageUrlSnapshot"';
+    brandHandle: '"brandHandle"';
+    branchId: '"branchId"';
+    cityKey: '"cityKey"';
+    branchKey: '"branchKey"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  CustomerFavoriteRow,
+  CustomerFavoriteInsert
+> = {
+  table: '"CustomerFavorite"',
+  cols: {
+    id: '"id"',
+    userId: '"userId"',
+    targetType: '"targetType"',
+    targetId: '"targetId"',
+    titleSnapshot: '"titleSnapshot"',
+    subtitleSnapshot: '"subtitleSnapshot"',
+    imageUrlSnapshot: '"imageUrlSnapshot"',
+    brandHandle: '"brandHandle"',
+    branchId: '"branchId"',
+    cityKey: '"cityKey"',
+    branchKey: '"branchKey"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface CustomerSavedSearchRow {
+  id: string;
+  userId: string;
+  searchType: string;
+  queryText: string;
+  city: string | null;
+  county: string | null;
+  postcodeSector: string | null;
+  tag: string | null;
+  lastUsedAt: Date;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface CustomerSavedSearchInsert {
+  id?: string;
+  userId: string;
+  searchType: string;
+  queryText: string;
+  city?: string | null;
+  county?: string | null;
+  postcodeSector?: string | null;
+  tag?: string | null;
+  lastUsedAt?: Date;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const CustomerSavedSearchTable: TableMeta<
+  {
+    id: '"id"';
+    userId: '"userId"';
+    searchType: '"searchType"';
+    queryText: '"queryText"';
+    city: '"city"';
+    county: '"county"';
+    postcodeSector: '"postcodeSector"';
+    tag: '"tag"';
+    lastUsedAt: '"lastUsedAt"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  CustomerSavedSearchRow,
+  CustomerSavedSearchInsert
+> = {
+  table: '"CustomerSavedSearch"',
+  cols: {
+    id: '"id"',
+    userId: '"userId"',
+    searchType: '"searchType"',
+    queryText: '"queryText"',
+    city: '"city"',
+    county: '"county"',
+    postcodeSector: '"postcodeSector"',
+    tag: '"tag"',
+    lastUsedAt: '"lastUsedAt"',
     rowVersion: '"rowVersion"',
     createdAt: '"createdAt"',
     createdBy: '"createdBy"',
@@ -2036,6 +2287,8 @@ export interface RestaurantBranchRow {
   deliveryProviderCode: string | null;
   paymentCapabilities: Record<string, unknown>;
   maxReceivableCreditLimitGbp: string;
+  county: string | null;
+  servesOnline: boolean;
 }
 
 export interface RestaurantBranchInsert {
@@ -2079,6 +2332,8 @@ export interface RestaurantBranchInsert {
   deliveryProviderCode?: string | null;
   paymentCapabilities?: Record<string, unknown>;
   maxReceivableCreditLimitGbp?: string;
+  county?: string | null;
+  servesOnline?: boolean;
 }
 
 export const RestaurantBranchTable: TableMeta<
@@ -2123,6 +2378,8 @@ export const RestaurantBranchTable: TableMeta<
     deliveryProviderCode: '"deliveryProviderCode"';
     paymentCapabilities: '"paymentCapabilities"';
     maxReceivableCreditLimitGbp: '"maxReceivableCreditLimitGbp"';
+    county: '"county"';
+    servesOnline: '"servesOnline"';
   },
   RestaurantBranchRow,
   RestaurantBranchInsert
@@ -2169,6 +2426,8 @@ export const RestaurantBranchTable: TableMeta<
     deliveryProviderCode: '"deliveryProviderCode"',
     paymentCapabilities: '"paymentCapabilities"',
     maxReceivableCreditLimitGbp: '"maxReceivableCreditLimitGbp"',
+    county: '"county"',
+    servesOnline: '"servesOnline"',
   },
 } as const;
 

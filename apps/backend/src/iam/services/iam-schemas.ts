@@ -1168,3 +1168,530 @@ export const createPosStaffRoute = createRoute({
     },
   },
 });
+
+export const resolveIpGeoRoute = createRoute({
+  method: 'get',
+  path: '/geo/ip',
+  tags: [
+    'Customer Preferences',
+  ],
+  summary: 'Resolve approximate UK city/county/postcode sector from IP headers with UK fallback',
+  responses: {
+    200: {
+      description: 'Approximate UK location',
+      content: {
+        'application/json': {
+          schema: z.object({
+            city: z.string(),
+            county: z.string().nullable(),
+            postcodeSector: z.string(),
+            country: z.literal('United Kingdom'),
+            source: z.enum([
+              'IP_HEADER',
+              'UK_DEFAULT',
+            ]),
+          }),
+        },
+      },
+    },
+  },
+});
+
+export const CustomerAddressBodySchema = z.object({
+  label: z.string().min(1).max(60),
+  recipientName: z.string().min(1).max(100),
+  city: z.string().min(2).max(80),
+  county: z.string().max(80).nullable().optional(),
+  postcodeSector: z.string().min(2).max(20),
+  streetAddress: z.string().min(4).max(255),
+  isDefault: z.boolean().optional(),
+});
+
+export const CustomerSavedSearchBodySchema = z.object({
+  searchType: z
+    .enum([
+      'DISH',
+      'BRAND',
+      'TAG',
+    ])
+    .default('DISH'),
+  queryText: z.string().max(120).default(''),
+  city: z.string().max(80).nullable().optional(),
+  county: z.string().max(80).nullable().optional(),
+  postcodeSector: z.string().max(20).nullable().optional(),
+  tag: z.string().max(60).nullable().optional(),
+});
+
+export const CustomerFavoriteBodySchema = z.object({
+  targetType: z.enum([
+    'BRAND',
+    'BRANCH',
+    'DISH',
+  ]),
+  targetId: z.uuid(),
+  titleSnapshot: z.string().min(1).max(140),
+  subtitleSnapshot: z.string().max(200).nullable().optional(),
+  imageUrlSnapshot: z.string().max(500).nullable().optional(),
+  brandHandle: z.string().max(63).nullable().optional(),
+  branchId: z.uuid().nullable().optional(),
+  cityKey: z.string().max(63).nullable().optional(),
+  branchKey: z.string().max(63).nullable().optional(),
+});
+
+export const getCustomerPreferencesRoute = createRoute({
+  method: 'get',
+  path: '/customer/preferences',
+  tags: [
+    'Customer Preferences',
+  ],
+  summary: 'Fetch customer saved delivery addresses, recent searches (max 25), and favorites',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  responses: {
+    200: {
+      description: 'Customer preferences snapshot',
+      content: {
+        'application/json': {
+          schema: z.record(z.string(), z.unknown()),
+        },
+      },
+    },
+    400: {
+      description: 'Validation or domain rule error',
+      content: {
+        'application/json': {
+          schema: z.union([
+            ValidationErrorResponseSchema,
+            DomainErrorResponseSchema,
+          ]),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const createCustomerAddressRoute = createRoute({
+  method: 'post',
+  path: '/customer/addresses',
+  tags: [
+    'Customer Preferences',
+  ],
+  summary: 'Save a UK delivery address for the authenticated customer',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: CustomerAddressBodySchema,
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Address created',
+      content: {
+        'application/json': {
+          schema: z.object({
+            addressId: z.uuid(),
+          }),
+        },
+      },
+    },
+    400: {
+      description: 'Validation or domain rule error',
+      content: {
+        'application/json': {
+          schema: z.union([
+            ValidationErrorResponseSchema,
+            DomainErrorResponseSchema,
+          ]),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+export const deleteCustomerAddressRoute = createRoute({
+  method: 'delete',
+  path: '/customer/addresses/{addressId}',
+  tags: [
+    'Customer Preferences',
+  ],
+  summary: 'Soft-delete a saved delivery address',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    params: z.object({
+      addressId: z.uuid().openapi({
+        param: {
+          name: 'addressId',
+          in: 'path',
+        },
+      }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Address deleted',
+      content: {
+        'application/json': {
+          schema: SuccessFlagResponseSchema,
+        },
+      },
+    },
+    400: {
+      description: 'Validation or domain rule error',
+      content: {
+        'application/json': {
+          schema: z.union([
+            ValidationErrorResponseSchema,
+            DomainErrorResponseSchema,
+          ]),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Address not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const saveCustomerSearchRoute = createRoute({
+  method: 'post',
+  path: '/customer/saved-searches',
+  tags: [
+    'Customer Preferences',
+  ],
+  summary: 'Upsert a recent search or location filter (capped at 25 per customer)',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: CustomerSavedSearchBodySchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Search saved',
+      content: {
+        'application/json': {
+          schema: SuccessFlagResponseSchema,
+        },
+      },
+    },
+    400: {
+      description: 'Validation or domain rule error',
+      content: {
+        'application/json': {
+          schema: z.union([
+            ValidationErrorResponseSchema,
+            DomainErrorResponseSchema,
+          ]),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+export const toggleCustomerFavoriteRoute = createRoute({
+  method: 'post',
+  path: '/customer/favorites',
+  tags: [
+    'Customer Preferences',
+  ],
+  summary: 'Toggle a brand, branch, or dish favorite for the authenticated customer',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: CustomerFavoriteBodySchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Favorite toggled',
+      content: {
+        'application/json': {
+          schema: z.object({
+            favorited: z.boolean(),
+          }),
+        },
+      },
+    },
+    400: {
+      description: 'Validation or domain rule error',
+      content: {
+        'application/json': {
+          schema: z.union([
+            ValidationErrorResponseSchema,
+            DomainErrorResponseSchema,
+          ]),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const syncGuestCustomerDataRoute = createRoute({
+  method: 'post',
+  path: '/customer/sync-guest',
+  tags: [
+    'Customer Preferences',
+  ],
+  summary: 'One-shot merge of guest localStorage addresses, searches, and favorites upon login',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: z.object({
+            addresses: z.array(CustomerAddressBodySchema).optional(),
+            savedSearches: z.array(CustomerSavedSearchBodySchema).optional(),
+            favorites: z.array(CustomerFavoriteBodySchema).optional(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Guest data merged',
+      content: {
+        'application/json': {
+          schema: SuccessFlagResponseSchema,
+        },
+      },
+    },
+    400: {
+      description: 'Validation or domain rule error',
+      content: {
+        'application/json': {
+          schema: z.union([
+            ValidationErrorResponseSchema,
+            DomainErrorResponseSchema,
+          ]),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});

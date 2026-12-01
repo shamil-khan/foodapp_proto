@@ -12,6 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BrandHandleRouteImport } from './routes/$brandHandle'
 import { Route as RegisterBrandRouteImport } from './routes/register-brand'
+import { Route as SearchRestaurantsRouteImport } from './routes/search-restaurants'
+import { Route as AccountAddressesRouteImport } from './routes/account.addresses'
+import { Route as AccountFavoritesRouteImport } from './routes/account.favorites'
 import { Route as AccountLoginRouteImport } from './routes/account.login'
 import { Route as AccountLoyaltyRouteImport } from './routes/account.loyalty'
 import { Route as AccountOrdersRouteImport } from './routes/account.orders'
@@ -46,6 +49,21 @@ const BrandHandleRoute = BrandHandleRouteImport.update({
 const RegisterBrandRoute = RegisterBrandRouteImport.update({
   id: '/register-brand',
   path: '/register-brand',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SearchRestaurantsRoute = SearchRestaurantsRouteImport.update({
+  id: '/search-restaurants',
+  path: '/search-restaurants',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountAddressesRoute = AccountAddressesRouteImport.update({
+  id: '/account/addresses',
+  path: '/account/addresses',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AccountFavoritesRoute = AccountFavoritesRouteImport.update({
+  id: '/account/favorites',
+  path: '/account/favorites',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountLoginRoute = AccountLoginRouteImport.update({
@@ -155,6 +173,9 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$brandHandle': typeof BrandHandleRouteWithChildren
   '/register-brand': typeof RegisterBrandRoute
+  '/search-restaurants': typeof SearchRestaurantsRoute
+  '/account/addresses': typeof AccountAddressesRoute
+  '/account/favorites': typeof AccountFavoritesRoute
   '/account/login': typeof AccountLoginRoute
   '/account/loyalty': typeof AccountLoyaltyRoute
   '/account/orders': typeof AccountOrdersRoute
@@ -180,6 +201,9 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$brandHandle': typeof BrandHandleRouteWithChildren
   '/register-brand': typeof RegisterBrandRoute
+  '/search-restaurants': typeof SearchRestaurantsRoute
+  '/account/addresses': typeof AccountAddressesRoute
+  '/account/favorites': typeof AccountFavoritesRoute
   '/account/login': typeof AccountLoginRoute
   '/account/loyalty': typeof AccountLoyaltyRoute
   '/account/orders': typeof AccountOrdersRoute
@@ -204,6 +228,9 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$brandHandle': typeof BrandHandleRouteWithChildren
   '/register-brand': typeof RegisterBrandRoute
+  '/search-restaurants': typeof SearchRestaurantsRoute
+  '/account/addresses': typeof AccountAddressesRoute
+  '/account/favorites': typeof AccountFavoritesRoute
   '/account/login': typeof AccountLoginRoute
   '/account/loyalty': typeof AccountLoyaltyRoute
   '/account/orders': typeof AccountOrdersRoute
@@ -231,6 +258,9 @@ export interface FileRouteTypes {
     | '/'
     | '/$brandHandle'
     | '/register-brand'
+    | '/search-restaurants'
+    | '/account/addresses'
+    | '/account/favorites'
     | '/account/login'
     | '/account/loyalty'
     | '/account/orders'
@@ -256,6 +286,9 @@ export interface FileRouteTypes {
     | '/'
     | '/$brandHandle'
     | '/register-brand'
+    | '/search-restaurants'
+    | '/account/addresses'
+    | '/account/favorites'
     | '/account/login'
     | '/account/loyalty'
     | '/account/orders'
@@ -279,6 +312,9 @@ export interface FileRouteTypes {
     | '/'
     | '/$brandHandle'
     | '/register-brand'
+    | '/search-restaurants'
+    | '/account/addresses'
+    | '/account/favorites'
     | '/account/login'
     | '/account/loyalty'
     | '/account/orders'
@@ -305,6 +341,9 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BrandHandleRoute: typeof BrandHandleRouteWithChildren
   RegisterBrandRoute: typeof RegisterBrandRoute
+  SearchRestaurantsRoute: typeof SearchRestaurantsRoute
+  AccountAddressesRoute: typeof AccountAddressesRoute
+  AccountFavoritesRoute: typeof AccountFavoritesRoute
   AccountLoginRoute: typeof AccountLoginRoute
   AccountLoyaltyRoute: typeof AccountLoyaltyRoute
   AccountOrdersRoute: typeof AccountOrdersRoute
@@ -336,6 +375,27 @@ declare module '@tanstack/react-router' {
       path: '/register-brand'
       fullPath: '/register-brand'
       preLoaderRoute: typeof RegisterBrandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/search-restaurants': {
+      id: '/search-restaurants'
+      path: '/search-restaurants'
+      fullPath: '/search-restaurants'
+      preLoaderRoute: typeof SearchRestaurantsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/addresses': {
+      id: '/account/addresses'
+      path: '/account/addresses'
+      fullPath: '/account/addresses'
+      preLoaderRoute: typeof AccountAddressesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/account/favorites': {
+      id: '/account/favorites'
+      path: '/account/favorites'
+      fullPath: '/account/favorites'
+      preLoaderRoute: typeof AccountFavoritesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/account/login': {
@@ -537,6 +597,9 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BrandHandleRoute: BrandHandleRouteWithChildren,
   RegisterBrandRoute: RegisterBrandRoute,
+  SearchRestaurantsRoute: SearchRestaurantsRoute,
+  AccountAddressesRoute: AccountAddressesRoute,
+  AccountFavoritesRoute: AccountFavoritesRoute,
   AccountLoginRoute: AccountLoginRoute,
   AccountLoyaltyRoute: AccountLoyaltyRoute,
   AccountOrdersRoute: AccountOrdersRoute,
