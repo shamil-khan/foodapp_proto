@@ -1,7 +1,9 @@
 import { type AnyTable, type CompiledQuery, type DbReader, sqlSelect } from '@foodapp/db';
 
 type RowOf<T extends AnyTable> = NonNullable<T['_row']>;
+
 type ColKey<T extends AnyTable> = Extract<keyof T['cols'], string>;
+
 type ColRef<T extends AnyTable> = T['cols'][ColKey<T>];
 
 export class ReadRepository {

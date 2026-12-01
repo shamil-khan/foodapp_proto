@@ -12,6 +12,7 @@ export const KitchenTypeSchema = z.enum([
   'HOME_KITCHEN',
   'CLOUD_KITCHEN',
 ]);
+
 export const OperationalStatusSchema = z.enum([
   'OPEN',
   'BUSY_PAUSED',
@@ -96,6 +97,7 @@ export const BranchIdParamSchema = z.object({
     },
   }),
 });
+
 export const RegisterBrandBodySchema = z
   .object({
     brandName: z.string().min(2).max(120),
@@ -172,6 +174,7 @@ export const CreateBranchBodySchema = z
       .optional(),
   })
   .openapi('CreateBranchBody');
+
 export const UpdateBranchStatusBodySchema = z.object({
   operationalStatus: OperationalStatusSchema,
   reason: z.string().max(255).optional(),
@@ -291,6 +294,7 @@ export const listBrandsRoute = createRoute({
     },
   },
 });
+
 export const registerBrandRoute = createRoute({
   method: 'post',
   path: '/register',
@@ -422,6 +426,7 @@ export const resolveBranchBySlugRoute = createRoute({
     },
   },
 });
+
 export const createBrandBranchRoute = createRoute({
   method: 'post',
   path: '/branches',
@@ -654,6 +659,7 @@ export const updateBranchSettingsRoute = createRoute({
     },
   },
 });
+
 export const reviewWhitelistRoute = createRoute({
   method: 'post',
   path: '/branches/{branchId}/whitelist',

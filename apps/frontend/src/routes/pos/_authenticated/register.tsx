@@ -106,6 +106,7 @@ async function submitRegisterOrder(params: {
     label: created.orderId?.slice(0, 8) ?? 'SENT',
   };
 }
+
 function RegisterTicketSidebar(props: {
   readonly effectiveOffline: boolean;
   readonly orderSource: 'DINE_IN' | 'TAKEAWAY' | 'POS';
@@ -239,6 +240,7 @@ function RegisterTicketSidebar(props: {
     </aside>
   );
 }
+
 export const Route = createFileRoute('/pos/_authenticated/register')({
   component: PosRegisterPage,
 });

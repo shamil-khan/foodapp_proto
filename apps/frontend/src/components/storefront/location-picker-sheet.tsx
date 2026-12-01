@@ -50,6 +50,7 @@ export function LocationPickerSheet() {
       source: 'USER_CHOSEN',
     });
   };
+
   return (
     <SheetTrigger>
       <Button variant='outline' size='sm' className='rounded-full'>

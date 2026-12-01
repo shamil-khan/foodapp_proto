@@ -15,8 +15,8 @@ VALUES
     'John',
     TRUE,
     'PLATFORM_ADMIN',
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     '00000000-0000-4000-8000-000000000002',
@@ -24,8 +24,8 @@ VALUES
     'Tom',
     TRUE,
     'PLATFORM_ADMIN',
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     '11111111-1111-4111-8111-111111111111',
@@ -33,8 +33,8 @@ VALUES
     'Zara',
     TRUE,
     'CUSTOMER',
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     '11111111-1111-4111-8111-111111111112',
@@ -42,8 +42,8 @@ VALUES
     'Amy',
     TRUE,
     'CUSTOMER',
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     '11111111-1111-4111-8111-111111111113',
@@ -51,8 +51,8 @@ VALUES
     'Mia',
     TRUE,
     'CUSTOMER',
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     '11111111-1111-4111-8111-111111111114',
@@ -60,8 +60,8 @@ VALUES
     'Ben',
     TRUE,
     'CUSTOMER',
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     '11111111-1111-4111-8111-111111111115',
@@ -69,8 +69,8 @@ VALUES
     'Ella',
     TRUE,
     'CUSTOMER',
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     '22222222-2222-4222-8222-222222222221',
@@ -78,8 +78,8 @@ VALUES
     'Sam',
     TRUE,
     'DRIVER',
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     '22222222-2222-4222-8222-222222222222',
@@ -87,8 +87,8 @@ VALUES
     'Leo',
     TRUE,
     'DRIVER',
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     '22222222-2222-4222-8222-222222222223',
@@ -96,10 +96,11 @@ VALUES
     'Max',
     TRUE,
     'DRIVER',
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   )
 ON CONFLICT ("email") DO NOTHING;
+
 
 INSERT INTO
   "DriverProfile" (
@@ -120,8 +121,8 @@ VALUES
     'Electric Moped',
     TRUE,
     ARRAY['E1', 'SW1A', 'E2'],
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     '33333333-3333-4333-8333-333333333332',
@@ -130,8 +131,8 @@ VALUES
     'E-Bike',
     TRUE,
     ARRAY['M3', 'M20'],
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     '33333333-3333-4333-8333-333333333333',
@@ -140,7 +141,7 @@ VALUES
     'Electric Moped',
     TRUE,
     ARRAY['BS8', 'B15', 'B91'],
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   )
 ON CONFLICT ("userId") DO NOTHING;

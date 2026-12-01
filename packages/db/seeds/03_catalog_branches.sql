@@ -59,8 +59,8 @@ VALUES
     '[{"userId":"11111111-1111-4111-8111-111111111111","status":"APPROVED"}]'::JSONB,
     'ALL_BRAND_ITEMS',
     25,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'b0000000-0000-4000-8000-000000000002',
@@ -90,8 +90,8 @@ VALUES
     '[]'::JSONB,
     'ALL_BRAND_ITEMS',
     14,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'b0000000-0000-4000-8000-000000000003',
@@ -121,8 +121,8 @@ VALUES
     '[]'::JSONB,
     'ALL_BRAND_ITEMS',
     12,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'b0000000-0000-4000-8000-000000000004',
@@ -152,8 +152,8 @@ VALUES
     '[]'::JSONB,
     'ALL_BRAND_ITEMS',
     18,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'b0000000-0000-4000-8000-000000000005',
@@ -183,8 +183,8 @@ VALUES
     '[]'::JSONB,
     'SELECTED_ITEMS_ONLY',
     16,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'b0000000-0000-4000-8000-000000000006',
@@ -214,8 +214,8 @@ VALUES
     '[]'::JSONB,
     'ALL_BRAND_ITEMS',
     20,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'b0000000-0000-4000-8000-000000000007',
@@ -245,8 +245,8 @@ VALUES
     '[]'::JSONB,
     'ALL_BRAND_ITEMS',
     20,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'b0000000-0000-4000-8000-000000000008',
@@ -276,10 +276,11 @@ VALUES
     '[]'::JSONB,
     'SELECTED_ITEMS_ONLY',
     18,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   )
 ON CONFLICT ("id") DO NOTHING;
+
 
 UPDATE "RestaurantBranch"
 SET
@@ -296,6 +297,7 @@ SET
     WHEN "kitchenType" = 'CLOUD_KITCHEN' THEN 'stuart'
     ELSE NULL
   END;
+
 
 INSERT INTO
   "CatalogBranchProjection" (

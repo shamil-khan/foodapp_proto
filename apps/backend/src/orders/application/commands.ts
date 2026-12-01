@@ -6,6 +6,7 @@ export {
   type TransitionOrderStatusCommand,
   TransitionOrderStatusHandler,
 } from '@/orders/application/pos-order-commands';
+
 export {
   type CheckoutOrderCommand,
   CheckoutOrderHandler,

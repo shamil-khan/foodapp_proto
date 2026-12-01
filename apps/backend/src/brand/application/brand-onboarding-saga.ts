@@ -1,5 +1,5 @@
 import * as crypto from 'node:crypto';
-import { type DbExecutor, type UnitOfWork } from '@foodapp/db';
+import type { DbExecutor, UnitOfWork } from '@foodapp/db';
 import type {
   BrandCatalogInitializedPayload,
   BrandOnboardingCompensationPayload,

@@ -1,27 +1,29 @@
 {
   "$schema": "./node_modules/turbo/schema.json",
+  "ui": "tui",
   "globalEnv": ["CAPACITOR_BUILD", "DATABASE_URL", "REDIS_URL", "NODE_ENV"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "inputs": ["src/**", "tsconfig*.json", "package.json", "vite.config.ts", "pwa.config.ts"],
+      "outputs": ["dist/**"]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "test:unit": {
+      "dependsOn": ["^build"],
+      "cache": false
+    },
+    "test:coverage": {
+      "dependsOn": ["^build"],
+      "inputs": ["src/**", "tests/**", "tsconfig*.json", "vitest.config*.ts", "package.json"],
+      "outputs": ["coverage/**"]
     },
     "dev": {
       "cache": false,
       "persistent": true
-    },
-    "format": {
-      "cache": false
-    },
-    "lint": {
-      "cache": true
-    },
-    "db:migrate": {
-      "cache": false
-    },
-    "db:seed": {
-      "cache": false,
-      "dependsOn": ["db:migrate"]
     }
   }
 }

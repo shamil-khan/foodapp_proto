@@ -197,6 +197,7 @@ export class LoginPlatformAdminHandler
     });
   }
 }
+
 export interface CreatePosStaffCommand
   extends Command<
     Result<{

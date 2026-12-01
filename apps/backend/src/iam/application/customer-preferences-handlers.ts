@@ -88,6 +88,7 @@ export class ResolveIpGeoLocationHandler
     };
   }
 }
+
 export interface CustomerAddressDto {
   readonly id: string;
   readonly label: string;
@@ -214,6 +215,7 @@ export class GetCustomerPreferencesHandler
     });
   }
 }
+
 export interface CreateCustomerAddressCommand
   extends Command<
     Result<{
@@ -347,6 +349,7 @@ export class DeleteCustomerAddressHandler
     return ok(undefined);
   }
 }
+
 export interface SaveCustomerSearchInput {
   readonly searchType: string;
   readonly queryText: string;
@@ -449,6 +452,7 @@ export class SaveCustomerSearchHandler
     return ok(undefined);
   }
 }
+
 export interface ToggleCustomerFavoriteInput {
   readonly targetType: 'BRAND' | 'BRANCH' | 'DISH';
   readonly targetId: string;

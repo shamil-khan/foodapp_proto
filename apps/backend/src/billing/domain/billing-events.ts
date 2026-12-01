@@ -6,6 +6,7 @@ export type PaymentChannelMode =
   | 'CARD_TERMINAL'
   | 'ONLINE_GATEWAY'
   | 'LOYALTY_POINTS';
+
 export type AccountSide = 'DEBIT' | 'CREDIT';
 
 export interface JournalLineSpec {
@@ -61,7 +62,10 @@ export interface MerchantLoyaltyOffsetRequestedPayload {
 }
 
 export type BillingSettlementRecordedEvent = DomainEvent<BillingSettlementRecordedPayload>;
+
 export type BillingRefundRecordedEvent = DomainEvent<BillingRefundRecordedPayload>;
+
 export type MerchantSettlementCreatedEvent = DomainEvent<MerchantSettlementCreatedPayload>;
+
 export type MerchantLoyaltyOffsetRequestedEvent =
   DomainEvent<MerchantLoyaltyOffsetRequestedPayload>;

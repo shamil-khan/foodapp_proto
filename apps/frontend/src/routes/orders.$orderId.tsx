@@ -45,6 +45,7 @@ export const Route = createFileRoute('/orders/$orderId')({
     ),
   component: OrderReceiptPage,
 });
+
 function OrderReceiptPage() {
   const { orderId } = Route.useParams();
   const qc = useQueryClient();

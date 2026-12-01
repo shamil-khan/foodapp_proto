@@ -1,4 +1,4 @@
-import { type UnitOfWork } from '@foodapp/db';
+import type { UnitOfWork } from '@foodapp/db';
 import Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
 import { MenuSnapshotBuilder } from '@/catalog/domain/menu-snapshot-builder';
@@ -115,6 +115,7 @@ describe('catalog.pricing-workflow & MenuSnapshotBuilder — Strategy & Builder 
         return n > 10;
       }
     }
+
     class EvenSpec extends CompositeSpecification<number> {
       isSatisfiedBy(n: number): boolean {
         return n % 2 === 0;

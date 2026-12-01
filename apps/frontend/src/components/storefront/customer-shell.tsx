@@ -34,6 +34,7 @@ import { logger } from '@/logger';
 export interface CustomerShellProps {
   children: ReactNode;
 }
+
 async function submitBasketCheckout(params: {
   readonly basket: CustomerBasketState;
   readonly paymentMode: CheckoutOrderBody['paymentMode'];
@@ -95,6 +96,7 @@ async function submitBasketCheckout(params: {
     throw err;
   }
 }
+
 function BasketLineRow({
   line,
   basket,
@@ -147,6 +149,7 @@ interface BasketDrawerBodyProps {
   readonly previewData?: Record<string, unknown> | null;
   readonly errorText?: string;
 }
+
 function BasketDrawerBody({
   basket,
   promoCode,
@@ -244,6 +247,7 @@ function BasketDrawerBody({
     </>
   );
 }
+
 function GlobalBasketButton() {
   const navigate = useNavigate();
   const session = useSyncExternalStore(authStore.subscribe, authStore.getSession);
@@ -351,6 +355,7 @@ function GlobalBasketButton() {
     </SheetTrigger>
   );
 }
+
 function MobileNavDrawer({ isCustomer }: { readonly isCustomer: boolean }) {
   return (
     <SheetTrigger>

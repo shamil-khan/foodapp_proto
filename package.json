@@ -6,17 +6,16 @@
   "scripts": {
     "dev": "turbo dev",
     "build": "turbo build",
-    "lint": "turbo run lint",
-    "format": "turbo run format",
-    "fixed": "biome check --write .",
+    "test": "turbo test",
+    "test:unit": "turbo test:unit",
+    "test:coverage": "turbo test:coverage",
+    "lint": "eslint . && biome check .",
+    "fixed": "eslint --fix . && biome check --write . && pnpm --filter @foodapp/db format:sql",
     "db:up": "podman compose up -d --wait",
     "db:down": "podman compose down",
-    "db:drop": "podman compose down -v",
-    "db:migrate": "turbo run db:migrate --filter=@foodapp/db",
-    "db:seed": "turbo run db:seed --filter=@foodapp/db",
-    "db:bundle": "turbo run db:bundle --filter=@foodapp/db",
-    "db:setup": "pnpm db:up && pnpm db:migrate && pnpm db:seed",
-    "db:reset": "pnpm db:drop && pnpm db:setup",
+    "db:migrate": "pnpm --filter @foodapp/db db:migrate",
+    "db:seed": "pnpm --filter @foodapp/db db:seed",
+    "db:reset": "podman compose down -v && pnpm db:up && pnpm db:migrate && pnpm db:seed",
     "ai-context": "node scripts/ai-context.js"
   },
   "keywords": [],
@@ -33,7 +32,10 @@
   "type": "module",
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",
+    "@stylistic/eslint-plugin": "^6.0.1",
+    "eslint": "^10.16.0",
     "strip-comments": "^2.0.1",
-    "turbo": "^2.11.10"
+    "turbo": "^2.11.10",
+    "typescript-eslint": "^8.74.0"
   }
 }

@@ -1,25 +1,39 @@
 export const ANONYMOUS_ACTOR_ID = '00000000-0000-4000-8a00-000000000000';
+
 export const BOOTSTRAP_ACTOR_ID = '00000000-0000-4000-8b00-000000000000';
+
 export const SEED_ACTOR_ID = '00000000-0000-4000-85ee-000000000001';
 
 export type PlatformRole = 'PLATFORM_ADMIN' | 'CUSTOMER' | 'DRIVER';
+
 export type TenantRole = 'OWNER' | 'ADMIN' | 'MANAGER' | 'ORDER_TAKER';
+
 export type PaymentPolicy = 'INSTANT_SPLIT' | 'CENTRAL_ESCROW' | 'CASH_FOCUS';
+
 export type OrderSource = 'DINE_IN' | 'TAKEAWAY' | 'ONLINE_DELIVERY';
+
 export type InStorePaymentMethod = 'CASH' | 'CARD_TERMINAL' | 'ONLINE_GATEWAY';
+
 export type KdsRoutingTarget = 'KITCHEN_SCREEN' | 'BAR_PRINTER' | 'PASTRY_STATION';
 
 export type KitchenType = 'RESTAURANT_BRANCH' | 'HOME_KITCHEN' | 'CLOUD_KITCHEN';
+
 export type OperationalStatus = 'OPEN' | 'BUSY_PAUSED' | 'CLOSED' | 'HOLIDAY';
+
 export type MenuPricingPolicyMode =
   | 'CENTRAL_LOCKED'
   | 'BRANCH_DIRECT'
   | 'BRANCH_APPROVAL_REQUIRED'
   | 'THRESHOLD_HYBRID';
+
 export type MenuSelectionMode = 'ALL_BRAND_ITEMS' | 'SELECTED_ITEMS_ONLY';
+
 export type HomePickupPrivacyMode = 'ORDER_ACCEPTANCE' | 'WHITELIST';
+
 export type PriceApprovalStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+
 export type PermissionEffect = 'ALLOW' | 'DENY';
+
 export type SupportTicketStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REVOKED' | 'EXPIRED';
 
 export type OrderMilestone =
@@ -143,6 +157,7 @@ export const TENANT_PERMISSION_REGISTRY = {
     description: 'Assign roles and direct ALLOW/DENY permissions to staff within actor rights',
   },
 } as const satisfies Record<string, PermissionDefinition>;
+
 // --- FILE: packages/db/src/types.ts (Part 2 of 2) ---
 export type TenantPermission = keyof typeof TENANT_PERMISSION_REGISTRY;
 
@@ -183,8 +198,11 @@ export const PLATFORM_ADMIN_PERMISSIONS = [
 ] as const;
 
 export type CustomerPermission = (typeof CUSTOMER_PERMISSIONS)[number];
+
 export type PlatformSupportScope = (typeof PLATFORM_SUPPORT_SCOPES)[number];
+
 export type PlatformAdminPermission = (typeof PLATFORM_ADMIN_PERMISSIONS)[number];
+
 export type Permission = TenantPermission | CustomerPermission | PlatformAdminPermission;
 
 export interface SystemRoleDefinition {

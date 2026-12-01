@@ -7,6 +7,7 @@ import {
 } from '@/core/services/openapi-shared';
 
 export const TenantPermissionSchema = z.enum(TENANT_PERMISSIONS).openapi('TenantPermission');
+
 export const PermissionSchema = z
   .enum([
     ...TENANT_PERMISSIONS,
@@ -1383,6 +1384,7 @@ export const createCustomerAddressRoute = createRoute({
     },
   },
 });
+
 export const deleteCustomerAddressRoute = createRoute({
   method: 'delete',
   path: '/customer/addresses/{addressId}',
@@ -1536,6 +1538,7 @@ export const saveCustomerSearchRoute = createRoute({
     },
   },
 });
+
 export const toggleCustomerFavoriteRoute = createRoute({
   method: 'post',
   path: '/customer/favorites',

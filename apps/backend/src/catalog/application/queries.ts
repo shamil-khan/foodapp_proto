@@ -121,6 +121,7 @@ export class ListBrandCategoriesHandler
     }));
   }
 }
+
 export interface DiscoveryDishItemDto {
   readonly id: string;
   readonly name: string;
@@ -228,6 +229,7 @@ export class DiscoverUkDishesHandler
       ]),
     );
   }
+
   private async fetchMenuGraph(restaurantIds: readonly string[], branchIds: readonly string[]) {
     const cCols = CategoryTable.cols;
     const categories = await this.readRepo.findMany(

@@ -29,8 +29,8 @@ VALUES
     25,
     'WEEKLY',
     10.00,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000002',
@@ -45,8 +45,8 @@ VALUES
     14,
     'DAILY',
     12.50,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000003',
@@ -61,8 +61,8 @@ VALUES
     12,
     'DAILY',
     14.00,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000004',
@@ -77,8 +77,8 @@ VALUES
     18,
     'WEEKLY',
     12.50,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000005',
@@ -93,10 +93,11 @@ VALUES
     20,
     'DAILY',
     11.00,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   )
 ON CONFLICT ("id") DO NOTHING;
+
 
 INSERT INTO
   "RestaurantLayout" (
@@ -115,8 +116,8 @@ VALUES
     '#B45309',
     'https://example.com',
     '["https://example.com"]'::JSONB,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000002',
@@ -124,8 +125,8 @@ VALUES
     '#1E293B',
     'https://example.com',
     '[]'::JSONB,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000003',
@@ -133,8 +134,8 @@ VALUES
     '#0F172A',
     'https://example.com',
     '[]'::JSONB,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000004',
@@ -142,8 +143,8 @@ VALUES
     '#DC2626',
     'https://example.com',
     '[]'::JSONB,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000005',
@@ -151,10 +152,11 @@ VALUES
     '#B91C1C',
     'https://example.com',
     '[]'::JSONB,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   )
 ON CONFLICT ("restaurantId") DO NOTHING;
+
 
 INSERT INTO
   "PaymentConfig" (
@@ -168,11 +170,12 @@ SELECT
   "id",
   'INSTANT_SPLIT',
   'acct_foodapp_' || right("id"::TEXT, 4),
-  pg_temp.seed_actor()::UUID,
-  pg_temp.seed_actor()::UUID
+  pg_temp.seed_actor ()::UUID,
+  pg_temp.seed_actor ()::UUID
 FROM
   "Restaurant"
 ON CONFLICT ("restaurantId") DO NOTHING;
+
 
 INSERT INTO
   "PricingPolicy" (
@@ -199,8 +202,8 @@ VALUES
     TRUE,
     TRUE,
     30.00,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000002',
@@ -212,8 +215,8 @@ VALUES
     TRUE,
     TRUE,
     40.00,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000003',
@@ -225,8 +228,8 @@ VALUES
     FALSE,
     TRUE,
     25.00,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000004',
@@ -238,8 +241,8 @@ VALUES
     TRUE,
     TRUE,
     50.00,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   ),
   (
     'a0000000-0000-4000-8000-000000000005',
@@ -251,8 +254,7 @@ VALUES
     TRUE,
     TRUE,
     50.00,
-    pg_temp.seed_actor(),
-    pg_temp.seed_actor()
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   )
 ON CONFLICT DO NOTHING;
-

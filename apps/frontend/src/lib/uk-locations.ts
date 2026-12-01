@@ -157,6 +157,7 @@ export const DEFAULT_UK_LOCATION: ActiveUkLocation = {
   lng: -0.1278,
   source: 'IP_FALLBACK',
 };
+
 export function formatUkLocationLabel(params: {
   readonly city: string;
   readonly postcodeSector?: string | null;

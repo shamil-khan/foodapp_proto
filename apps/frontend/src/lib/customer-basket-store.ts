@@ -91,6 +91,7 @@ async function persistBasket(next: CustomerBasketState): Promise<void> {
   notifyBasket();
   await syncCartToServer(next);
 }
+
 export const customerBasketStore = {
   subscribe(listener: () => void): () => void {
     basketListeners.add(listener);

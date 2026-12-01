@@ -147,7 +147,11 @@ export interface OrderSettlementFinancialsRequestedPayload {
 }
 
 export type OrderPlacedEvent = DomainEvent<OrderPlacedPayload>;
+
 export type OrderTransitionedEvent = DomainEvent<OrderTransitionedPayload>;
+
 export type OrderSettledEvent = DomainEvent<OrderSettledPayload>;
+
 export type OrderCancelledOrRejectedEvent = DomainEvent<OrderCancelledOrRejectedPayload>;
+
 export type KitchenTicketRequestedEvent = DomainEvent<KitchenTicketRequestedPayload>;

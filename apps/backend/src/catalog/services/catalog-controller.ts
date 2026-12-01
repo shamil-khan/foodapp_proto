@@ -87,6 +87,7 @@ export class CatalogController {
       );
     return c.json(snapshot, 200);
   }
+
   async listBrandCategories(
     c: Context<AppEnv>,
     query: {

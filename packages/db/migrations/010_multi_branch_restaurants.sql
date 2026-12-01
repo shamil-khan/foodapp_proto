@@ -56,15 +56,19 @@ END $$;
 ALTER TABLE "Restaurant"
 DROP CONSTRAINT IF EXISTS uq_restaurant_subdomain;
 
+
 DROP INDEX IF EXISTS idx_restaurant_subdomain_active;
+
 
 ALTER TABLE "Restaurant"
 DROP COLUMN IF EXISTS "subdomain";
+
 
 ALTER TABLE "Restaurant"
 ADD COLUMN IF NOT EXISTS "handle" TEXT,
 ADD COLUMN IF NOT EXISTS "logoUrl" TEXT,
 ADD COLUMN IF NOT EXISTS "description" TEXT;
+
 
 UPDATE "Restaurant"
 SET
@@ -74,15 +78,19 @@ SET
 WHERE
   "handle" IS NULL;
 
+
 ALTER TABLE "Restaurant"
 ALTER COLUMN "handle"
 SET NOT NULL;
 
+
 ALTER TABLE "Restaurant"
 DROP CONSTRAINT IF EXISTS uq_restaurant_handle;
 
+
 ALTER TABLE "Restaurant"
 ADD CONSTRAINT uq_restaurant_handle UNIQUE ("handle");
+
 
 CREATE INDEX IF NOT EXISTS idx_restaurant_handle_active ON "Restaurant" ("handle")
 WHERE
@@ -92,6 +100,7 @@ WHERE
 -- 3. EVOLVE "RestaurantLayout" TO SUPPORT GALLERY IMAGES WITHOUT DUPLICATION
 ALTER TABLE "RestaurantLayout"
 ADD COLUMN IF NOT EXISTS "galleryImages" JSONB NOT NULL DEFAULT '[]';
+
 
 -- 4. CREATE "RestaurantBranch" (PHYSICAL LOCATION: RESTAURANT, HOME KITCHEN, OR CLOUD KITCHEN)
 CREATE TABLE IF NOT EXISTS "RestaurantBranch" (
@@ -132,21 +141,27 @@ CREATE TABLE IF NOT EXISTS "RestaurantBranch" (
   "deletedBy" UUID
 );
 
+
 ALTER TABLE "RestaurantBranch"
 DROP CONSTRAINT IF EXISTS fk_branch_restaurant;
+
 
 ALTER TABLE "RestaurantBranch"
 ADD CONSTRAINT fk_branch_restaurant FOREIGN KEY ("restaurantId") REFERENCES "Restaurant" ("id") ON DELETE CASCADE NOT VALID;
 
+
 ALTER TABLE "RestaurantBranch" VALIDATE CONSTRAINT fk_branch_restaurant;
+
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_branch_restaurant_city_branch_active ON "RestaurantBranch" ("restaurantId", "cityKey", "branchKey")
 WHERE
   "deletedAt" IS NULL;
 
+
 CREATE INDEX IF NOT EXISTS idx_branch_restaurant_city_active ON "RestaurantBranch" ("restaurantId", "cityKey")
 WHERE
   "deletedAt" IS NULL;
+
 
 CREATE INDEX IF NOT EXISTS idx_branch_postcode_active ON "RestaurantBranch" ("postcodeSector")
 WHERE
@@ -174,46 +189,60 @@ CREATE TABLE IF NOT EXISTS "PricingPolicy" (
   "deletedBy" UUID
 );
 
+
 ALTER TABLE "PricingPolicy"
 DROP CONSTRAINT IF EXISTS fk_pricing_restaurant;
+
 
 ALTER TABLE "PricingPolicy"
 ADD CONSTRAINT fk_pricing_restaurant FOREIGN KEY ("restaurantId") REFERENCES "Restaurant" ("id") ON DELETE CASCADE NOT VALID;
 
+
 ALTER TABLE "PricingPolicy" VALIDATE CONSTRAINT fk_pricing_restaurant;
+
 
 ALTER TABLE "PricingPolicy"
 DROP CONSTRAINT IF EXISTS fk_pricing_branch;
 
+
 ALTER TABLE "PricingPolicy"
 ADD CONSTRAINT fk_pricing_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
 
+
 ALTER TABLE "PricingPolicy" VALIDATE CONSTRAINT fk_pricing_branch;
+
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_pricing_brand_default_active ON "PricingPolicy" ("restaurantId")
 WHERE
   "branchId" IS NULL
   AND "deletedAt" IS NULL;
 
+
 CREATE UNIQUE INDEX IF NOT EXISTS uq_pricing_branch_override_active ON "PricingPolicy" ("branchId")
 WHERE
   "branchId" IS NOT NULL
   AND "deletedAt" IS NULL;
+
 
 -- 6. MENU ITEM INGREDIENT HASHTAGS, OPTIONAL BRANCH-LOCAL ITEMS & BRANCH MENU OVERRIDES
 ALTER TABLE "MenuItem"
 ADD COLUMN IF NOT EXISTS "branchId" UUID,
 ADD COLUMN IF NOT EXISTS "ingredientTags" TEXT[] NOT NULL DEFAULT '{}';
 
+
 ALTER TABLE "MenuItem"
 DROP CONSTRAINT IF EXISTS fk_menuitem_branch;
+
 
 ALTER TABLE "MenuItem"
 ADD CONSTRAINT fk_menuitem_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
 
+
 ALTER TABLE "MenuItem" VALIDATE CONSTRAINT fk_menuitem_branch;
 
+
 CREATE INDEX IF NOT EXISTS idx_menuitem_ingredient_tags ON "MenuItem" USING GIN ("ingredientTags");
+
 
 CREATE TABLE IF NOT EXISTS "BranchMenuOverride" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
@@ -236,21 +265,28 @@ CREATE TABLE IF NOT EXISTS "BranchMenuOverride" (
   "deletedBy" UUID
 );
 
+
 ALTER TABLE "BranchMenuOverride"
 DROP CONSTRAINT IF EXISTS fk_bmo_branch;
+
 
 ALTER TABLE "BranchMenuOverride"
 ADD CONSTRAINT fk_bmo_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
 
+
 ALTER TABLE "BranchMenuOverride" VALIDATE CONSTRAINT fk_bmo_branch;
+
 
 ALTER TABLE "BranchMenuOverride"
 DROP CONSTRAINT IF EXISTS fk_bmo_menuitem;
 
+
 ALTER TABLE "BranchMenuOverride"
 ADD CONSTRAINT fk_bmo_menuitem FOREIGN KEY ("menuItemId") REFERENCES "MenuItem" ("id") ON DELETE CASCADE NOT VALID;
 
+
 ALTER TABLE "BranchMenuOverride" VALIDATE CONSTRAINT fk_bmo_menuitem;
+
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_bmo_branch_item_active ON "BranchMenuOverride" ("branchId", "menuItemId")
 WHERE
@@ -274,29 +310,39 @@ CREATE TABLE IF NOT EXISTS "StaffBranchAssignment" (
   "deletedBy" UUID
 );
 
+
 ALTER TABLE "StaffBranchAssignment"
 DROP CONSTRAINT IF EXISTS fk_sba_staff;
+
 
 ALTER TABLE "StaffBranchAssignment"
 ADD CONSTRAINT fk_sba_staff FOREIGN KEY ("staffId") REFERENCES "RestaurantStaff" ("id") ON DELETE CASCADE NOT VALID;
 
+
 ALTER TABLE "StaffBranchAssignment" VALIDATE CONSTRAINT fk_sba_staff;
+
 
 ALTER TABLE "StaffBranchAssignment"
 DROP CONSTRAINT IF EXISTS fk_sba_branch;
 
+
 ALTER TABLE "StaffBranchAssignment"
 ADD CONSTRAINT fk_sba_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
 
+
 ALTER TABLE "StaffBranchAssignment" VALIDATE CONSTRAINT fk_sba_branch;
+
 
 ALTER TABLE "StaffBranchAssignment"
 DROP CONSTRAINT IF EXISTS fk_sba_role;
 
+
 ALTER TABLE "StaffBranchAssignment"
 ADD CONSTRAINT fk_sba_role FOREIGN KEY ("staffRoleId") REFERENCES "StaffRole" ("id") ON DELETE RESTRICT NOT VALID;
 
+
 ALTER TABLE "StaffBranchAssignment" VALIDATE CONSTRAINT fk_sba_role;
+
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_sba_staff_branch_active ON "StaffBranchAssignment" ("staffId", "branchId")
 WHERE
@@ -307,47 +353,63 @@ WHERE
 ALTER TABLE "DiningTable"
 DROP CONSTRAINT IF EXISTS fk_table_restaurant;
 
+
 ALTER TABLE "DiningTable"
 DROP COLUMN IF EXISTS "restaurantId";
 
+
 ALTER TABLE "DiningTable"
 ADD COLUMN IF NOT EXISTS "branchId" UUID NOT NULL;
+
 
 ALTER TABLE "DiningTable"
 ADD CONSTRAINT fk_table_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
 
+
 ALTER TABLE "DiningTable" VALIDATE CONSTRAINT fk_table_branch;
+
 
 ALTER TABLE "MenuSnapshot"
 DROP CONSTRAINT IF EXISTS fk_snap_restaurant;
 
+
 ALTER TABLE "MenuSnapshot"
 DROP COLUMN IF EXISTS "restaurantId";
+
 
 ALTER TABLE "MenuSnapshot"
 ADD COLUMN IF NOT EXISTS "branchId" UUID UNIQUE NOT NULL;
 
+
 ALTER TABLE "MenuSnapshot"
 ADD CONSTRAINT fk_snap_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
 
+
 ALTER TABLE "MenuSnapshot" VALIDATE CONSTRAINT fk_snap_branch;
+
 
 ALTER TABLE "Order"
 DROP CONSTRAINT IF EXISTS fk_order_restaurant;
 
+
 ALTER TABLE "Order"
 DROP COLUMN IF EXISTS "restaurantId";
+
 
 ALTER TABLE "Order"
 ADD COLUMN IF NOT EXISTS "branchId" UUID NOT NULL;
 
+
 ALTER TABLE "Order"
 ADD CONSTRAINT fk_order_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") NOT VALID;
 
+
 ALTER TABLE "Order" VALIDATE CONSTRAINT fk_order_branch;
+
 
 ALTER TABLE "LoyaltyLedger"
 DROP COLUMN IF EXISTS "restaurantId";
+
 
 ALTER TABLE "LoyaltyLedger"
 ADD COLUMN IF NOT EXISTS "branchId" UUID;

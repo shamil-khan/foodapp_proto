@@ -173,6 +173,7 @@ function tryBrowserGps(): Promise<GeolocationPosition | null> {
     );
   });
 }
+
 export const customerPreferencesStore = {
   subscribe(listener: () => void): () => void {
     listeners.add(listener);

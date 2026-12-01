@@ -6,6 +6,7 @@ export const ActorSource = {
   POS_STAFF: 'POS_STAFF',
   PLATFORM_STAFF: 'PLATFORM_STAFF',
 } as const;
+
 export type ActorSource = (typeof ActorSource)[keyof typeof ActorSource];
 
 export const PosStaffRole = {
@@ -14,6 +15,7 @@ export const PosStaffRole = {
   MANAGER: 'MANAGER',
   ORDER_TAKER: 'ORDER_TAKER',
 } as const;
+
 export type PosStaffRole = (typeof PosStaffRole)[keyof typeof PosStaffRole];
 
 export const TerminalMode = {
@@ -21,6 +23,7 @@ export const TerminalMode = {
   KDS: 'KDS',
   KIOSK: 'KIOSK',
 } as const;
+
 export type TerminalMode = (typeof TerminalMode)[keyof typeof TerminalMode];
 
 export type AssignedBranchSummary = PosStaffClaims['assignedBranches'][number];

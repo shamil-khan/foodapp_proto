@@ -10,6 +10,7 @@ export const pgPool = new Pool({
 });
 
 export const dbReader = new PgDbReader(pgPool);
+
 export const unitOfWork = new PgUnitOfWork(pgPool);
 
 export const redisClient = createClient({
@@ -21,6 +22,9 @@ redisClient.on('error', (err: unknown) => {
 });
 
 export * from '../generated/schema.generated.ts';
+
 export * from './sql-builder.ts';
+
 export * from './types.ts';
+
 export * from './unit-of-work.ts';

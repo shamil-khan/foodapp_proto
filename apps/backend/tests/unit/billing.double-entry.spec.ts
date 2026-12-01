@@ -1,4 +1,4 @@
-import { type UnitOfWork } from '@foodapp/db';
+import type { UnitOfWork } from '@foodapp/db';
 import Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
 import { BillingSettlementEventHandler } from '@/billing/application/billing-event-handler';

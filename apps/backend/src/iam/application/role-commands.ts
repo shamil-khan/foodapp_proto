@@ -508,6 +508,7 @@ export class AssignStaffBranchAccessHandler
       .compile();
     await tx.execute(ins);
   }
+
   async execute(cmd: AssignStaffBranchAccessCommand): Promise<Result<void>> {
     const sCols = RestaurantStaffTable.cols;
     const sQ = sqlSelect(RestaurantStaffTable)

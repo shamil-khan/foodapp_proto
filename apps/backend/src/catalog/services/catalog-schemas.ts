@@ -76,6 +76,7 @@ export const CreateMenuItemBodySchema = z.object({
     ])
     .optional(),
 });
+
 export const DiscoveryDishItemSchema = z
   .object({
     id: z.uuid(),
@@ -230,6 +231,7 @@ export const getBranchMenuSnapshotRoute = createRoute({
     },
   },
 });
+
 export const listBrandCategoriesRoute = createRoute({
   method: 'get',
   path: '/categories',
@@ -439,6 +441,7 @@ export const upsertBranchMenuOverrideRoute = createRoute({
     },
   },
 });
+
 export const reviewPriceOverrideRoute = createRoute({
   method: 'post',
   path: '/branches/{branchId}/menu/{itemId}/review',

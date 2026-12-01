@@ -60,9 +60,15 @@ export interface BranchSettingsUpdatedPayload {
 }
 
 export type BrandRegisteredEvent = DomainEvent<BrandRegisteredPayload>;
+
 export type BrandOwnerBootstrappedEvent = DomainEvent<BrandOwnerBootstrappedPayload>;
+
 export type BrandCatalogInitializedEvent = DomainEvent<BrandCatalogInitializedPayload>;
+
 export type BrandOnboardingStepFailedEvent = DomainEvent<BrandOnboardingStepFailedPayload>;
+
 export type BrandOnboardingCompensationEvent = DomainEvent<BrandOnboardingCompensationPayload>;
+
 export type BranchCreatedEvent = DomainEvent<BranchCreatedPayload>;
+
 export type BranchSettingsUpdatedEvent = DomainEvent<BranchSettingsUpdatedPayload>;

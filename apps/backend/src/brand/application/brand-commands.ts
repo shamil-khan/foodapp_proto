@@ -185,6 +185,7 @@ export class RegisterBrandHandler
       branchId,
     };
   }
+
   async execute(cmd: RegisterBrandCommand): Promise<
     Result<{
       restaurantId: string;

@@ -14,6 +14,7 @@ export const LoyaltyScopeSchema = z.enum([
   'PLATFORM',
   'MERCHANT',
 ]);
+
 export const LoyaltyProgramStatusSchema = z.enum([
   'ACTIVE',
   'PAUSED_REDEEM',

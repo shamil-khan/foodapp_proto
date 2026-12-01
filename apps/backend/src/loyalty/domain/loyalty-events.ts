@@ -1,7 +1,9 @@
 import type { DomainEvent } from '@/core/domain/domain-event';
 
 export type LoyaltyHolderType = 'CUSTOMER' | 'MERCHANT';
+
 export type LoyaltyIssuerScope = 'PLATFORM' | 'MERCHANT';
+
 export type LoyaltyEntryStatus =
   | 'HELD'
   | 'RELEASED'
@@ -83,10 +85,17 @@ export interface MerchantLoyaltyOffsetAppliedPayload {
 }
 
 export type PointsHeldEvent = DomainEvent<PointsHeldPayload>;
+
 export type PointsReleasedEvent = DomainEvent<PointsReleasedPayload>;
+
 export type PointsRedeemedEvent = DomainEvent<PointsRedeemedPayload>;
+
 export type PointsAccruedPendingEvent = DomainEvent<PointsAccruedPendingPayload>;
+
 export type PointsRevokedEvent = DomainEvent<PointsRevokedPayload>;
+
 export type LoyaltyHoldConfirmedEvent = DomainEvent<LoyaltyHoldConfirmedPayload>;
+
 export type LoyaltyHoldFailedEvent = DomainEvent<LoyaltyHoldFailedPayload>;
+
 export type MerchantLoyaltyOffsetAppliedEvent = DomainEvent<MerchantLoyaltyOffsetAppliedPayload>;

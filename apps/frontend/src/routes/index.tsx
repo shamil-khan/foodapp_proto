@@ -182,6 +182,7 @@ function EmptyDiscoveryFallback({
     </div>
   );
 }
+
 function StorefrontDirectoryPage() {
   const [search, setSearch] = useState('');
   const [selectedTag, setSelectedTag] = useState<string | null>(null);

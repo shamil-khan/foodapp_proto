@@ -51,6 +51,7 @@ VALUES
   )
 ON CONFLICT ("id") DO NOTHING;
 
+
 INSERT INTO
   "MenuItem" (
     "id",

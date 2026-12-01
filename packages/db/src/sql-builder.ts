@@ -12,8 +12,11 @@ export interface AnyTable {
 }
 
 type RowOf<T extends AnyTable> = NonNullable<T['_row']>;
+
 type InsertOf<T extends AnyTable> = NonNullable<T['_insert']>;
+
 type ColKey<T extends AnyTable> = Extract<keyof T['cols'], string>;
+
 type ColRef<T extends AnyTable> = T['cols'][ColKey<T>];
 
 /**
@@ -288,7 +291,9 @@ class UpdateBuilder<T extends AnyTable> {
 }
 
 export const sqlSelect = <T extends AnyTable>(meta: T) => new SelectBuilder(meta);
+
 export const sqlInsert = <T extends AnyTable>(meta: T) => new InsertBuilder(meta);
+
 export const sqlUpdate = <T extends AnyTable>(meta: T) => new UpdateBuilder(meta);
 
 export const sqlSoftDelete = <T extends AnyTable>(

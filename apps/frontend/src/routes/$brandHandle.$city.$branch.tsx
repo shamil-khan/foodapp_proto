@@ -54,6 +54,7 @@ interface ResolvedBranchPayload {
     handle: string;
   };
 }
+
 export const Route = createFileRoute('/$brandHandle/$city/$branch')({
   loader: async ({ context, params }) => {
     const resolved = await context.queryClient.ensureQueryData(

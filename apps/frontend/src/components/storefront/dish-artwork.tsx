@@ -94,6 +94,7 @@ function DishCategoryGlyph({ badgeLabel }: { readonly badgeLabel: string }) {
     </g>
   );
 }
+
 export function DishArtwork({
   imageUrl,
   categoryName,
@@ -169,6 +170,7 @@ export function DishArtwork({
     </svg>
   );
 }
+
 export interface BrandArtworkProps {
   readonly name: string;
   readonly handle: string;

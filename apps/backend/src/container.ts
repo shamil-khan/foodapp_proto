@@ -309,6 +309,7 @@ type CoreDeps = ScopeInputMap<{
 };
 
 const eventBus = new InMemoryEventBus();
+
 export const sharedIdempotencyStore = new RedisIdempotencyStore(redisClient);
 
 const coreContainer: Container<CoreDeps> = new Container()

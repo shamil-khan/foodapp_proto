@@ -108,6 +108,7 @@ export class AuthorizingQueryHandlerDecorator<TQuery extends Query<TResult>, TRe
 }
 
 type StoredCommandHandler = CommandHandler<never, unknown>;
+
 type StoredQueryHandler = QueryHandler<never, unknown>;
 
 export interface CommandBus {

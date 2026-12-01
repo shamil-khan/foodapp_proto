@@ -76,6 +76,7 @@ function drainSseBuffer(
   }
   return remainder;
 }
+
 async function consumeSseResponse(params: {
   readonly response: Response;
   readonly signal: AbortSignal;

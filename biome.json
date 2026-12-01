@@ -45,7 +45,7 @@
       },
       "style": {
         "useConst": "error",
-        "useImportType": "off",
+        "useImportType": "error",
         "noRestrictedImports": {
           "level": "error",
           "options": {
