@@ -3,10 +3,17 @@ import {
   type PlatformSupportScope,
   type SupportTicketStatus,
 } from '@foodapp/db';
-import type { ActiveSupportGrant } from '@/core/application/authorization';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 
 const VALID_SUPPORT_SCOPES = new Set<string>(PLATFORM_SUPPORT_SCOPES);
+
+export interface SupportTicketGrant {
+  readonly ticketId: string;
+  readonly restaurantId: string;
+  readonly branchId?: string;
+  readonly scopePermission: PlatformSupportScope;
+  readonly expiresAt: string;
+}
 
 export interface SupportTicketRecord {
   readonly id: string;
@@ -39,7 +46,7 @@ export function evaluateSupportTicketAccess(params: {
   readonly expectedRestaurantId?: string;
   readonly expectedBranchId?: string;
   readonly now?: Date;
-}): Result<ActiveSupportGrant, DomainError> {
+}): Result<SupportTicketGrant, DomainError> {
   const { ticket } = params;
   const now = params.now ?? new Date();
 

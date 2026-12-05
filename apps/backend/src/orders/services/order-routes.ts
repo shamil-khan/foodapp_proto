@@ -1,11 +1,11 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '@/container';
+import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import {
   type IdempotencyStorePort,
   idempotencyMiddleware,
 } from '@/core/services/idempotency-middleware';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
-import { requireAnyPermission, requirePermission } from '@/iam/services/auth-middleware';
 import {
   checkoutOrderRoute,
   deliveryWebhookRoute,
@@ -26,12 +26,10 @@ export function createStorefrontOrderRoutes(idempotencyStore: IdempotencyStorePo
     defaultHook: openApiValidationHook,
   });
 
-  // Public quote endpoint: POST /preview (intentionally unauthenticated)
-
   // Customer-only cart & checkout routes (Mobile OTP login required; auth runs BEFORE idempotency lock)
-  routes.use('/cart/*', requirePermission('storefront:orders:place'));
-  routes.use('/checkout', requirePermission('storefront:orders:place'));
-  routes.get('/me', requirePermission('storefront:orders:read'));
+  routes.use('/cart/*', guard(AuthPolicy.permission('storefront:orders:place')));
+  routes.use('/checkout', guard(AuthPolicy.permission('storefront:orders:place')));
+  routes.get('/me', guard(AuthPolicy.permission('storefront:orders:read')));
   routes.use(
     '/checkout',
     idempotencyMiddleware({
@@ -40,10 +38,15 @@ export function createStorefrontOrderRoutes(idempotencyStore: IdempotencyStorePo
     }),
   );
 
-  // Shared Customer / POS Staff order tracking & status transitions
-  routes.get('/:id', requireAnyPermission('storefront:orders:read', 'orders:read'));
-  routes.get('/:id/stream', requireAnyPermission('storefront:orders:read', 'orders:read'));
-  routes.patch('/:id/status', requireAnyPermission('storefront:orders:place', 'orders:place'));
+  routes.get('/:id', guard(AuthPolicy.anyPermission('storefront:orders:read', 'orders:read')));
+  routes.get(
+    '/:id/stream',
+    guard(AuthPolicy.anyPermission('storefront:orders:read', 'orders:read')),
+  );
+  routes.patch(
+    '/:id/status',
+    guard(AuthPolicy.anyPermission('storefront:orders:place', 'orders:place')),
+  );
 
   routes.openapi(getCartRoute, (c) =>
     c.var.di.get('orderController').getCart(c, c.req.valid('param')),
@@ -78,11 +81,10 @@ export function createPosOrderRoutes(idempotencyStore: IdempotencyStorePort) {
     defaultHook: openApiValidationHook,
   });
 
-  // Fail-fast HTTP route-level PBAC guards (401 before controller or idempotency lock)
-  routes.on('GET', '/', requirePermission('orders:read'));
-  routes.on('POST', '/', requirePermission('orders:place'));
-  routes.post('/:id/settle', requirePermission('orders:settle'));
-  routes.post('/sync', requirePermission('orders:place'));
+  routes.on('GET', '/', guard(AuthPolicy.permission('orders:read')));
+  routes.on('POST', '/', guard(AuthPolicy.permission('orders:place')));
+  routes.post('/:id/settle', guard(AuthPolicy.permission('orders:settle')));
+  routes.post('/sync', guard(AuthPolicy.permission('orders:place')));
 
   routes.use(
     '/sync',

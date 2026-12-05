@@ -8,15 +8,16 @@ import {
   sqlUpdate,
   type UnitOfWork,
 } from '@foodapp/db';
-import type { ActiveSupportGrant, RequestContext } from '@/core/application/authorization';
+import type { RequestContext } from '@/core/application/authorization';
 import { DomainError, err, type Result } from '@/core/domain/result';
 import { ScopedRepository } from '@/core/infrastructure/scoped-repository';
 import type {
   SupportAccessPort,
   ValidateSupportTicketInput,
-} from '@/iam/application/support-access-port';
+} from '@/support/application/support-access-port';
 import {
   evaluateSupportTicketAccess,
+  type SupportTicketGrant,
   type SupportTicketRecord,
 } from '@/support/domain/support-ticket';
 
@@ -149,7 +150,7 @@ export class SupportTicketRepository extends ScopedRepository implements Support
    */
   async validateAndAuditTicket(
     input: ValidateSupportTicketInput,
-  ): Promise<Result<ActiveSupportGrant, DomainError>> {
+  ): Promise<Result<SupportTicketGrant, DomainError>> {
     const ticket = await this.findTicketById(input.ticketId);
     if (!ticket) {
       return err(

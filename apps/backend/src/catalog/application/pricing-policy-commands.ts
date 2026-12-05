@@ -423,7 +423,7 @@ export class ReviewPriceOverrideHandler
         metadata: {
           requestId: this.request.requestId,
           actorId: this.request.actorId,
-          restaurantId: this.request.restaurantId ?? this.request.supportGrant?.restaurantId,
+          restaurantId: this.request.restaurantId,
         },
       },
     ]);

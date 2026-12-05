@@ -9,8 +9,8 @@ import {
   upsertPricingPolicyRoute,
 } from '@/catalog/services/catalog-schemas';
 import type { AppEnv } from '@/container';
+import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
-import { requirePermission, requireTenantOrSupportTicket } from '@/iam/services/auth-middleware';
 
 export const catalogRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
@@ -19,7 +19,6 @@ export const catalogRoutes = new OpenAPIHono<AppEnv>({
 catalogRoutes.openapi(discoverUkDishesRoute, (c) =>
   c.var.di.get('catalogController').discoverUkDishes(c, c.req.valid('query')),
 );
-
 catalogRoutes.openapi(getBranchMenuSnapshotRoute, (c) =>
   c.var.di
     .get('catalogController')
@@ -32,41 +31,37 @@ export const posCatalogRoutes = new OpenAPIHono<AppEnv>({
 
 posCatalogRoutes.get(
   '/categories',
-  requireTenantOrSupportTicket({
-    tenantPermissions: [
+  guard(
+    AuthPolicy.tenantOrElevatedPermission(
+      'platform:support:catalog-override',
       'orders:read',
       'catalog:items:manage',
-    ],
-    supportScope: 'platform:support:catalog-override',
-  }),
+    ),
+  ),
 );
-posCatalogRoutes.put('/pricing-policy', requirePermission('pricing:policy:manage'));
+posCatalogRoutes.put('/pricing-policy', guard(AuthPolicy.permission('pricing:policy:manage')));
 posCatalogRoutes.put(
   '/branches/:branchId/menu/:itemId',
-  requireTenantOrSupportTicket({
-    tenantPermissions: [
+  guard(
+    AuthPolicy.tenantOrElevatedPermission(
+      'platform:support:catalog-override',
       'catalog:items:manage',
       'catalog:price:update',
-    ],
-    supportScope: 'platform:support:catalog-override',
-    resolveTargetIds: (c) => ({
-      branchId: c.req.param('branchId'),
-      targetResourceId: c.req.param('itemId'),
-    }),
-  }),
+    ),
+  ),
 );
 posCatalogRoutes.post(
   '/branches/:branchId/menu/:itemId/review',
-  requirePermission('catalog:price:approve'),
+  guard(AuthPolicy.permission('catalog:price:approve')),
 );
 posCatalogRoutes.post(
   '/items',
-  requireTenantOrSupportTicket({
-    tenantPermissions: [
+  guard(
+    AuthPolicy.tenantOrElevatedPermission(
+      'platform:support:catalog-override',
       'catalog:items:manage',
-    ],
-    supportScope: 'platform:support:catalog-override',
-  }),
+    ),
+  ),
 );
 
 posCatalogRoutes.openapi(listBrandCategoriesRoute, (c) =>

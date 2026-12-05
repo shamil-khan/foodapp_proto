@@ -14,8 +14,8 @@ import {
   updateBrandStatusByAdminRoute,
 } from '@/brand/services/brand-schemas';
 import type { AppEnv } from '@/container';
+import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
-import { requirePermission, requireTenantOrSupportTicket } from '@/iam/services/auth-middleware';
 
 // Public storefront brand discovery & self-service registration (`/api/brands`)
 export const brandRoutes = new OpenAPIHono<AppEnv>({
@@ -40,23 +40,25 @@ export const posBrandRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
 
-posBrandRoutes.get('/branches', requirePermission('orders:read'));
-posBrandRoutes.post('/branches', requirePermission('brand:branches:create'));
+posBrandRoutes.get('/branches', guard(AuthPolicy.permission('orders:read')));
+posBrandRoutes.post('/branches', guard(AuthPolicy.permission('brand:branches:create')));
 posBrandRoutes.patch(
   '/branches/:branchId/status',
-  requireTenantOrSupportTicket({
-    tenantPermissions: [
+  guard(
+    AuthPolicy.tenantOrElevatedPermission(
+      'platform:support:branch-override',
       'branch:status:manage',
-    ],
-    supportScope: 'platform:support:branch-override',
-    resolveTargetIds: (c) => ({
-      branchId: c.req.param('branchId'),
-      targetResourceId: c.req.param('branchId'),
-    }),
-  }),
+    ),
+  ),
 );
-posBrandRoutes.patch('/branches/:branchId/settings', requirePermission('branch:settings:manage'));
-posBrandRoutes.post('/branches/:branchId/whitelist', requirePermission('branch:whitelist:manage'));
+posBrandRoutes.patch(
+  '/branches/:branchId/settings',
+  guard(AuthPolicy.permission('branch:settings:manage')),
+);
+posBrandRoutes.post(
+  '/branches/:branchId/whitelist',
+  guard(AuthPolicy.permission('branch:whitelist:manage')),
+);
 
 posBrandRoutes.openapi(listBrandBranchesRoute, (c) =>
   c.var.di.get('brandController').listBrandBranches(c, c.req.valid('query')),
@@ -64,7 +66,6 @@ posBrandRoutes.openapi(listBrandBranchesRoute, (c) =>
 posBrandRoutes.openapi(createBrandBranchRoute, (c) =>
   c.var.di.get('brandController').createBrandBranch(c, c.req.valid('json')),
 );
-
 posBrandRoutes.openapi(updateBranchStatusRoute, (c) =>
   c.var.di.get('brandController').updateBranchStatus(c, c.req.valid('param'), c.req.valid('json')),
 );
@@ -82,8 +83,8 @@ export const adminBrandRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
 
-adminBrandRoutes.use('/brands', requirePermission('platform:restaurants:manage'));
-adminBrandRoutes.use('/brands/*', requirePermission('platform:restaurants:manage'));
+adminBrandRoutes.use('/brands', guard(AuthPolicy.permission('platform:restaurants:manage')));
+adminBrandRoutes.use('/brands/*', guard(AuthPolicy.permission('platform:restaurants:manage')));
 
 adminBrandRoutes.openapi(listAdminBrandsRoute, (c) =>
   c.var.di.get('brandController').listBrandsByAdmin(c, c.req.valid('query')),
@@ -91,7 +92,6 @@ adminBrandRoutes.openapi(listAdminBrandsRoute, (c) =>
 adminBrandRoutes.openapi(createBrandByAdminRoute, (c) =>
   c.var.di.get('brandController').createBrandByAdmin(c, c.req.valid('json')),
 );
-
 adminBrandRoutes.openapi(updateBrandStatusByAdminRoute, (c) =>
   c.var.di
     .get('brandController')

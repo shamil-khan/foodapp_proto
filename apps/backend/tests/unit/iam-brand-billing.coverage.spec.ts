@@ -13,10 +13,11 @@ import { AuthorizationPolicy } from '@/core/application/authorization';
 import { InMemoryEventBus } from '@/core/application/event-bus';
 import { ok } from '@/core/domain/result';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
+import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { GetCurrentActorHandler } from '@/iam/application/queries';
 import { AssignStaffBranchAccessHandler } from '@/iam/application/role-commands';
 import { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
-import { requireTenantOrSupportTicket } from '@/iam/services/auth-middleware';
+import { supportElevationMiddleware } from '@/support/application/support-elevation-middleware';
 
 describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creation, Support Ticket Middleware & Offset Handler', () => {
   it('exercises AssignStaffBranchAccessHandler with directRules (ALLOW/DENY/windows) and existing assignment update', async () => {
@@ -121,6 +122,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     expect(invalidated).toBe(true);
     expect(executedSql.some((s) => s.includes('"StaffDirectPermission"'))).toBe(true);
   });
+
   it('exercises CreateBrandBranchHandler & UpdateBranchOperationalStatusHandler cooldown and caching', async () => {
     const bus = new InMemoryEventBus();
     const published: string[] = [];
@@ -196,7 +198,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     expect(blocked.ok).toBe(false);
   });
 
-  it('exercises BillingSettlementEventHandler MerchantLoyaltyOffsetApplied & requireTenantOrSupportTicket middleware', async () => {
+  it('exercises BillingSettlementEventHandler MerchantLoyaltyOffsetApplied & supportElevationMiddleware', async () => {
     const bus = new InMemoryEventBus();
     let updatedSettlement = false;
     const fakeUow = {
@@ -253,15 +255,13 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         requestId: 'req-sup-mw',
         actorId: 'admin-1',
         actorSource: 'PLATFORM_STAFF' as const,
-        permissions: [
-          'platform:support:billing-settle' as const,
-        ],
+        permissions: [],
       };
       c.set('di', {
         get: (key: string) => {
           if (key === 'request') return req;
           if (key === 'authz') return new AuthorizationPolicy(req);
-          if (key === 'supportAccessPort') {
+          if (key === 'supportTicketRepository') {
             return {
               validateAndAuditTicket: async () =>
                 ok({
@@ -277,14 +277,10 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       } as never);
       await next();
     });
+    app.use('/support/*', supportElevationMiddleware());
     app.post(
       '/support/settle',
-      requireTenantOrSupportTicket({
-        tenantPermissions: [
-          'ledger:read',
-        ],
-        supportScope: 'platform:support:billing-settle',
-      }),
+      guard(AuthPolicy.anyPermission('ledger:read', 'platform:support:billing-settle')),
       (c) =>
         c.json(
           {

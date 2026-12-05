@@ -1,7 +1,7 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '@/container';
+import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
-import { requirePermission } from '@/iam/services/auth-middleware';
 import {
   createSupportTicketRoute,
   listSupportTicketsRoute,
@@ -13,8 +13,8 @@ export const supportRoutes = new OpenAPIHono<AppEnv>({
 });
 
 // Brand-authorized JIT support ticket endpoints (requires `brand:support:authorize`)
-supportRoutes.use('/', requirePermission('brand:support:authorize'));
-supportRoutes.use('/*', requirePermission('brand:support:authorize'));
+supportRoutes.use('/', guard(AuthPolicy.permission('brand:support:authorize')));
+supportRoutes.use('/*', guard(AuthPolicy.permission('brand:support:authorize')));
 
 supportRoutes.openapi(createSupportTicketRoute, (c) =>
   c.var.di.get('supportController').createTicket(c, c.req.valid('json')),

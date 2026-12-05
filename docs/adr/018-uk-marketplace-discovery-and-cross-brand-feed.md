@@ -1,4 +1,4 @@
-# ADR: UK Location-Aware Cross-Brand Dish Feed, Branch-Locked Search & Responsive Customer Shell
+# ADR-018: UK Location-Aware Cross-Brand Dish Feed, Branch-Locked Search & Responsive Customer Shell
 
 - **Status:** Implemented & Verified
 

@@ -1,12 +1,8 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '@/container';
+import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
 import { auth } from '@/iam/infrastructure/better-auth';
-import {
-  requireCustomer,
-  requirePermission,
-  requirePosStaff,
-} from '@/iam/services/auth-middleware';
 import {
   assignStaffBranchAccessRoute,
   createCustomerAddressRoute,
@@ -38,14 +34,12 @@ export const iamRoutes = new OpenAPIHono<AppEnv>({
 iamRoutes.openapi(loginCustomerPhoneRoute, (c) =>
   c.var.di.get('iamController').loginCustomerPhone(c, c.req.valid('json')),
 );
-
 iamRoutes.openapi(loginPlatformAdminRoute, (c) =>
   c.var.di.get('iamController').loginPlatformAdmin(c, c.req.valid('json')),
 );
-
 iamRoutes.openapi(resolveIpGeoRoute, (c) => c.var.di.get('iamController').resolveIpGeo(c));
 
-iamRoutes.use('/customer/*', requireCustomer());
+iamRoutes.use('/customer/*', guard(AuthPolicy.customer()));
 iamRoutes.openapi(getCustomerPreferencesRoute, (c) =>
   c.var.di.get('iamController').getCustomerPreferences(c),
 );
@@ -78,8 +72,7 @@ iamRoutes.openapi(loginPosStaffRoute, (c) =>
   c.var.di.get('iamController').loginPosStaff(c, c.req.valid('json')),
 );
 
-// Fail-fast guard: switching active branch requires an authenticated POS_STAFF shift token
-iamRoutes.post('/pos/auth/switch-branch', requirePosStaff());
+iamRoutes.post('/pos/auth/switch-branch', guard(AuthPolicy.posStaff()));
 iamRoutes.openapi(switchPosBranchRoute, (c) =>
   c.var.di.get('iamController').switchPosBranch(c, c.req.valid('json')),
 );
@@ -87,8 +80,8 @@ iamRoutes.openapi(switchPosBranchRoute, (c) =>
 iamRoutes.openapi(logoutPosStaffRoute, (c) => c.var.di.get('iamController').logoutPosStaff(c));
 iamRoutes.openapi(getCurrentActorRoute, (c) => c.var.di.get('iamController').getCurrentActor(c));
 
-iamRoutes.use('/pos/roles', requirePermission('staff:roles:manage'));
-iamRoutes.use('/pos/roles/*', requirePermission('staff:roles:manage'));
+iamRoutes.use('/pos/roles', guard(AuthPolicy.permission('staff:roles:manage')));
+iamRoutes.use('/pos/roles/*', guard(AuthPolicy.permission('staff:roles:manage')));
 
 iamRoutes.openapi(listAssignablePermissionsRoute, (c) =>
   c.var.di.get('iamController').listAssignablePermissions(c),
@@ -106,8 +99,8 @@ iamRoutes.openapi(deleteStaffRoleRoute, (c) =>
   c.var.di.get('iamController').deleteStaffRole(c, c.req.valid('param')),
 );
 
-iamRoutes.use('/pos/staff', requirePermission('staff:manage'));
-iamRoutes.use('/pos/staff/*', requirePermission('staff:manage'));
+iamRoutes.use('/pos/staff', guard(AuthPolicy.permission('staff:manage')));
+iamRoutes.use('/pos/staff/*', guard(AuthPolicy.permission('staff:manage')));
 
 iamRoutes.openapi(listPosStaffRoute, (c) =>
   c.var.di.get('iamController').listPosStaff(c, c.req.valid('query')),

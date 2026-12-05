@@ -1,8 +1,8 @@
 import type { RequestContext } from '@/core/application/authorization';
 
-export interface ScopedInstance<TService> {
+export interface ScopedServiceHandle<TService> {
   readonly service: TService;
   dispose(): Promise<void>;
 }
 
-export type ScopedFactory<TService> = (request: RequestContext) => ScopedInstance<TService>;
+export type ScopedFactory<TService> = (request: RequestContext) => ScopedServiceHandle<TService>;

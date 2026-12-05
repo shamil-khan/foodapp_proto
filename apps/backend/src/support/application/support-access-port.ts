@@ -1,6 +1,6 @@
 import type { PlatformSupportScope } from '@foodapp/db';
-import type { ActiveSupportGrant } from '@/core/application/authorization';
 import type { DomainError, Result } from '@/core/domain/result';
+import type { SupportTicketGrant } from '@/support/domain/support-ticket';
 
 export interface ValidateSupportTicketInput {
   readonly ticketId: string;
@@ -14,12 +14,11 @@ export interface ValidateSupportTicketInput {
 }
 
 /**
- * Port implemented by the `support` bounded context so `iam` middleware can validate
- * brand-authorized JIT support tickets (`X-Support-Ticket-Id`) and record audit entries
- * without coupling `iam` to support ticketing tables.
+ * Inbound application port for validating brand-authorized JIT support tickets
+ * (`X-Support-Ticket-Id`) and recording immutable `SupportAccessAuditLog` entries.
  */
 export interface SupportAccessPort {
   validateAndAuditTicket(
     input: ValidateSupportTicketInput,
-  ): Promise<Result<ActiveSupportGrant, DomainError>>;
+  ): Promise<Result<SupportTicketGrant, DomainError>>;
 }

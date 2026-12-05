@@ -15,6 +15,10 @@ export interface TenantScopeFilter {
   readonly userId?: string;
 }
 
+/**
+ * Base repository enforcing mandatory tenant (`restaurantId`), branch (`branchId`),
+ * and consumer (`userId`) isolation at the persistence boundary.
+ */
 export class ScopedRepository {
   protected readonly request: RequestContext;
 
@@ -23,19 +27,23 @@ export class ScopedRepository {
   }
 
   protected resolveBranchScope(requestedBranchId?: string): TenantScopeFilter {
-    // Platform staff may access branch-scoped data only under a valid brand-approved support ticket
-    if (this.request.actorSource === 'PLATFORM_STAFF' && this.request.supportGrant) {
+    // For PLATFORM_STAFF, `request.restaurantId` (and optional `branchId`) is only populated when
+    // `supportElevationMiddleware` (or an API gateway) validates an approved JIT support ticket;
+    // un-elevated platform admins have `restaurantId === undefined` and fall through to denial.
+    if (this.request.actorSource === 'PLATFORM_STAFF' && this.request.restaurantId) {
       if (
-        this.request.supportGrant.branchId &&
+        this.request.branchId &&
         requestedBranchId &&
-        requestedBranchId !== this.request.supportGrant.branchId
+        requestedBranchId !== this.request.branchId
       ) {
-        throw new ForbiddenTenantScopeError('Support ticket is not scoped to target branch.');
+        throw new ForbiddenTenantScopeError(
+          'Elevated platform session is not scoped to target branch.',
+        );
       }
       return {
         unrestricted: false,
-        restaurantId: this.request.supportGrant.restaurantId,
-        branchId: requestedBranchId ?? this.request.supportGrant.branchId,
+        restaurantId: this.request.restaurantId,
+        branchId: requestedBranchId ?? this.request.branchId,
       };
     }
     if (this.request.actorSource === 'POS_STAFF') {
@@ -54,21 +62,21 @@ export class ScopedRepository {
       };
     }
     throw new ForbiddenTenantScopeError(
-      'Branch-scoped repository access requires POS staff or approved support ticket.',
+      'Branch-scoped repository access requires POS staff or elevated tenant scope.',
     );
   }
 
   protected resolveRestaurantScope(requestedRestaurantId?: string): TenantScopeFilter {
-    if (this.request.actorSource === 'PLATFORM_STAFF' && this.request.supportGrant) {
-      if (
-        requestedRestaurantId &&
-        requestedRestaurantId !== this.request.supportGrant.restaurantId
-      ) {
-        throw new ForbiddenTenantScopeError('Support ticket is not scoped to target brand.');
+    // Requires an active JIT support elevation (`request.restaurantId`) for PLATFORM_STAFF.
+    if (this.request.actorSource === 'PLATFORM_STAFF' && this.request.restaurantId) {
+      if (requestedRestaurantId && requestedRestaurantId !== this.request.restaurantId) {
+        throw new ForbiddenTenantScopeError(
+          'Elevated platform session is not scoped to target brand.',
+        );
       }
       return {
         unrestricted: false,
-        restaurantId: this.request.supportGrant.restaurantId,
+        restaurantId: this.request.restaurantId,
       };
     }
     if (this.request.actorSource === 'POS_STAFF') {
@@ -87,7 +95,6 @@ export class ScopedRepository {
   }
 
   protected resolveUserScope(targetUserId: string): TenantScopeFilter {
-    // Only personal CUSTOMER accounts can open consumer user-scoped repositories
     if (this.request.actorSource === 'CUSTOMER' && this.request.actorId === targetUserId) {
       return {
         unrestricted: false,

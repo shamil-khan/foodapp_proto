@@ -30,8 +30,13 @@ function isRuleActiveAt(rule: DirectPermissionPolicyRule, at: Date): boolean {
 }
 
 /**
- * Composes role-granted permissions with per-staff ALLOW/DENY policy rules.
- * Explicit DENY rules always take precedence over role or direct ALLOW grants.
+ * Computes effective branch PBAC permissions for a POS staff member:
+ *   `effective = (rolePermissions ∪ active ALLOW directRules) \ active DENY directRules`
+ *
+ * Invariants:
+ * - Explicit `DENY` rules always take precedence over both role grants and `ALLOW` overrides.
+ * - Rules outside `[validFrom, expiresAt)` at `now` are ignored.
+ * - Unrecognized permission strings are stripped against `ALLOWED_PERMISSION_SET`.
  */
 export function evaluateEffectivePermissions(params: {
   readonly rolePermissions: readonly Permission[];

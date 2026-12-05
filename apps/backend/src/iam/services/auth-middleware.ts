@@ -1,10 +1,9 @@
 import * as crypto from 'node:crypto';
-import type { Permission, PlatformRole, PlatformSupportScope, TenantRole } from '@foodapp/db';
+import type { PlatformRole } from '@foodapp/db';
 import { ANONYMOUS_ACTOR_ID } from '@foodapp/db';
 import { inferdiHono } from '@inferdi/hono';
 import type { Context } from 'hono';
-import { createMiddleware } from 'hono/factory';
-import { type AppEnv, type RequestContext, rootContainer } from '@/container';
+import type { AppEnv, RequestContext, rootContainer } from '@/container';
 import {
   type ActorSource,
   resolveDefaultPermissionsForActor,
@@ -17,6 +16,19 @@ import { AppLogger } from '@/logger';
 const posTokenService = new PosTokenService();
 const appUserTokenService = new AppUserTokenService();
 
+/**
+ * Resolves the base actor identity for every incoming HTTP request in priority order:
+ * 1. `PosTokenService` (`POS_STAFF` shift token) — hydrates live PBAC permissions from
+ *    Redis-backed `RolePermissionCache` (`StaffRole` + `StaffDirectPermission` ALLOW/DENY rules).
+ * 2. `AppUserTokenService` — resolves bearer token claims for mobile/app clients.
+ * 3. Better Auth session cookie — maps `PLATFORM_ADMIN` -> `PLATFORM_STAFF` and
+ *    consumer users -> `CUSTOMER`.
+ * 4. Fallback -> `ANONYMOUS` with empty permissions (`[]`).
+ *
+ * Note: `PLATFORM_STAFF` starts with `restaurantId: undefined` and `branchId: undefined`.
+ * If the request carries an approved `X-Support-Ticket-Id`, downstream `supportElevationMiddleware`
+ * validates the ticket and elevates `RequestContext` before route guards execute.
+ */
 async function resolveBaseActorContext(
   c: Context,
   requestId: string,
@@ -87,280 +99,24 @@ async function resolveBaseActorContext(
   };
 }
 
-export const initDiScope = inferdiHono<
-  typeof rootContainer,
-  AppEnv,
-  ReturnType<typeof rootContainer.createScope>
->({
-  container: rootContainer,
-  createScope: async (root, c) => {
-    const requestId = c.get('requestId') ?? c.req.header('X-Request-Id') ?? crypto.randomUUID();
-    c.header('X-Request-Id', requestId);
-
-    const roleCache: RolePermissionCache = root.get('rolePermissionCache');
-    const context = await resolveBaseActorContext(c, requestId, roleCache);
-
-    return root.createScope({
-      request: context,
-      log: new AppLogger(requestId),
-    });
-  },
-});
-
-export const requireCustomer = () =>
-  createMiddleware<AppEnv>(async (c, next) => {
-    const request = c.var.di.get('request');
-
-    if (request.actorSource === 'ANONYMOUS') {
-      return c.json(
-        {
-          code: 'UNAUTHORIZED',
-          error: 'Unauthorized: Customer session required',
-        },
-        401,
-      );
-    }
-
-    if (request.actorSource !== 'CUSTOMER') {
-      return c.json(
-        {
-          code: 'FORBIDDEN',
-          error: 'Forbidden: Business staff accounts cannot act as customers',
-        },
-        403,
-      );
-    }
-
-    await next();
-  });
-
-export const requirePlatformStaff = () =>
-  createMiddleware<AppEnv>(async (c, next) => {
-    const request = c.var.di.get('request');
-
-    if (request.actorSource === 'ANONYMOUS') {
-      return c.json(
-        {
-          code: 'UNAUTHORIZED',
-          error: 'Unauthorized: Platform staff session required',
-        },
-        401,
-      );
-    }
-
-    if (request.actorSource !== 'PLATFORM_STAFF') {
-      return c.json(
-        {
-          code: 'FORBIDDEN',
-          error: 'Forbidden: Platform staff privileges required',
-        },
-        403,
-      );
-    }
-
-    await next();
-  });
-
-export const requirePosStaff = (allowedTenantRoles?: readonly TenantRole[]) =>
-  createMiddleware<AppEnv>(async (c, next) => {
-    const request = c.var.di.get('request');
-
-    if (request.actorSource === 'POS_STAFF' && request.tenantRole) {
-      if (allowedTenantRoles && !allowedTenantRoles.includes(request.tenantRole)) {
-        return c.json(
-          {
-            code: 'FORBIDDEN',
-            error: 'Forbidden: Insufficient restaurant staff role',
-          },
-          403,
-        );
-      }
-      await next();
-      return;
-    }
-
-    return c.json(
-      {
-        code: 'UNAUTHORIZED',
-        error: 'Unauthorized: POS staff shift login required',
-      },
-      401,
-    );
-  });
-
-export const requirePermission = (permission: Permission) =>
-  createMiddleware<AppEnv>(async (c, next) => {
-    const request = c.var.di.get('request');
-    const authz = c.var.di.get('authz');
-
-    if (request.actorSource === 'ANONYMOUS') {
-      return c.json(
-        {
-          code: 'UNAUTHORIZED',
-          error: 'Authentication required',
-        },
-        401,
-      );
-    }
-
-    const check = authz.assertPermission(permission);
-    if (!check.ok) {
-      return c.json(
-        {
-          code: check.error.code,
-          error: check.error.message,
-        },
-        403,
-      );
-    }
-
-    await next();
-  });
-
 /**
- * Permits requests when the authenticated actor holds at least one of the listed permissions.
+ * Creates the root Hono middleware that spawns a fresh request-scoped Inferdi DI container
+ * (`c.var.di`) bound to the resolved `RequestContext` and correlation `AppLogger`.
  */
-export const requireAnyPermission = (...permissions: readonly Permission[]) =>
-  createMiddleware<AppEnv>(async (c, next) => {
-    const request = c.var.di.get('request');
-    const authz = c.var.di.get('authz');
+export function createInitDiScope(container: typeof rootContainer) {
+  return inferdiHono<typeof rootContainer, AppEnv, ReturnType<typeof rootContainer.createScope>>({
+    container,
+    createScope: async (root, c) => {
+      const requestId = c.get('requestId') ?? c.req.header('X-Request-Id') ?? crypto.randomUUID();
+      c.header('X-Request-Id', requestId);
 
-    if (request.actorSource === 'ANONYMOUS') {
-      return c.json(
-        {
-          code: 'UNAUTHORIZED',
-          error: 'Authentication required',
-        },
-        401,
-      );
-    }
+      const roleCache: RolePermissionCache = root.get('rolePermissionCache');
+      const context = await resolveBaseActorContext(c, requestId, roleCache);
 
-    const check = authz.assertAnyPermission(permissions);
-    if (!check.ok) {
-      return c.json(
-        {
-          code: check.error.code,
-          error: check.error.message,
-        },
-        403,
-      );
-    }
-
-    await next();
-  });
-
-type SupportTargetResolver = (c: {
-  req: {
-    param: (name: string) => string | undefined;
-    query: (name: string) => string | undefined;
-  };
-}) => {
-  readonly restaurantId?: string;
-  readonly branchId?: string;
-  readonly targetResourceId?: string;
-};
-
-async function verifyPlatformSupportTicket(params: {
-  readonly c: Parameters<Parameters<typeof createMiddleware<AppEnv>>[0]>[0];
-  readonly supportScope: PlatformSupportScope;
-  readonly resolveTargetIds?: SupportTargetResolver;
-}) {
-  const { c } = params;
-  const request = c.var.di.get('request');
-  const authz = c.var.di.get('authz');
-
-  const permCheck = authz.assertPermission(params.supportScope);
-  if (!permCheck.ok) {
-    return c.json(
-      {
-        code: permCheck.error.code,
-        error: permCheck.error.message,
-      },
-      403,
-    );
-  }
-
-  const ticketId = c.req.header('X-Support-Ticket-Id')?.trim();
-  if (!ticketId) {
-    return c.json(
-      {
-        code: 'SUPPORT_TICKET_REQUIRED',
-        error: 'Platform support intervention requires an approved X-Support-Ticket-Id header.',
-      },
-      403,
-    );
-  }
-
-  const targets = params.resolveTargetIds?.(c) ?? {};
-  const grantRes = await c.var.di.get('supportAccessPort').validateAndAuditTicket({
-    ticketId,
-    platformUserId: request.actorId,
-    requiredScope: params.supportScope,
-    expectedRestaurantId: targets.restaurantId,
-    expectedBranchId: targets.branchId,
-    httpMethod: c.req.method,
-    httpPath: c.req.path,
-    targetResourceId: targets.targetResourceId,
-  });
-
-  if (!grantRes.ok) {
-    return c.json(
-      {
-        code: grantRes.error.code,
-        error: grantRes.error.message,
-      },
-      grantRes.error.statusCode === 404 ? 404 : 403,
-    );
-  }
-
-  request.supportGrant = grantRes.value;
-  return null;
-}
-
-/**
- * Enforces either a tenant actor holding one of `tenantPermissions`, OR a `PLATFORM_ADMIN`
- * holding `supportScope` AND presenting an approved, unexpired `X-Support-Ticket-Id` header.
- */
-export const requireTenantOrSupportTicket = (params: {
-  readonly tenantPermissions: readonly Permission[];
-  readonly supportScope: PlatformSupportScope;
-  readonly resolveTargetIds?: SupportTargetResolver;
-}) =>
-  createMiddleware<AppEnv>(async (c, next) => {
-    const request = c.var.di.get('request');
-    const authz = c.var.di.get('authz');
-
-    if (request.actorSource === 'ANONYMOUS') {
-      return c.json(
-        {
-          code: 'UNAUTHORIZED',
-          error: 'Authentication required',
-        },
-        401,
-      );
-    }
-
-    if (authz.isPlatformAdmin()) {
-      const errorResponse = await verifyPlatformSupportTicket({
-        c,
-        supportScope: params.supportScope,
-        resolveTargetIds: params.resolveTargetIds,
+      return root.createScope({
+        request: context,
+        log: new AppLogger(requestId),
       });
-      if (errorResponse) return errorResponse;
-      await next();
-      return;
-    }
-
-    const check = authz.assertAnyPermission(params.tenantPermissions);
-    if (!check.ok) {
-      return c.json(
-        {
-          code: check.error.code,
-          error: check.error.message,
-        },
-        403,
-      );
-    }
-
-    await next();
+    },
   });
+}

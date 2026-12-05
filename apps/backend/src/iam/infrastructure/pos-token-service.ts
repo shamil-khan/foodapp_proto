@@ -43,6 +43,11 @@ export class PosTokenService {
     });
   }
 
+  /**
+   * Verifies a POS staff shift JWT from either the `pos_staff_token` cookie or `Authorization: Bearer`.
+   * Rejects `APP_USER` tokens and strips any non-tenant permissions (`ALLOWED_PERMS`) as defense-in-depth
+   * before `auth-middleware` hydrates live Redis permissions via `RolePermissionCache`.
+   */
   async verifyRequestToken(c: Context): Promise<PosStaffSessionClaims | null> {
     const rawToken =
       getCookie(c, POS_COOKIE_NAME) ?? c.req.header('Authorization')?.replace(/^Bearer\s+/i, '');

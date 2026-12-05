@@ -177,7 +177,7 @@ export class RefundOrderHandler
       return err(new DomainError('INVALID_REFUND', 'Refund amount exceeds order total.', 400));
     }
 
-    let restaurantId = this.request.restaurantId ?? this.request.supportGrant?.restaurantId ?? '';
+    let restaurantId = this.request.restaurantId ?? '';
     if (!restaurantId) {
       const bCols = RestaurantBranchTable.cols;
       const bQ = sqlSelect(RestaurantBranchTable)

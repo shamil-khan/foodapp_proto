@@ -4,10 +4,10 @@ import { billingRoutes } from '@/billing/services/billing-routes';
 import { adminBrandRoutes, brandRoutes, posBrandRoutes } from '@/brand/services/brand-routes';
 import { catalogRoutes, posCatalogRoutes } from '@/catalog/services/catalog-routes';
 import { apiCorsMiddleware } from '@/config/cors';
-import { type AppEnv, sharedIdempotencyStore } from '@/container';
+import { type AppEnv, rootContainer, sharedIdempotencyStore } from '@/container';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
 import { globalErrorHandler } from '@/errorHandler';
-import { initDiScope } from '@/iam/services/auth-middleware';
+import { createInitDiScope } from '@/iam/services/auth-middleware';
 import { iamRoutes } from '@/iam/services/iam-routes';
 import { loyaltyRoutes } from '@/loyalty/services/loyalty-routes';
 import {
@@ -15,6 +15,7 @@ import {
   createStorefrontOrderRoutes,
   deliveryWebhookRoutes,
 } from '@/orders/services/order-routes';
+import { supportElevationMiddleware } from '@/support/application/support-elevation-middleware';
 import { supportRoutes } from '@/support/services/support-routes';
 
 const HealthResponseSchema = z
@@ -56,7 +57,8 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
 
   app.use('/api/*', apiCorsMiddleware);
   if (enableRuntimeMiddleware) {
-    app.use('/api/*', initDiScope);
+    app.use('/api/*', createInitDiScope(rootContainer));
+    app.use('/api/*', supportElevationMiddleware());
   }
 
   app.route('/api', iamRoutes);

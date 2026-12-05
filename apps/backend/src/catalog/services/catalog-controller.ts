@@ -94,8 +94,7 @@ export class CatalogController {
       restaurantId?: string;
     },
   ) {
-    const restaurantId =
-      query.restaurantId ?? this.request.supportGrant?.restaurantId ?? this.request.restaurantId;
+    const restaurantId = query.restaurantId ?? this.request.restaurantId;
     if (!restaurantId) {
       return c.json(
         {
@@ -188,10 +187,7 @@ export class CatalogController {
   }
 
   async createMenuItem(c: Context<AppEnv>, body: Record<string, unknown>) {
-    const restaurantId =
-      (body.restaurantId as string | undefined) ??
-      this.request.supportGrant?.restaurantId ??
-      this.request.restaurantId;
+    const restaurantId = (body.restaurantId as string | undefined) ?? this.request.restaurantId;
     if (!restaurantId)
       return c.json(
         {
