@@ -26,7 +26,7 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
     }>('/api/brands/register', {
       brandName: 'PBAC Test Brand',
       handle,
-      kitchenType: 'RESTAURANT_BRANCH',
+      kitchenType: 'BRAND_BRANCH',
       isMultiBranchEnterprise: true,
       branchName: 'Canary Wharf Branch',
       city: 'London',
@@ -56,7 +56,7 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
       {
         name: 'Piccadilly Branch',
         city: 'Manchester',
-        kitchenType: 'RESTAURANT_BRANCH',
+        kitchenType: 'BRAND_BRANCH',
         postcodeSector: 'M1',
         streetAddress: '20 Piccadilly Gardens, Manchester M1 1RG',
         contactPersonName: 'PBAC Branch Lead',

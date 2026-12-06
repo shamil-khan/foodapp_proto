@@ -7,20 +7,20 @@ import type {
 } from '@/billing/application/payment-gateway-port';
 
 /**
- * Deterministic prototype adapter for UK online card payments:
- * - Token 'tok_decline' -> DECLINED
- * - Token 'tok_timeout' -> TIMEOUT
- * - Any other token     -> CAPTURED with deterministic reference
+ * Deterministic payment gateway adapter for prototype & integration tests.
+ * - `tok_decline` -> DECLINED
+ * - `tok_timeout` -> TIMEOUT
+ * - Any other token -> CAPTURED with deterministic providerReference
  */
 export class DeterministicMockGateway implements PaymentGatewayPort {
-  public readonly providerName = 'deterministic-uk-gateway';
+  public readonly providerName = 'deterministic-mock-gateway';
 
   async captureCharge(req: GatewayChargeRequest): Promise<GatewayChargeOutcome> {
     if (req.paymentToken === 'tok_decline') {
       return {
         status: 'DECLINED',
         declineCode: 'INSUFFICIENT_FUNDS',
-        message: 'Card issuer declined the GBP transaction.',
+        message: 'Card issuer declined the transaction.',
       };
     }
     if (req.paymentToken === 'tok_timeout') {
@@ -36,13 +36,13 @@ export class DeterministicMockGateway implements PaymentGatewayPort {
       .slice(0, 16);
     return {
       status: 'CAPTURED',
-      providerReference: `uk_gw_${hash}`,
+      providerReference: `gw_${hash}`,
     };
   }
 
   async refundCharge(params: {
     readonly providerReference: string;
-    readonly amountGbp: Decimal;
+    readonly amount: Decimal;
     readonly reason: string;
   }): Promise<{
     readonly status: 'REFUNDED' | 'FAILED';
@@ -56,7 +56,7 @@ export class DeterministicMockGateway implements PaymentGatewayPort {
     }
     return {
       status: 'REFUNDED',
-      refundReference: `uk_rf_${crypto.randomUUID().slice(0, 12)}`,
+      refundReference: `rf_${crypto.randomUUID().slice(0, 12)}`,
     };
   }
 }

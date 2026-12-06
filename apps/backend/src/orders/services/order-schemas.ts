@@ -76,7 +76,7 @@ export const CheckoutOrderBodySchema = z
   .object({
     branchId: z.uuid(),
     orderSource: OrderChannelSchema.default('ONLINE_DELIVERY'),
-    paymentMode: PaymentChannelModeSchema,
+    paymentMethod: PaymentChannelModeSchema,
     paymentToken: z.string().max(120).optional(),
     promoCode: z.string().max(40).optional(),
     loyaltyPointsToRedeem: z.number().int().min(1).optional(),
@@ -88,7 +88,6 @@ export const CheckoutOrderBodySchema = z
 export const PlacePosOrderBodySchema = z
   .object({
     clientOrderId: z.string().optional(),
-    restaurantId: z.uuid().optional(),
     diningTableId: z.uuid().optional(),
     customerId: z.uuid().optional(),
     orderSource: OrderChannelSchema.default('DINE_IN'),
@@ -125,7 +124,7 @@ export const SyncPosOrdersBodySchema = z
           paymentMethod: PaymentChannelModeSchema,
           diningTableId: z.uuid().optional(),
           customerId: z.uuid().optional(),
-          tipAmountGbp: z.number().min(0).optional(),
+          tipAmount: z.number().min(0).optional(),
           items: z.array(OrderLineInputSchema).min(1),
         }),
       )
@@ -144,12 +143,12 @@ export const OrderIdParamSchema = z.object({
 });
 
 export const ListPosOrdersQuerySchema = z.object({
-  restaurantId: z
+  branchId: z
     .uuid()
     .optional()
     .openapi({
       param: {
-        name: 'restaurantId',
+        name: 'branchId',
         in: 'query',
       },
     }),
@@ -263,7 +262,7 @@ export const previewOrderRoute = createRoute({
   tags: [
     'Storefront Orders',
   ],
-  summary: 'Authoritatively price items, promos, delivery fee, and UK VAT in GBP',
+  summary: 'Authoritatively price items, promos, delivery fee, and sample territorial VAT',
   request: {
     body: {
       required: true,
@@ -276,7 +275,7 @@ export const previewOrderRoute = createRoute({
   },
   responses: {
     200: {
-      description: 'Authoritative GBP order quote',
+      description: 'Authoritative order quote',
       content: {
         'application/json': {
           schema: z.record(z.string(), z.unknown()),
@@ -898,7 +897,7 @@ export const deliveryWebhookRoute = createRoute({
   tags: [
     'Delivery Webhooks',
   ],
-  summary: 'Inbound normalized UK 3PL courier status webhook (Stuart, Uber Direct, Gophr)',
+  summary: 'Inbound normalized 3PL courier status webhook (Stuart, Uber Direct, Gophr)',
   request: {
     params: z.object({
       provider: z

@@ -82,7 +82,7 @@ describe('Brands, Privacy Redaction, Menus & Seller Onboarding', () => {
 
     const created = await client.post<{
       brandHandle: string;
-      restaurantId: string;
+      brandId: string;
     }>('/api/brands/register', basePayload);
     expect(created.status).toBe(201);
     expect(created.body.brandHandle).toBe(uniqueHandle);
@@ -100,7 +100,7 @@ describe('Brands, Privacy Redaction, Menus & Seller Onboarding', () => {
       ...basePayload,
       brandName: 'Admin Cafe',
       handle: 'admin',
-      kitchenType: 'RESTAURANT_BRANCH',
+      kitchenType: 'BRAND_BRANCH',
       ownerEmail: `mia-${Date.now()}@example.com`,
     });
     expect(reserved.status).toBe(400);

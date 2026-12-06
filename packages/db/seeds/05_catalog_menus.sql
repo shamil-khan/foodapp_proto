@@ -2,7 +2,7 @@
 INSERT INTO
   "Category" (
     "id",
-    "restaurantId",
+    "brandId",
     "name",
     "sortWeight",
     "createdBy",

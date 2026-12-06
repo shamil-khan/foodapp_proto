@@ -2,7 +2,7 @@ import type { KitchenType, MenuSelectionMode } from '@foodapp/db';
 import type { DomainEvent } from '@/core/domain/domain-event';
 
 export interface BrandRegisteredPayload {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly brandName: string;
   readonly brandHandle: string;
   readonly branchId: string;
@@ -18,19 +18,19 @@ export interface BrandRegisteredPayload {
 }
 
 export interface BrandOwnerBootstrappedPayload {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly branchId: string;
   readonly ownerStaffId: string;
   readonly ownerRoleId: string;
 }
 
 export interface BrandCatalogInitializedPayload {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly branchId: string;
 }
 
 export interface BrandOnboardingStepFailedPayload {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly branchId: string;
   readonly ownerStaffId: string;
   readonly failedStep: 'IAM_BOOTSTRAP' | 'CATALOG_INITIALIZATION';
@@ -38,14 +38,14 @@ export interface BrandOnboardingStepFailedPayload {
 }
 
 export interface BrandOnboardingCompensationPayload {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly branchId: string;
   readonly ownerStaffId: string;
   readonly reason: string;
 }
 
 export interface BranchCreatedPayload {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly brandName: string;
   readonly branchId: string;
   readonly branchName: string;
@@ -54,7 +54,7 @@ export interface BranchCreatedPayload {
 }
 
 export interface BranchSettingsUpdatedPayload {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly branchId: string;
   readonly menuSelectionMode?: MenuSelectionMode;
 }

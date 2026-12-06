@@ -13,7 +13,6 @@ import type { ReadRepository } from '@/core/infrastructure/read-repository';
 export interface PosOrderSummaryDto {
   readonly id: string;
   readonly branchId: string;
-  readonly restaurantId: string;
   readonly diningTableId: string | null;
   readonly orderSource: string;
   readonly status: string;
@@ -29,14 +28,14 @@ export interface PosOrderSummaryDto {
   readonly createdAt: Date;
 }
 
-export interface GetRestaurantOrdersQuery extends Query<PosOrderSummaryDto[]> {
-  readonly restaurantId: string;
+export interface GetBranchOrdersQuery extends Query<PosOrderSummaryDto[]> {
+  readonly branchId: string;
   readonly skip?: number;
   readonly take?: number;
 }
 
-export class GetRestaurantOrdersHandler
-  implements QueryHandler<GetRestaurantOrdersQuery, PosOrderSummaryDto[]>
+export class GetBranchOrdersHandler
+  implements QueryHandler<GetBranchOrdersQuery, PosOrderSummaryDto[]>
 {
   private readonly readRepo: ReadRepository;
   private readonly authz: AuthorizationPolicy;
@@ -46,8 +45,8 @@ export class GetRestaurantOrdersHandler
     this.authz = authz;
   }
 
-  async execute(query: GetRestaurantOrdersQuery): Promise<PosOrderSummaryDto[]> {
-    const access = this.authz.assertBranchAccess(query.restaurantId, 'orders:read');
+  async execute(query: GetBranchOrdersQuery): Promise<PosOrderSummaryDto[]> {
+    const access = this.authz.assertBranchAccess(query.branchId, 'orders:read');
     if (!access.ok) {
       throw new DomainError(access.error.code, access.error.message, 403);
     }
@@ -70,7 +69,7 @@ export class GetRestaurantOrdersHandler
         cols.rowVersion,
         cols.createdAt,
       ])
-      .whereEq(cols.branchId, query.restaurantId)
+      .whereEq(cols.branchId, query.branchId)
       .activeOnly()
       .orderBy(cols.createdAt, 'DESC')
       .skip(query.skip ?? 0)
@@ -104,7 +103,6 @@ export class GetRestaurantOrdersHandler
     return orderRows.map((o) => ({
       id: o.id,
       branchId: o.branchId,
-      restaurantId: o.branchId,
       diningTableId: o.diningTableId,
       orderSource: o.orderSource,
       status: o.status,
@@ -133,7 +131,7 @@ export interface OrderDetailDto {
   readonly subtotal: string;
   readonly vatTotal: string;
   readonly deliveryFee: string;
-  readonly loyaltyDiscountGbp: string;
+  readonly loyaltyDiscount: string;
   readonly totalAmount: string;
   readonly deliveryProviderCode: string | null;
   readonly externalDeliveryId: string | null;
@@ -188,7 +186,6 @@ export class GetOrderByIdHandler implements QueryHandler<GetOrderByIdQuery, Orde
     } else if (this.request.actorSource === 'PLATFORM_STAFF' && !this.authz.isPlatformAdmin()) {
       throw new DomainError('FORBIDDEN', 'Order access denied.', 403);
     }
-
     const liCols = OrderLineItemTable.cols;
     const liQ = sqlSelect(OrderLineItemTable)
       .whereEq(liCols.orderId, order.id)
@@ -207,7 +204,7 @@ export class GetOrderByIdHandler implements QueryHandler<GetOrderByIdQuery, Orde
       subtotal: order.subtotal,
       vatTotal: order.vatTotal,
       deliveryFee: order.deliveryFee,
-      loyaltyDiscountGbp: order.loyaltyDiscountGbp,
+      loyaltyDiscount: order.loyaltyDiscount,
       totalAmount: order.totalAmount,
       deliveryProviderCode: order.deliveryProviderCode,
       externalDeliveryId: order.externalDeliveryId,
@@ -285,7 +282,7 @@ export interface CustomerOrderSummaryDto {
   readonly subtotal: string;
   readonly vatTotal: string;
   readonly deliveryFee: string;
-  readonly loyaltyDiscountGbp: string;
+  readonly loyaltyDiscount: string;
   readonly totalAmount: string;
   readonly createdAt: string;
 }
@@ -316,7 +313,7 @@ export class ListCustomerOrdersHandler
           oCols.subtotal,
           oCols.vatTotal,
           oCols.deliveryFee,
-          oCols.loyaltyDiscountGbp,
+          oCols.loyaltyDiscount,
           oCols.totalAmount,
           oCols.createdAt,
         ])
@@ -336,7 +333,7 @@ export class ListCustomerOrdersHandler
       subtotal: r.subtotal,
       vatTotal: r.vatTotal,
       deliveryFee: r.deliveryFee,
-      loyaltyDiscountGbp: r.loyaltyDiscountGbp,
+      loyaltyDiscount: r.loyaltyDiscount,
       totalAmount: r.totalAmount,
       createdAt: new Date(r.createdAt).toISOString(),
     }));

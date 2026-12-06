@@ -1,39 +1,36 @@
-import {
-  CUSTOMER_PERMISSIONS,
-  type Permission,
-  PLATFORM_ADMIN_PERMISSIONS,
-  type TenantRole,
-} from '@foodapp/db';
+import { CUSTOMER_PERMISSIONS, type Permission, PLATFORM_ADMIN_PERMISSIONS } from '@foodapp/db';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 import { CompositeSpecification } from '@/core/patterns/specification';
 
 /**
- * Four-actor security classification plus internal background worker identity:
- * - `ANONYMOUS`: Unauthenticated storefront/public caller.
- * - `CUSTOMER`: Consumer Mobile + OTP account (scoped strictly to own `actorId`).
- * - `POS_STAFF`: Restaurant staff shift login (scoped to assigned `restaurantId` & `branchId`).
- * - `PLATFORM_STAFF`: Corporate platform operator (`restaurantId`/`branchId` remain undefined
- *   until elevated by an approved JIT support ticket or API gateway claim).
- * - `SYSTEM_CRON`: Internal async saga / domain event worker scope.
+ * Identity origin of the current request:
+ * - `POS_STAFF`: Brand employee authenticated via POS shift JWT (`pos_staff_token`), scoped to a brand & active branch.
+ * - `CUSTOMER`: Consumer user authenticated via Better Auth (`User.role === 'CUSTOMER'`).
+ * - `PLATFORM_STAFF`: Corporate platform employee authenticated via Better Auth (`User.role === 'PLATFORM_ADMIN'`).
+ * - `SYSTEM_CRON`: Internal background worker context.
+ * - `ANONYMOUS`: Unauthenticated public visitor (receives ZERO permissions).
  */
 export type ActorSource = 'POS_STAFF' | 'CUSTOMER' | 'PLATFORM_STAFF' | 'SYSTEM_CRON' | 'ANONYMOUS';
 
 /**
- * Request security & telemetry context attached to every Inferdi DI scope.
- * Base identity is resolved by `createInitDiScope` (`iam`), and may be elevated for a single
- * request by `supportElevationMiddleware` (`support`) when `X-Support-Ticket-Id` is presented.
+ * Request-scoped security & tenant context populated by auth middleware.
+ * Permissions are explicitly bounded per actor type—never wildcarded across actors.
  */
 export interface RequestContext {
   readonly requestId: string;
   readonly actorId: string;
   readonly actorSource: ActorSource;
-  readonly restaurantId?: string;
+  readonly brandId?: string;
   readonly branchId?: string;
   readonly roleId?: string;
-  readonly tenantRole?: TenantRole;
+  readonly roleName?: string;
   permissions: readonly Permission[];
 }
 
+/**
+ * Resolves strict, least-privilege default permissions for each actor type.
+ * Unauthenticated (`ANONYMOUS`) actors receive an empty array (`[]`).
+ */
 export function resolveDefaultPermissionsForActor(params: {
   actorSource: ActorSource;
   resolvedTenantPermissions?: readonly Permission[];
@@ -58,7 +55,7 @@ export function resolveDefaultPermissionsForActor(params: {
 }
 
 /**
- * Specification checking whether the current actor possesses a specific permission.
+ * Specification checking whether the actor holds a specific granular right.
  */
 export class HasPermissionSpec extends CompositeSpecification<{
   request: RequestContext;
@@ -77,30 +74,30 @@ export class HasPermissionSpec extends CompositeSpecification<{
 }
 
 /**
- * Specification enforcing multi-tenant brand isolation across all repository and handler layers.
+ * Specification ensuring tenant isolation across brands.
+ * PLATFORM_STAFF only satisfies this when explicitly elevated via an approved SupportTicket.
  */
-export class SameRestaurantSpec extends CompositeSpecification<{
+export class SameBrandSpec extends CompositeSpecification<{
   request: RequestContext;
-  targetRestaurantId: string;
+  targetBrandId: string;
 }> {
   isSatisfiedBy({
     request,
-    targetRestaurantId,
+    targetBrandId,
   }: {
     request: RequestContext;
-    targetRestaurantId: string;
+    targetBrandId: string;
   }): boolean {
-    // Only POS_STAFF (assigned brand) or PLATFORM_STAFF (elevated via approved JIT support ticket)
-    // may operate on brand-scoped resources; un-elevated PLATFORM_STAFF has `restaurantId === undefined`.
     if (request.actorSource !== 'POS_STAFF' && request.actorSource !== 'PLATFORM_STAFF') {
       return false;
     }
-    return request.restaurantId === targetRestaurantId;
+    return request.brandId === targetBrandId;
   }
 }
 
 /**
- * Specification enforcing restaurant branch isolation.
+ * Specification ensuring branch-level isolation within a multi-branch brand.
+ * PLATFORM_STAFF only satisfies this when explicitly elevated via an approved SupportTicket.
  */
 export class SameBranchSpec extends CompositeSpecification<{
   request: RequestContext;
@@ -115,7 +112,7 @@ export class SameBranchSpec extends CompositeSpecification<{
   }): boolean {
     // Elevated PLATFORM_STAFF with a brand-wide ticket (`branchId === undefined`) may access any
     // branch in that brand; branch-pinned tickets must match `targetBranchId` exactly.
-    if (request.actorSource === 'PLATFORM_STAFF' && request.restaurantId) {
+    if (request.actorSource === 'PLATFORM_STAFF' && request.brandId) {
       return !request.branchId || request.branchId === targetBranchId;
     }
     return request.actorSource === 'POS_STAFF' && request.branchId === targetBranchId;
@@ -123,7 +120,7 @@ export class SameBranchSpec extends CompositeSpecification<{
 }
 
 /**
- * Specification enforcing consumer self-ownership isolation.
+ * Specification ensuring a consumer user only accesses their own personal resources.
  */
 export class SameUserSpec extends CompositeSpecification<{
   request: RequestContext;
@@ -136,13 +133,14 @@ export class SameUserSpec extends CompositeSpecification<{
     request: RequestContext;
     targetUserId: string;
   }): boolean {
-    // Business logins (`POS_STAFF` / `PLATFORM_STAFF`) never act as consumer wallet owners.
     return request.actorSource === 'CUSTOMER' && request.actorId === targetUserId;
   }
 }
 
 /**
- * Anti-escalation specification ensuring an actor can only delegate permissions they already hold.
+ * Anti-privilege-escalation Specification:
+ * A user creating/editing a custom role or granting direct staff permissions can ONLY
+ * delegate permissions that they personally hold in their own active permission set.
  */
 export class CanDelegatePermissionsSpec extends CompositeSpecification<{
   request: RequestContext;
@@ -162,13 +160,13 @@ export class CanDelegatePermissionsSpec extends CompositeSpecification<{
 }
 
 /**
- * Request-scoped PBAC & multi-tenant boundary evaluator injected into CQRS buses,
- * application command/query handlers, and HTTP route guards.
+ * Request-scoped Authorization Policy facade injected into command/query handlers
+ * and HTTP controllers to enforce RBAC/PBAC + tenant/branch/user isolation.
  */
 export class AuthorizationPolicy {
   private readonly request: RequestContext;
   private readonly hasPermissionSpec = new HasPermissionSpec();
-  private readonly sameRestaurantSpec = new SameRestaurantSpec();
+  private readonly sameBrandSpec = new SameBrandSpec();
   private readonly sameBranchSpec = new SameBranchSpec();
   private readonly sameUserSpec = new SameUserSpec();
   private readonly canDelegateSpec = new CanDelegatePermissionsSpec();
@@ -211,18 +209,17 @@ export class AuthorizationPolicy {
   }
 
   /**
-   * Verifies tenant isolation for a target `restaurantId` and enforces either:
-   * - `elevatedPermission` when the actor is an elevated `PLATFORM_STAFF` session, or
-   * - `requiredPermission` when the actor is tenant `POS_STAFF`.
+   * Enforces brand tenant scope + optional granular right.
+   * For PLATFORM_STAFF, requires an approved SupportTicket elevation matching `targetBrandId`.
    */
-  assertRestaurantAccess(
-    targetRestaurantId: string,
+  assertBrandAccess(
+    targetBrandId: string,
     requiredPermission?: Permission,
     elevatedPermission?: Permission,
   ): Result<void, DomainError> {
-    const allowedTenant = this.sameRestaurantSpec.isSatisfiedBy({
+    const allowedTenant = this.sameBrandSpec.isSatisfiedBy({
       request: this.request,
-      targetRestaurantId,
+      targetBrandId,
     });
     if (!allowedTenant) {
       return err(
@@ -236,9 +233,8 @@ export class AuthorizationPolicy {
   }
 
   /**
-   * Verifies branch isolation for a target `branchId` and enforces either:
-   * - `elevatedPermission` when the actor is an elevated `PLATFORM_STAFF` session, or
-   * - `requiredPermission` when the actor is tenant `POS_STAFF`.
+   * Enforces active branch scope + optional granular right.
+   * For PLATFORM_STAFF, requires an approved SupportTicket elevation matching `targetBranchId`.
    */
   assertBranchAccess(
     targetBranchId: string,
@@ -265,7 +261,7 @@ export class AuthorizationPolicy {
   }
 
   /**
-   * Prevents privilege escalation when creating/updating staff roles or direct permission overrides.
+   * Enforces anti-escalation when assigning permissions to custom roles or staff members.
    */
   assertCanDelegate(targetPermissions: readonly Permission[]): Result<void, DomainError> {
     if (

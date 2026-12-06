@@ -39,7 +39,7 @@ export function usePosOfflineSync(branchId: string | undefined) {
             occurredAt: o.occurredAt,
             orderSource: o.orderSource,
             paymentMethod: o.paymentMethod,
-            tipAmountGbp: o.tipAmountGbp,
+            tipAmount: o.tipAmount,
             items: o.items,
           })),
         },
@@ -72,6 +72,7 @@ export function usePosOfflineSync(branchId: string | undefined) {
     qc,
     refreshQueue,
   ]);
+
   useEffect(() => {
     void refreshQueue();
   }, [

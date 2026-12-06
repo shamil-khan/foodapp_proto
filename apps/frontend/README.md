@@ -13,12 +13,12 @@ _(See `apps/frontend/package.json` for exact package dependencies and resolved v
 - **File-Based SPA Routing & Terminal Lock:** Configured **TanStack Router** in static SPA mode supporting public storefront browsing alongside locked staff POS/KDS/Kiosk terminal sessions across shift changes and offline restarts.
 - **Offline-First Data & Typed OpenAPI Client:** Integrated **TanStack Query** (`networkMode: 'offlineFirst'`) with **openapi-fetch**, auto-generated OpenAPI 3.1 TypeScript contracts (`src/api/*.generated.ts`), client-generated order UUIDs (`crypto.randomUUID()`), and cross-platform Bearer persistence (`@capacitor/preferences` on native + `localStorage` on Web).
 - **Structured Logging:** Integrated **LogTape** (`@logtape/logtape`) with environment-aware log levels (`debug` in development, `warning` in production).
-- **Customer Storefront & Account:** Brand/branch storefronts (`/$brand/$city/$branch`), client-only guest basket with post-login Redis merge (`PUT /api/orders/cart/{branchId}`), mobile-only customer login, `fetch` SSE real-time order tracking, order history (`GET /api/orders/me`), and loyalty wallet.
+- **Customer Storefront & Account:** Brand/branch storefronts (`/$brandHandle/$city/$branch`), client-only guest basket with post-login Redis merge (`PUT /api/orders/cart/{branchId}`), mobile-only customer login, `fetch` SSE real-time order tracking, order history (`GET /api/orders/me`), and loyalty wallet.
 - **Offline-First POS, KDS & Kiosk (`/pos/*`):** Permission-adaptive POS landing, IndexedDB offline order queue (`POST /api/pos/orders/sync`) with an in-app Offline Simulator, KDS station boards, and self-service Kiosk mode.
-- **Brand Management (`/register-brand` & `/pos/*`):** Seller onboarding wizard, branch management (`OPEN`/`BUSY_PAUSED` 1-hour locks, Home Kitchen whitelisting), catalog & `PricingPolicy` governance, dynamic PBAC team/role matrix, GBP double-entry ledger/settlements, and JIT support requests.
-- **Platform Admin (`/platform/*`):** Tenant directory/suspension, sticky time-bound JIT support banner (`X-Support-Ticket-Id`), and loyalty governance/audit.
-- **Cross-Brand Dish Feed & Zero-Dialog Search:** `skip`/`take` infinite-scroll UK dish discovery feed (`GET /api/catalog/discovery/items`), restaurant-only search (`/search-restaurants`), single-branch basket locking with inline non-dialog fallback, and responsive mobile slide-over sidebar / desktop topbar (`CustomerShell`).
-- **IndexedDB Sync & Placeholders:** Local-first IndexedDB store (`foodapp-customer-db`) for guest UK location, recent searches, and favorites with post-login server sync (`POST /api/customers/me/sync-guest`), plus 10 standard platform SVG placeholders precached via Workbox.
+- **Brand Management (`/register-brand` & `/pos/*`):** Seller onboarding wizard, branch management (`OPEN`/`BUSY_PAUSED` 1-hour locks, Home Kitchen whitelisting), catalog & `PricingPolicy` governance, dynamic PBAC team/role matrix, double-entry ledger/settlements, and JIT support requests.
+- **Platform Admin (`/admin/*`):** Tenant directory/suspension, sticky time-bound JIT support banner (`X-Support-Ticket-Id`), and loyalty governance/audit.
+- **Cross-Brand Dish Feed & Zero-Dialog Search:** `skip`/`take` cross-brand dish discovery feed (`GET /api/catalog/discovery/items`), brand/restaurant directory search (`/search-restaurants`), single-branch basket locking with inline non-dialog fallback, and responsive mobile slide-over sidebar / desktop topbar (`CustomerShell`).
+- **IndexedDB Sync & Placeholders:** Local-first IndexedDB store (`foodapp-customer-db`) for guest location, recent searches, and favorites with post-login server sync (`POST /api/customer/sync-guest`), plus SVG dish/brand placeholders precached via Workbox.
 - **Offline-Ready Web PWA:**
   - Configured `vite-plugin-pwa` with automatic asset/icon generation (`@vite-pwa/assets-generator`) from `public/logo.svg`.
   - Implemented `CacheFirst` runtime caching for menu and food images so catalogs remain visible offline.
@@ -61,36 +61,35 @@ pnpm install
 ### OpenAPI Client Codegen
 
 ```bash
-pnpm --filter frontend api:generate          # Sync from running backend (/api/doc)
-pnpm --filter frontend api:generate:offline  # Generate from local contracts/openapi.json
+pnpm --filter @foodapp/frontend api:generate          # Sync from running backend (/api/doc)
+pnpm --filter @foodapp/frontend api:generate:offline  # Generate from local contracts/open-api.json
 ```
 
 ### Development (Web & LAN Mobile Preview)
 
 ```bash
-pnpm --filter frontend dev
+pnpm --filter @foodapp/frontend dev --host
 ```
 Starts the Vite dev server with `--host` enabled so you can open it on both your desktop browser and mobile devices on the same Wi-Fi network.
 
 ### Production PWA Build & Preview
 
 ```bash
-pnpm --filter frontend build
-pnpm --filter frontend preview --host
+pnpm --filter @foodapp/frontend build
+pnpm --filter @foodapp/frontend preview --host
 ```
 
 ### Sync Bundle to Native Mobile Projects (Android & iOS)
 
 ```bash
-pnpm --filter frontend cap:sync
+pnpm --filter @foodapp/frontend cap:sync
 ```
 
 ### Code Quality (Biome)
 
 ```bash
-pnpm --filter frontend lint     # Run linter
-pnpm --filter frontend format   # Format files
-pnpm --filter frontend fixed    # Auto-fix lint & format issues
+pnpm biome check apps/frontend          # Run linter & formatter check
+pnpm biome check --write apps/frontend  # Auto-fix lint & format issues
 ```
 
 ---

@@ -1,11 +1,10 @@
 import {
-  RestaurantBranchTable,
-  RestaurantStaffTable,
-  RestaurantTable,
+  BrandBranchTable,
+  BrandStaffTable,
+  BrandTable,
   StaffBranchAssignmentTable,
   StaffRoleTable,
   sqlSelect,
-  type TenantRole,
   type UnitOfWork,
 } from '@foodapp/db';
 import type { RequestContext } from '@/container';
@@ -32,19 +31,19 @@ export class SwitchPosBranchHandler
   }
 
   async execute(cmd: SwitchPosBranchCommand): Promise<Result<PosStaffSessionClaims>> {
-    if (this.request.actorSource !== 'POS_STAFF' || !this.request.restaurantId) {
+    if (this.request.actorSource !== 'POS_STAFF' || !this.request.brandId) {
       return err(new DomainError('UNAUTHORIZED', 'Active POS staff session required.', 401));
     }
 
-    const rCols = RestaurantTable.cols;
+    const rCols = BrandTable.cols;
     const brand = await this.uow.queryOne(
-      sqlSelect(RestaurantTable)
+      sqlSelect(BrandTable)
         .select([
           rCols.id,
           rCols.handle,
           rCols.isActiveOverride,
         ])
-        .whereEq(rCols.id, this.request.restaurantId)
+        .whereEq(rCols.id, this.request.brandId)
         .activeOnly()
         .compile(),
     );
@@ -52,19 +51,18 @@ export class SwitchPosBranchHandler
       return err(new DomainError('TENANT_SUSPENDED', 'Brand account is not active.', 403));
     }
 
-    const sCols = RestaurantStaffTable.cols;
+    const sCols = BrandStaffTable.cols;
     const staff = await this.uow.queryOne(
-      sqlSelect(RestaurantStaffTable)
+      sqlSelect(BrandStaffTable)
         .select([
           sCols.id,
-          sCols.restaurantId,
+          sCols.brandId,
           sCols.email,
           sCols.username,
           sCols.name,
-          sCols.role,
         ])
         .whereEq(sCols.id, this.request.actorId)
-        .whereEq(sCols.restaurantId, brand.id)
+        .whereEq(sCols.brandId, brand.id)
         .activeOnly()
         .compile(),
     );
@@ -95,9 +93,9 @@ export class SwitchPosBranchHandler
       );
     }
 
-    const bCols = RestaurantBranchTable.cols;
+    const bCols = BrandBranchTable.cols;
     const branches = await this.uow.queryMany(
-      sqlSelect(RestaurantBranchTable)
+      sqlSelect(BrandBranchTable)
         .select([
           bCols.id,
           bCols.name,
@@ -156,7 +154,7 @@ export class SwitchPosBranchHandler
           city: br.city,
           cityKey: br.cityKey,
           roleId: a.staffRoleId,
-          roleName: roleNameMap.get(a.staffRoleId) ?? staff.role,
+          roleName: roleNameMap.get(a.staffRoleId) ?? '',
           isPrimary: a.isPrimary,
         };
       })
@@ -173,12 +171,12 @@ export class SwitchPosBranchHandler
 
     return ok({
       staffId: staff.id,
-      restaurantId: staff.restaurantId,
+      brandId: staff.brandId,
       brandHandle: brand.handle,
       activeBranchId: targetBranch.id,
       activeBranchKey: targetBranch.branchKey,
       roleId: targetAssignment.staffRoleId,
-      role: staff.role as TenantRole,
+      roleName: roleNameMap.get(targetAssignment.staffRoleId) ?? '',
       name: staff.name,
       email: displayEmail,
       permissions: effectivePermissions,

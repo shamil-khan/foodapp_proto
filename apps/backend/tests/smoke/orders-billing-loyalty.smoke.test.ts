@@ -31,9 +31,9 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
 
   it('public order preview calculates totals with promo code and rejects unknown branch (404)', async () => {
     const preview = await client.post<{
-      subtotalGbp: string;
-      vatTotalGbp: string;
-      totalAmountGbp: string;
+      subtotal: string;
+      vatTotal: string;
+      totalAmount: string;
     }>('/api/orders/preview', {
       branchId: cliftonBranchId,
       orderSource: 'ONLINE_DELIVERY',
@@ -46,7 +46,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
       ],
     });
     expect(preview.status).toBe(200);
-    expect(Number(preview.body.totalAmountGbp)).toBeGreaterThan(0);
+    expect(Number(preview.body.totalAmount)).toBeGreaterThan(0);
 
     const missingBranch = await client.post('/api/orders/preview', {
       branchId: '00000000-0000-4000-8000-999999999999',
@@ -68,7 +68,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
     const unauthCheckout = await client.post('/api/orders/checkout', {
       branchId: cliftonBranchId,
       orderSource: 'ONLINE_DELIVERY',
-      paymentMode: 'ONLINE_GATEWAY',
+      paymentMethod: 'ONLINE_GATEWAY',
       items: [
         {
           menuItemId: pizzaHutMenuItemId,
@@ -106,7 +106,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
 
     const unauthPosListWithBranch = await client.get<{
       code: string;
-    }>(`/api/pos/orders?restaurantId=${cliftonBranchId}`);
+    }>(`/api/pos/orders?branchId=${cliftonBranchId}`);
     expect(unauthPosListWithBranch.status).toBe(401);
     expect(unauthPosListWithBranch.body.code).toBe('UNAUTHORIZED');
 
@@ -197,7 +197,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
       recentJournalLines: Array<{
         orderId: string;
       }>;
-    }>('/api/billing/restaurant', {
+    }>('/api/billing/merchant', {
       token: cliftonOwnerToken,
     });
     expect(billing.status).toBe(200);

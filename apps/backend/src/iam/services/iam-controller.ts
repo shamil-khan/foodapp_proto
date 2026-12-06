@@ -117,15 +117,15 @@ export class IamController {
   async listPosStaff(
     c: Context<AppEnv>,
     query: {
-      restaurantId?: string;
+      brandId?: string;
     },
   ) {
-    const restaurantId = query.restaurantId ?? this.request.restaurantId;
-    if (!restaurantId) {
+    const brandId = query.brandId ?? this.request.brandId;
+    if (!brandId) {
       return c.json(
         {
           code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
+          error: 'brandId is required',
         },
         403,
       );
@@ -133,7 +133,7 @@ export class IamController {
 
     try {
       const staff = await this.queryBus.ask<BrandStaffItemDto[]>('ListPosStaff', {
-        restaurantId,
+        brandId,
       });
       return c.json(
         {
@@ -150,7 +150,7 @@ export class IamController {
   async createPosStaff(
     c: Context<AppEnv>,
     body: {
-      restaurantId?: string;
+      brandId?: string;
       name: string;
       username: string;
       password: string;
@@ -158,12 +158,12 @@ export class IamController {
       roleId: string;
     },
   ) {
-    const restaurantId = body.restaurantId ?? this.request.restaurantId;
-    if (!restaurantId) {
+    const brandId = body.brandId ?? this.request.brandId;
+    if (!brandId) {
       return c.json(
         {
           code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
+          error: 'brandId is required',
         },
         403,
       );
@@ -179,7 +179,7 @@ export class IamController {
       >
     >('CreatePosStaff', {
       ...body,
-      restaurantId,
+      brandId,
     });
     if (!result.ok) return mapIamError(c, result.error);
     return c.json(result.value, 201);
@@ -195,7 +195,6 @@ export class IamController {
       branchId?: string;
     },
   ) {
-    // bottom marker
     const result = await this.commandBus.dispatch<Result<PosStaffSessionClaims, DomainError>>(
       'LoginPosStaff',
       body,
@@ -313,23 +312,23 @@ export class IamController {
   async listStaffRoles(
     c: Context<AppEnv>,
     query: {
-      restaurantId?: string;
+      brandId?: string;
     },
   ) {
-    const restaurantId = query.restaurantId ?? this.request.restaurantId;
-    if (!restaurantId) {
+    const brandId = query.brandId ?? this.request.brandId;
+    if (!brandId) {
       return c.json(
         {
           code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
+          error: 'brandId is required',
         },
         403,
       );
     }
 
     try {
-      const roles = await this.queryBus.ask<StaffRoleWithRightsDto[]>('GetRestaurantStaffRoles', {
-        restaurantId,
+      const roles = await this.queryBus.ask<StaffRoleWithRightsDto[]>('GetBrandStaffRoles', {
+        brandId,
       });
       return c.json(
         {
@@ -346,18 +345,18 @@ export class IamController {
   async createStaffRole(
     c: Context<AppEnv>,
     body: {
-      restaurantId?: string;
+      brandId?: string;
       name: string;
       description?: string;
       permissions: TenantPermission[];
     },
   ) {
-    const restaurantId = body.restaurantId ?? this.request.restaurantId;
-    if (!restaurantId) {
+    const brandId = body.brandId ?? this.request.brandId;
+    if (!brandId) {
       return c.json(
         {
           code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
+          error: 'brandId is required',
         },
         403,
       );
@@ -373,7 +372,7 @@ export class IamController {
         DomainError
       >
     >('CreateStaffRole', {
-      restaurantId,
+      brandId,
       name: body.name,
       description: body.description,
       permissions: body.permissions,

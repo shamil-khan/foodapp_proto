@@ -15,7 +15,7 @@ import { AppLogger } from '@/logger';
 import { LoyaltyController } from '@/loyalty/services/loyalty-controller';
 
 describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price Sync, RedisIdempotencyStore & ErrorHandler', () => {
-  const restaurantId = 'a0000000-0000-4000-8000-000000000005';
+  const brandId = 'a0000000-0000-4000-8000-000000000005';
   const cliftonBranchId = 'b0000000-0000-4000-8000-000000000006';
   const menuItemId = 'e0000000-0000-4000-8000-000000000006';
   const platformAdminId = '00000000-0000-4000-8000-000000000001';
@@ -30,7 +30,7 @@ describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price S
     if (redisClient.isOpen) await redisClient.quit();
   });
 
-  it('exercises CreateRestaurantByAdminHandler & UpdateRestaurantStatusByAdminHandler with PLATFORM_ADMIN_PERMISSIONS', async () => {
+  it('exercises CreateBrandByAdminHandler & UpdateBrandStatusByAdminHandler with PLATFORM_ADMIN_PERMISSIONS', async () => {
     const scope = rootContainer.createScope({
       request: {
         requestId: randomUUID(),
@@ -46,11 +46,11 @@ describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price S
       const created = await scope.get('commandBus').dispatch<{
         ok: boolean;
         value?: {
-          restaurantId: string;
+          brandId: string;
           brandHandle: string;
         };
-      }>('CreateRestaurantByAdmin', {
-        name: 'Admin Provisioned Grill',
+      }>('CreateBrandByAdmin', {
+        brandName: 'Admin Provisioned Grill',
         handle,
         kitchenType: 'CLOUD_KITCHEN',
         city: 'Manchester',
@@ -67,24 +67,24 @@ describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price S
 
       const suspend = await scope.get('commandBus').dispatch<{
         ok: boolean;
-      }>('UpdateRestaurantStatusByAdmin', {
-        restaurantId: created.value.restaurantId,
+      }>('UpdateBrandStatusByAdmin', {
+        brandId: created.value.brandId,
         isActive: false,
       });
       expect(suspend.ok).toBe(true);
 
       const reactivate = await scope.get('commandBus').dispatch<{
         ok: boolean;
-      }>('UpdateRestaurantStatusByAdmin', {
-        restaurantId: created.value.restaurantId,
+      }>('UpdateBrandStatusByAdmin', {
+        brandId: created.value.brandId,
         isActive: true,
       });
       expect(reactivate.ok).toBe(true);
 
       const missing = await scope.get('commandBus').dispatch<{
         ok: boolean;
-      }>('UpdateRestaurantStatusByAdmin', {
-        restaurantId: '00000000-0000-4000-8000-999999999999',
+      }>('UpdateBrandStatusByAdmin', {
+        brandId: '00000000-0000-4000-8000-999999999999',
         isActive: false,
       });
       expect(missing.ok).toBe(false);
@@ -92,13 +92,14 @@ describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price S
       await scope.dispose();
     }
   });
+
   it('exercises UpdateMenuItemPriceHandler optimistic locking & BranchCatalogSyncSaga snapshot rebuild', async () => {
     const scope = rootContainer.createScope({
       request: {
         requestId: randomUUID(),
         actorId: tomStaffId,
         actorSource: 'POS_STAFF',
-        restaurantId,
+        brandId,
         branchId: cliftonBranchId,
         permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
       },

@@ -29,7 +29,7 @@ describe('brand-catalog.onboarding-sync-saga — All-or-Nothing Onboarding Rollb
       const reg = await scope.get('commandBus').dispatch<{
         ok: boolean;
         value?: {
-          restaurantId: string;
+          brandId: string;
           branchId: string;
           ownerStaffId: string;
         };
@@ -50,19 +50,19 @@ describe('brand-catalog.onboarding-sync-saga — All-or-Nothing Onboarding Rollb
       expect(reg.ok).toBe(true);
       if (!reg.ok || !reg.value) return;
 
-      const { restaurantId, branchId, ownerStaffId } = reg.value;
+      const { brandId, branchId, ownerStaffId } = reg.value;
 
       // Simulate downstream failure and verify all-or-nothing hard-delete compensation
       await scope.get('eventBus').publish([
         {
           eventId: randomUUID(),
-          aggregateId: restaurantId,
+          aggregateId: brandId,
           aggregateType: 'CatalogOnboarding',
           eventType: 'BrandOnboardingStepFailed',
           version: 1,
           occurredAt: new Date(),
           payload: {
-            restaurantId,
+            brandId,
             branchId,
             ownerStaffId,
             failedStep: 'CATALOG_INITIALIZATION',
@@ -70,28 +70,28 @@ describe('brand-catalog.onboarding-sync-saga — All-or-Nothing Onboarding Rollb
           },
           metadata: {
             actorId: ANONYMOUS_ACTOR_ID,
-            restaurantId,
+            brandId,
           },
         },
       ]);
 
-      const restCount = await pgPool.query<{
+      const brandCount = await pgPool.query<{
         count: string;
-      }>(`SELECT count(*)::text FROM "Restaurant" WHERE "id" = $1`, [
-        restaurantId,
+      }>(`SELECT count(*)::text FROM "Brand" WHERE "id" = $1`, [
+        brandId,
       ]);
       const staffCount = await pgPool.query<{
         count: string;
-      }>(`SELECT count(*)::text FROM "RestaurantStaff" WHERE "id" = $1`, [
+      }>(`SELECT count(*)::text FROM "BrandStaff" WHERE "id" = $1`, [
         ownerStaffId,
       ]);
       const policyCount = await pgPool.query<{
         count: string;
-      }>(`SELECT count(*)::text FROM "PricingPolicy" WHERE "restaurantId" = $1`, [
-        restaurantId,
+      }>(`SELECT count(*)::text FROM "PricingPolicy" WHERE "brandId" = $1`, [
+        brandId,
       ]);
 
-      expect(Number(restCount.rows[0]?.count)).toBe(0);
+      expect(Number(brandCount.rows[0]?.count)).toBe(0);
       expect(Number(staffCount.rows[0]?.count)).toBe(0);
       expect(Number(policyCount.rows[0]?.count)).toBe(0);
     } finally {

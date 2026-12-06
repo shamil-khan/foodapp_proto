@@ -2,8 +2,8 @@ import type Decimal from 'decimal.js';
 
 export interface OrderChargeRequest {
   readonly orderId: string;
-  readonly amountGbp: Decimal;
-  readonly currency: 'GBP';
+  readonly amount: Decimal;
+  readonly currency: string;
   readonly paymentToken: string;
   readonly idempotencyKey: string;
 }

@@ -1,7 +1,7 @@
 import type { Spec, WithRequirements } from '@inferdi/inferdi';
 import {
-  CreateRestaurantByAdminHandler,
-  UpdateRestaurantStatusByAdminHandler,
+  CreateBrandByAdminHandler,
+  UpdateBrandStatusByAdminHandler,
 } from '@/brand/application/admin-brand-commands';
 import {
   CreateBrandBranchHandler,
@@ -36,8 +36,8 @@ const BRAND_TOKENS = {
   UPDATE_BRANCH_STATUS_HANDLER: 'updateBranchStatusHandler',
   UPDATE_BRANCH_SETTINGS_HANDLER: 'updateBranchSettingsHandler',
   REVIEW_TAKEAWAY_WHITELIST_HANDLER: 'reviewTakeawayWhitelistHandler',
-  CREATE_RESTAURANT_BY_ADMIN_HANDLER: 'createRestaurantByAdminHandler',
-  UPDATE_RESTAURANT_STATUS_BY_ADMIN_HANDLER: 'updateRestaurantStatusByAdminHandler',
+  CREATE_BRAND_BY_ADMIN_HANDLER: 'createBrandByAdminHandler',
+  UPDATE_BRAND_STATUS_BY_ADMIN_HANDLER: 'updateBrandStatusByAdminHandler',
   CONTROLLER: 'brandController',
 } as const;
 
@@ -69,12 +69,9 @@ export type BrandProvides = {
     Spec<ReviewTakeawayWhitelistHandler, 'scoped'>,
     'request'
   >;
-  createRestaurantByAdminHandler: WithRequirements<
-    Spec<CreateRestaurantByAdminHandler, 'scoped'>,
-    'request'
-  >;
-  updateRestaurantStatusByAdminHandler: WithRequirements<
-    Spec<UpdateRestaurantStatusByAdminHandler, 'scoped'>,
+  createBrandByAdminHandler: WithRequirements<Spec<CreateBrandByAdminHandler, 'scoped'>, 'request'>;
+  updateBrandStatusByAdminHandler: WithRequirements<
+    Spec<UpdateBrandStatusByAdminHandler, 'scoped'>,
     'request'
   >;
   brandController: WithRequirements<Spec<BrandController, 'scoped'>, 'log' | 'request'>;
@@ -91,8 +88,8 @@ export type BrandResolved = {
   updateBranchStatusHandler: UpdateBranchOperationalStatusHandler;
   updateBranchSettingsHandler: UpdateBranchSettingsHandler;
   reviewTakeawayWhitelistHandler: ReviewTakeawayWhitelistHandler;
-  createRestaurantByAdminHandler: CreateRestaurantByAdminHandler;
-  updateRestaurantStatusByAdminHandler: UpdateRestaurantStatusByAdminHandler;
+  createBrandByAdminHandler: CreateBrandByAdminHandler;
+  updateBrandStatusByAdminHandler: UpdateBrandStatusByAdminHandler;
 };
 
 export const brandModule = defineBoundedContext<BrandProvides, BrandResolved>({
@@ -103,8 +100,8 @@ export const brandModule = defineBoundedContext<BrandProvides, BrandResolved>({
     BRAND_TOKENS.UPDATE_BRANCH_STATUS_HANDLER,
     BRAND_TOKENS.UPDATE_BRANCH_SETTINGS_HANDLER,
     BRAND_TOKENS.REVIEW_TAKEAWAY_WHITELIST_HANDLER,
-    BRAND_TOKENS.CREATE_RESTAURANT_BY_ADMIN_HANDLER,
-    BRAND_TOKENS.UPDATE_RESTAURANT_STATUS_BY_ADMIN_HANDLER,
+    BRAND_TOKENS.CREATE_BRAND_BY_ADMIN_HANDLER,
+    BRAND_TOKENS.UPDATE_BRAND_STATUS_BY_ADMIN_HANDLER,
   ],
   queryDeps: [
     BRAND_TOKENS.LIST_BRANDS_HANDLER,
@@ -198,7 +195,6 @@ export const brandModule = defineBoundedContext<BrandProvides, BrandResolved>({
         ],
         'scoped',
       )
-
       .registerClass(
         BRAND_TOKENS.UPDATE_BRANCH_STATUS_HANDLER,
         UpdateBranchOperationalStatusHandler,
@@ -232,8 +228,8 @@ export const brandModule = defineBoundedContext<BrandProvides, BrandResolved>({
         'scoped',
       )
       .registerClass(
-        BRAND_TOKENS.CREATE_RESTAURANT_BY_ADMIN_HANDLER,
-        CreateRestaurantByAdminHandler,
+        BRAND_TOKENS.CREATE_BRAND_BY_ADMIN_HANDLER,
+        CreateBrandByAdminHandler,
         [
           CORE_TOKENS.UOW,
           CORE_TOKENS.EVENT_BUS,
@@ -243,8 +239,8 @@ export const brandModule = defineBoundedContext<BrandProvides, BrandResolved>({
         'scoped',
       )
       .registerClass(
-        BRAND_TOKENS.UPDATE_RESTAURANT_STATUS_BY_ADMIN_HANDLER,
-        UpdateRestaurantStatusByAdminHandler,
+        BRAND_TOKENS.UPDATE_BRAND_STATUS_BY_ADMIN_HANDLER,
+        UpdateBrandStatusByAdminHandler,
         [
           CORE_TOKENS.UOW,
           CORE_TOKENS.AUTHZ,
@@ -288,25 +284,21 @@ export const brandModule = defineBoundedContext<BrandProvides, BrandResolved>({
         requiredPermission: 'branch:whitelist:manage',
       },
     );
+    commandBus.register('CreateBrandByAdmin', c.get(BRAND_TOKENS.CREATE_BRAND_BY_ADMIN_HANDLER), {
+      requiredPermission: 'platform:brands:manage',
+    });
     commandBus.register(
-      'CreateRestaurantByAdmin',
-      c.get(BRAND_TOKENS.CREATE_RESTAURANT_BY_ADMIN_HANDLER),
+      'UpdateBrandStatusByAdmin',
+      c.get(BRAND_TOKENS.UPDATE_BRAND_STATUS_BY_ADMIN_HANDLER),
       {
-        requiredPermission: 'platform:restaurants:manage',
-      },
-    );
-    commandBus.register(
-      'UpdateRestaurantStatusByAdmin',
-      c.get(BRAND_TOKENS.UPDATE_RESTAURANT_STATUS_BY_ADMIN_HANDLER),
-      {
-        requiredPermission: 'platform:restaurants:manage',
+        requiredPermission: 'platform:brands:manage',
       },
     );
   },
   queries: (c, queryBus) => {
     queryBus.register('ListBrands', c.get(BRAND_TOKENS.LIST_BRANDS_HANDLER));
     queryBus.register('ListAdminBrands', c.get(BRAND_TOKENS.LIST_ADMIN_BRANDS_HANDLER), {
-      requiredPermission: 'platform:restaurants:manage',
+      requiredPermission: 'platform:brands:manage',
     });
     queryBus.register('ListBrandBranches', c.get(BRAND_TOKENS.LIST_BRAND_BRANCHES_HANDLER));
     queryBus.register('ResolveBrandByHandle', c.get(BRAND_TOKENS.RESOLVE_BRAND_BY_HANDLE_HANDLER));

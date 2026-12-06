@@ -6,7 +6,7 @@ import {
 
 const baseTicket: SupportTicketRecord = {
   id: '70000000-0000-4000-8000-000000000001',
-  restaurantId: 'a0000000-0000-4000-8000-000000000001',
+  brandId: 'a0000000-0000-4000-8000-000000000001',
   branchId: 'b0000000-0000-4000-8000-000000000001',
   requestedByStaffId: 'c0000000-0000-4000-8000-000000000001',
   approvedByStaffId: 'c0000000-0000-4000-8000-000000000001',
@@ -28,7 +28,7 @@ describe('support.ticket-validation — JIT Support Ticket Invariants', () => {
       ticket: baseTicket,
       platformUserId: '00000000-0000-4000-8000-000000000001',
       requiredScope: 'platform:support:catalog-override',
-      expectedRestaurantId: 'a0000000-0000-4000-8000-000000000001',
+      expectedBrandId: 'a0000000-0000-4000-8000-000000000001',
       expectedBranchId: 'b0000000-0000-4000-8000-000000000001',
       now,
     });

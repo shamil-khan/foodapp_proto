@@ -14,7 +14,7 @@ import type { EventBus } from '@/core/application/event-bus';
 import { AppLogger } from '@/logger';
 
 interface BrandRegisteredCatalogPayload {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly brandName: string;
   readonly branchId: string;
   readonly branchName: string;
@@ -24,7 +24,7 @@ interface BrandRegisteredCatalogPayload {
 }
 
 interface CompensationCatalogPayload {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly branchId: string;
 }
 
@@ -61,7 +61,7 @@ export class BrandCatalogOnboardingHandler {
     return Boolean(row);
   }
 
-  private async purgeCatalogRecords(restaurantId: string, branchId: string): Promise<void> {
+  private async purgeCatalogRecords(brandId: string, branchId: string): Promise<void> {
     await this.uow.transaction(async (tx) => {
       await tx.executeRaw(`DELETE FROM "MenuSnapshot" WHERE "branchId" = $1`, [
         branchId,
@@ -69,11 +69,11 @@ export class BrandCatalogOnboardingHandler {
       await tx.executeRaw(`DELETE FROM "CatalogBranchProjection" WHERE "branchId" = $1`, [
         branchId,
       ]);
-      await tx.executeRaw(`DELETE FROM "Category" WHERE "restaurantId" = $1`, [
-        restaurantId,
+      await tx.executeRaw(`DELETE FROM "Category" WHERE "brandId" = $1`, [
+        brandId,
       ]);
-      await tx.executeRaw(`DELETE FROM "PricingPolicy" WHERE "restaurantId" = $1`, [
-        restaurantId,
+      await tx.executeRaw(`DELETE FROM "PricingPolicy" WHERE "brandId" = $1`, [
+        brandId,
       ]);
     });
   }
@@ -90,7 +90,7 @@ export class BrandCatalogOnboardingHandler {
           await tx.execute(
             sqlInsert(PricingPolicyTable)
               .values({
-                restaurantId: p.restaurantId,
+                brandId: p.brandId,
                 branchId: null,
                 menuPricingMode: p.isMultiBranchEnterprise ? 'THRESHOLD_HYBRID' : 'BRANCH_DIRECT',
                 maxDirectPriceDeltaPercent: p.isMultiBranchEnterprise ? '10.00' : '25.00',
@@ -105,7 +105,7 @@ export class BrandCatalogOnboardingHandler {
             sqlInsert(CatalogBranchProjectionTable)
               .values({
                 branchId: p.branchId,
-                restaurantId: p.restaurantId,
+                brandId: p.brandId,
                 brandName: p.brandName,
                 branchName: p.branchName,
                 postcodeSector: p.postcodeSector,
@@ -119,7 +119,7 @@ export class BrandCatalogOnboardingHandler {
           await tx.execute(
             sqlInsert(CategoryTable)
               .values({
-                restaurantId: p.restaurantId,
+                brandId: p.brandId,
                 name: 'Main Menu',
                 sortWeight: 1,
                 createdBy: event.metadata.actorId,
@@ -130,7 +130,7 @@ export class BrandCatalogOnboardingHandler {
 
           const initialSnap = new MenuSnapshotBuilder()
             .setBranchContext({
-              restaurantId: p.restaurantId,
+              brandId: p.brandId,
               branchId: p.branchId,
               brandName: p.brandName,
               branchName: p.branchName,
@@ -157,13 +157,13 @@ export class BrandCatalogOnboardingHandler {
         await this.eventBus.publish([
           {
             eventId: crypto.randomUUID(),
-            aggregateId: p.restaurantId,
+            aggregateId: p.brandId,
             aggregateType: 'CatalogOnboarding',
             eventType: 'BrandOnboardingStepFailed',
             version: 1,
             occurredAt: new Date(),
             payload: {
-              restaurantId: p.restaurantId,
+              brandId: p.brandId,
               branchId: p.branchId,
               ownerStaffId: p.ownerStaffId,
               failedStep: 'CATALOG_INITIALIZATION',
@@ -180,25 +180,25 @@ export class BrandCatalogOnboardingHandler {
       await this.eventBus.publish([
         {
           eventId: crypto.randomUUID(),
-          aggregateId: p.restaurantId,
+          aggregateId: p.brandId,
           aggregateType: 'CatalogOnboarding',
           eventType: 'BrandCatalogInitialized',
           version: 1,
           occurredAt: new Date(),
           payload: {
-            restaurantId: p.restaurantId,
+            brandId: p.brandId,
             branchId: p.branchId,
           },
           metadata: event.metadata,
         },
       ]);
-      this.log.info`Initialized PricingPolicy, Main Menu Category & Snapshot for ${p.restaurantId}`;
+      this.log.info`Initialized PricingPolicy, Main Menu Category & Snapshot for ${p.brandId}`;
     });
 
     eventBus.subscribe('BrandOnboardingCompensationRequested', async (event) => {
       const p = event.payload as unknown as CompensationCatalogPayload;
-      await this.purgeCatalogRecords(p.restaurantId, p.branchId);
-      this.log.info`Purged uncommitted Catalog records for failed brand ${p.restaurantId}`;
+      await this.purgeCatalogRecords(p.brandId, p.branchId);
+      this.log.info`Purged uncommitted Catalog records for failed brand ${p.brandId}`;
     });
   }
 }

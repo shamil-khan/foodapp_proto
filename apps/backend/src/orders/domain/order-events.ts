@@ -24,15 +24,12 @@ export type OrderStatus =
   | 'CANCELLED'
   | 'REJECTED';
 
-export type OrderStateMachineCode =
-  | 'HOME_KITCHEN_SIMPLE'
-  | 'STANDARD_RESTAURANT'
-  | 'FULL_KDS_DELIVERY';
+export type OrderStateMachineCode = 'HOME_KITCHEN_SIMPLE' | 'STANDARD_BRANCH' | 'FULL_KDS_DELIVERY';
 
 export interface OrderItemModifierSnapshot {
   readonly modifierId: string;
   readonly name: string;
-  readonly extraPriceGbp: string;
+  readonly extraPrice: string;
 }
 
 export interface OrderLineSnapshot {
@@ -40,9 +37,9 @@ export interface OrderLineSnapshot {
   readonly menuItemId: string;
   readonly itemName: string;
   readonly quantity: number;
-  readonly unitPriceGbp: string;
+  readonly unitPrice: string;
   readonly vatRatePercent: string;
-  readonly vatAmountGbp: string;
+  readonly vatAmount: string;
   readonly allergenFlags: readonly string[];
   readonly kdsTarget: KdsRoutingTarget;
   readonly modifiers: readonly OrderItemModifierSnapshot[];
@@ -51,13 +48,13 @@ export interface OrderLineSnapshot {
 export interface OrderPlacedPayload {
   readonly orderId: string;
   readonly branchId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly customerId?: string;
   readonly diningTableId?: string;
   readonly orderSource: OrderChannel;
   readonly initialStatus: OrderStatus;
   readonly stateMachineCode: OrderStateMachineCode;
-  readonly paymentMode: OrderPaymentMode;
+  readonly paymentMethod: OrderPaymentMode;
   readonly paymentToken?: string;
   readonly idempotencyKey?: string;
   readonly posTerminalId?: string;
@@ -65,13 +62,13 @@ export interface OrderPlacedPayload {
   readonly occurredAt: string;
   readonly syncedAt?: string;
   readonly items: readonly OrderLineSnapshot[];
-  readonly subtotalGbp: string;
-  readonly vatTotalGbp: string;
-  readonly deliveryFeeGbp: string;
+  readonly subtotal: string;
+  readonly vatTotal: string;
+  readonly deliveryFee: string;
   readonly loyaltyPointsHeld: number;
   readonly loyaltyWalletScope?: OrderLoyaltyScope;
-  readonly loyaltyDiscountGbp: string;
-  readonly totalAmountGbp: string;
+  readonly loyaltyDiscount: string;
+  readonly totalAmount: string;
   readonly allowLoyaltyEarn: boolean;
   readonly allowLoyaltyRedeem: boolean;
 }
@@ -79,7 +76,7 @@ export interface OrderPlacedPayload {
 export interface OrderTransitionedPayload {
   readonly orderId: string;
   readonly branchId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly customerId?: string;
   readonly fromStatus: OrderStatus;
   readonly toStatus: OrderStatus;
@@ -92,28 +89,28 @@ export interface OrderTransitionedPayload {
 export interface OrderSettledPayload {
   readonly orderId: string;
   readonly branchId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly customerId?: string;
-  readonly paymentMode: OrderPaymentMode;
+  readonly paymentMethod: OrderPaymentMode;
   readonly gatewayReference?: string;
-  readonly subtotalGbp: string;
-  readonly vatTotalGbp: string;
-  readonly deliveryFeeGbp: string;
-  readonly tipAmountGbp: string;
-  readonly loyaltyDiscountGbp: string;
-  readonly finalTotalGbp: string;
+  readonly subtotal: string;
+  readonly vatTotal: string;
+  readonly deliveryFee: string;
+  readonly tipAmount: string;
+  readonly loyaltyDiscount: string;
+  readonly finalTotal: string;
   readonly allowLoyaltyEarn: boolean;
 }
 
 export interface OrderCancelledOrRejectedPayload {
   readonly orderId: string;
   readonly branchId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly customerId?: string;
   readonly terminalStatus: 'CANCELLED' | 'REJECTED';
   readonly reason: string;
   readonly wasPaid: boolean;
-  readonly refundAmountGbp: string;
+  readonly refundAmount: string;
 }
 
 export interface KitchenTicketRequestedPayload {
@@ -126,7 +123,7 @@ export interface KitchenTicketRequestedPayload {
 export interface LoyaltyHoldRequestedPayload {
   readonly orderId: string;
   readonly userId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly issuerScope: OrderLoyaltyScope;
   readonly pointsToHold: number;
   readonly allowLoyaltyRedeem: boolean;
@@ -135,14 +132,14 @@ export interface LoyaltyHoldRequestedPayload {
 export interface OrderSettlementFinancialsRequestedPayload {
   readonly orderId: string;
   readonly branchId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly customerId?: string;
-  readonly paymentMode: OrderPaymentMode;
+  readonly paymentMethod: OrderPaymentMode;
   readonly gatewayReference?: string;
-  readonly subtotalGbp: string;
-  readonly vatGbp: string;
-  readonly deliveryFeeGbp: string;
-  readonly loyaltyDiscountGbp: string;
+  readonly subtotal: string;
+  readonly vat: string;
+  readonly deliveryFee: string;
+  readonly loyaltyDiscount: string;
   readonly allowLoyaltyEarn: boolean;
 }
 

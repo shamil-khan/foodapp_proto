@@ -42,7 +42,7 @@ const MACHINE_TRANSITIONS: Record<
       'COMPLETED',
     ],
   },
-  STANDARD_RESTAURANT: {
+  STANDARD_BRANCH: {
     PENDING_PAYMENT: [
       'PLACED',
     ],

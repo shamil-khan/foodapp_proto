@@ -1,7 +1,7 @@
 -- 5. SEED PREDEFINED SYSTEM ROLES & PERMISSIONS PER BRAND
 INSERT INTO
   "StaffRole" (
-    "restaurantId",
+    "brandId",
     "name",
     "description",
     "isSystemRole",
@@ -16,7 +16,7 @@ SELECT
   pg_temp.seed_actor ()::UUID,
   pg_temp.seed_actor ()::UUID
 FROM
-  "Restaurant" r
+  "Brand" r
   CROSS JOIN (
     VALUES
       (
@@ -168,14 +168,13 @@ ON CONFLICT DO NOTHING;
 
 
 INSERT INTO
-  "RestaurantStaff" (
+  "BrandStaff" (
     "id",
-    "restaurantId",
+    "brandId",
     "email",
     "username",
     "passwordHash",
     "name",
-    "role",
     "roleId",
     "createdBy",
     "updatedBy"
@@ -187,7 +186,6 @@ SELECT
   staff_def.username,
   '$2b$10$MockHashedPasswordStringForTenantStaff',
   staff_def.staff_name,
-  staff_def.tenant_role::"TenantRole",
   sr."id",
   pg_temp.seed_actor (),
   pg_temp.seed_actor ()
@@ -200,7 +198,6 @@ FROM
         'zara@zaras-kitchen.com',
         'zara',
         'Zara',
-        'OWNER',
         'BRAND_OWNER'
       ),
       (
@@ -209,7 +206,6 @@ FROM
         'john@bitein.com',
         'john',
         'John',
-        'OWNER',
         'BRAND_OWNER'
       ),
       (
@@ -218,7 +214,6 @@ FROM
         'leo@burgerlab-cloud.com',
         'leo',
         'Leo',
-        'OWNER',
         'BRAND_OWNER'
       ),
       (
@@ -227,7 +222,6 @@ FROM
         'sam@pizzain.com',
         'sam',
         'Sam',
-        'OWNER',
         'BRAND_OWNER'
       ),
       (
@@ -236,7 +230,6 @@ FROM
         'mia@pizzain.com',
         'mia',
         'Mia',
-        'MANAGER',
         'BRANCH_MANAGER'
       ),
       (
@@ -245,7 +238,6 @@ FROM
         'ella@pizzain.com',
         'ella',
         'Ella',
-        'ORDER_TAKER',
         'CASHIER'
       ),
       (
@@ -254,7 +246,6 @@ FROM
         'tom@pizza-hut.com',
         'tom',
         'Tom',
-        'OWNER',
         'BRAND_OWNER'
       ),
       (
@@ -263,7 +254,6 @@ FROM
         'max@pizza-hut.com',
         'max',
         'Max',
-        'ADMIN',
         'OPERATIONAL_MANAGER'
       ),
       (
@@ -272,7 +262,6 @@ FROM
         'ben@pizza-hut.com',
         'ben',
         'Ben',
-        'MANAGER',
         'BRANCH_MANAGER'
       ),
       (
@@ -281,7 +270,6 @@ FROM
         'amy@pizza-hut.com',
         'amy',
         'Amy',
-        'ORDER_TAKER',
         'CASHIER'
       )
   ) AS staff_def (
@@ -290,11 +278,10 @@ FROM
     email,
     username,
     staff_name,
-    tenant_role,
     pbac_role
   )
-  JOIN "Restaurant" r ON r."handle" = staff_def.brand_handle
-  JOIN "StaffRole" sr ON sr."restaurantId" = r."id"
+  JOIN "Brand" r ON r."handle" = staff_def.brand_handle
+  JOIN "StaffRole" sr ON sr."brandId" = r."id"
   AND sr."name" = staff_def.pbac_role
 ON CONFLICT ("email") DO NOTHING;
 
@@ -389,5 +376,5 @@ FROM
         TRUE
       )
   ) AS assign_def (staff_id, branch_id, is_primary)
-  JOIN "RestaurantStaff" rs ON rs."id" = assign_def.staff_id::UUID
+  JOIN "BrandStaff" rs ON rs."id" = assign_def.staff_id::UUID
 ON CONFLICT DO NOTHING;

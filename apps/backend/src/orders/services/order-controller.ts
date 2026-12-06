@@ -195,8 +195,6 @@ export class OrderController {
       id: string;
     },
   ) {
-    // bottom marker
-
     try {
       const detail = await this.queryBus.ask<OrderDetailDto | null>('GetOrderById', {
         orderId: params.id,
@@ -339,23 +337,23 @@ export class OrderController {
   async listOrders(
     c: Context<AppEnv>,
     query: {
-      restaurantId?: string;
+      branchId?: string;
     },
   ) {
-    const branchId = query.restaurantId ?? this.request.branchId;
+    const branchId = query.branchId ?? this.request.branchId;
     if (!branchId) {
       return c.json(
         {
-          code: 'MISSING_TENANT',
-          error: 'branchId or restaurantId is required',
+          code: 'MISSING_BRANCH',
+          error: 'branchId is required',
         },
-        400,
+        403,
       );
     }
 
     try {
-      const orders = await this.queryBus.ask<PosOrderSummaryDto[]>('GetRestaurantOrders', {
-        restaurantId: branchId,
+      const orders = await this.queryBus.ask<PosOrderSummaryDto[]>('GetBranchOrders', {
+        branchId,
       });
 
       return c.json(
@@ -377,17 +375,6 @@ export class OrderController {
   }
 
   async placeOrder(c: Context<AppEnv>, body: Record<string, unknown>) {
-    const restaurantId = (body.restaurantId as string | undefined) ?? this.request.restaurantId;
-    if (!restaurantId) {
-      return c.json(
-        {
-          code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
-        },
-        400,
-      );
-    }
-
     const res = await this.commandBus.dispatch<
       Result<
         {
@@ -398,7 +385,6 @@ export class OrderController {
       >
     >('PlacePosOrder', {
       ...body,
-      restaurantId,
     });
     if (!res.ok) return mapOrderError(c, res.error);
     return c.json(res.value as unknown as Record<string, unknown>, 201);
@@ -491,7 +477,7 @@ export class OrderController {
         {
           requestId: this.request.requestId,
           actorId: this.request.actorId,
-          restaurantId: order.snapshot.restaurantId,
+          brandId: order.snapshot.brandId,
         },
       );
       if (!trans.ok) return mapOrderError(c, trans.error);

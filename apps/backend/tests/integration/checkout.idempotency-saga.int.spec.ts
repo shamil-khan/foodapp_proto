@@ -50,12 +50,12 @@ describe('checkout.idempotency-saga — Storefront Checkout & OrderSettlementSag
         value?: {
           orderId: string;
           status: string;
-          totalAmountGbp: string;
+          totalAmount: string;
         };
       }>('CheckoutOrder', {
         branchId,
         orderSource: 'ONLINE_DELIVERY',
-        paymentMode: 'ONLINE_GATEWAY',
+        paymentMethod: 'ONLINE_GATEWAY',
         paymentToken: 'tok_visa_approved',
         idempotencyKey,
         items: [
@@ -110,7 +110,7 @@ describe('checkout.idempotency-saga — Storefront Checkout & OrderSettlementSag
       }>('CheckoutOrder', {
         branchId,
         orderSource: 'ONLINE_DELIVERY',
-        paymentMode: 'ONLINE_GATEWAY',
+        paymentMethod: 'ONLINE_GATEWAY',
         paymentToken: 'tok_visa_approved',
         idempotencyKey: `idem-empty-${randomUUID()}`,
       });
@@ -124,7 +124,7 @@ describe('checkout.idempotency-saga — Storefront Checkout & OrderSettlementSag
       }>('CheckoutOrder', {
         branchId,
         orderSource: 'ONLINE_DELIVERY',
-        paymentMode: 'ONLINE_GATEWAY',
+        paymentMethod: 'ONLINE_GATEWAY',
         paymentToken: 'tok_decline',
         idempotencyKey: `idem-declined-${randomUUID()}`,
         items: [

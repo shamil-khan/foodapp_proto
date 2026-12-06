@@ -16,14 +16,8 @@ import { ScopedRepository } from '@/core/infrastructure/scoped-repository';
 import { OrderAggregate, type OrderAggregateState } from '@/orders/domain/order-aggregate';
 import type {
   OrderCancelledOrRejectedPayload,
-  OrderChannel,
-  OrderItemModifierSnapshot,
-  OrderLineSnapshot,
-  OrderLoyaltyScope,
-  OrderPaymentMode,
   OrderPlacedPayload,
   OrderSettledPayload,
-  OrderStateMachineCode,
   OrderStatus,
   OrderTransitionedPayload,
 } from '@/orders/domain/order-events';
@@ -31,7 +25,7 @@ import type {
 function mapStatusToLegacyMilestone(status: OrderStatus): string {
   switch (status) {
     case 'ACCEPTED':
-      return 'RESTAURANT_ACCEPTED';
+      return 'BRANCH_ACCEPTED';
     case 'PREPARING':
     case 'PACKING':
       return 'FOOD_PREPARING';
@@ -68,73 +62,13 @@ export class OrderRepository extends ScopedRepository {
 
   async findById(orderId: string): Promise<OrderAggregate | null> {
     const { events, memento } = await this.eventStore.loadStream<OrderAggregateState>(orderId);
-    if (memento || events.length > 0) {
-      const agg = OrderAggregate.empty(orderId);
-      agg.loadFromHistory(events, memento);
-      return agg;
+    if (!memento && events.length === 0) {
+      return null;
     }
 
-    // Fallback read-model hydration for seeded orders without prior event streams
-    const oCols = OrderTable.cols;
-    const oQ = sqlSelect(OrderTable).whereEq(oCols.id, orderId).activeOnly().compile();
-    const row = await this.uow.queryOne(oQ);
-    if (!row) return null;
-
-    const liCols = OrderLineItemTable.cols;
-    const liQ = sqlSelect(OrderLineItemTable)
-      .whereEq(liCols.orderId, orderId)
-      .activeOnly()
-      .compile();
-    const lineRows = await this.uow.queryMany(liQ);
-    const items: OrderLineSnapshot[] = lineRows.map((l) => ({
-      lineId: l.id,
-      menuItemId: l.menuItemId ?? l.id,
-      itemName: l.itemName,
-      quantity: l.quantity,
-      unitPriceGbp: l.frozenPrice,
-      vatRatePercent: l.vatRateSnapshot,
-      vatAmountGbp: l.vatAmountSnapshot,
-      allergenFlags: l.allergenFlagsSnapshot ?? [],
-      kdsTarget: 'KITCHEN_SCREEN',
-      modifiers: Array.isArray(l.modifiersSnapshot)
-        ? (l.modifiersSnapshot as unknown as OrderItemModifierSnapshot[])
-        : [],
-    }));
-
-    return OrderAggregate.fromSnapshot(
-      row.id,
-      {
-        branchId: row.branchId,
-        restaurantId: '',
-        customerId: row.customerId ?? undefined,
-        diningTableId: row.diningTableId ?? undefined,
-        orderSource: row.orderSource as OrderChannel,
-        status: row.status as OrderStatus,
-        stateMachineCode: row.stateMachineCode as OrderStateMachineCode,
-        paymentMode: row.paymentMethod as OrderPaymentMode,
-        isPaid: row.status === 'COMPLETED',
-        idempotencyKey: row.idempotencyKey ?? undefined,
-        posTerminalId: row.posTerminalId ?? undefined,
-        posReceiptNumber: row.posReceiptNumber ?? undefined,
-        occurredAt: new Date(row.occurredAt).toISOString(),
-        syncedAt: row.syncedAt ? new Date(row.syncedAt).toISOString() : undefined,
-        items,
-        subtotalGbp: row.subtotal,
-        vatTotalGbp: row.vatTotal,
-        deliveryFeeGbp: row.deliveryFee,
-        tipAmountGbp: row.tipAmount,
-        loyaltyPointsHeld: row.loyaltyPointsHeld,
-        loyaltyWalletScope: (row.loyaltyWalletScope as OrderLoyaltyScope | null) ?? undefined,
-        loyaltyDiscountGbp: row.loyaltyDiscountGbp,
-        totalAmountGbp: row.totalAmount,
-        allowLoyaltyEarn: row.allowLoyaltyEarn,
-        allowLoyaltyRedeem: row.allowLoyaltyRedeem,
-        deliveryProviderCode: row.deliveryProviderCode ?? undefined,
-        externalDeliveryId: row.externalDeliveryId ?? undefined,
-        providerPayloadSnapshot: row.providerPayloadSnapshot ?? undefined,
-      },
-      row.rowVersion,
-    );
+    const agg = OrderAggregate.empty(orderId);
+    agg.loadFromHistory(events, memento);
+    return agg;
   }
 
   async findByBranchIdempotencyKey(
@@ -167,7 +101,7 @@ export class OrderRepository extends ScopedRepository {
         customerId: p.customerId ?? null,
         diningTableId: p.diningTableId ?? null,
         orderSource: p.orderSource,
-        paymentMethod: p.paymentMode,
+        paymentMethod: p.paymentMethod,
         status: p.initialStatus,
         stateMachineCode: p.stateMachineCode,
         idempotencyKey: p.idempotencyKey ?? null,
@@ -175,14 +109,14 @@ export class OrderRepository extends ScopedRepository {
         posReceiptNumber: p.posReceiptNumber ?? null,
         occurredAt: new Date(p.occurredAt),
         syncedAt: p.syncedAt ? new Date(p.syncedAt) : null,
-        subtotal: p.subtotalGbp,
-        vatTotal: p.vatTotalGbp,
-        deliveryFee: p.deliveryFeeGbp,
+        subtotal: p.subtotal,
+        vatTotal: p.vatTotal,
+        deliveryFee: p.deliveryFee,
         tipAmount: '0.00',
-        totalAmount: p.totalAmountGbp,
+        totalAmount: p.totalAmount,
         loyaltyPointsHeld: p.loyaltyPointsHeld,
         loyaltyWalletScope: p.loyaltyWalletScope ?? null,
-        loyaltyDiscountGbp: p.loyaltyDiscountGbp,
+        loyaltyDiscount: p.loyaltyDiscount,
         allowLoyaltyEarn: p.allowLoyaltyEarn,
         allowLoyaltyRedeem: p.allowLoyaltyRedeem,
         rowVersion: event.version,
@@ -199,10 +133,10 @@ export class OrderRepository extends ScopedRepository {
           orderId: p.orderId,
           menuItemId: item.menuItemId,
           itemName: item.itemName,
-          frozenPrice: item.unitPriceGbp,
+          frozenPrice: item.unitPrice,
           quantity: item.quantity,
           vatRateSnapshot: item.vatRatePercent,
-          vatAmountSnapshot: item.vatAmountGbp,
+          vatAmountSnapshot: item.vatAmount,
           allergenFlagsSnapshot: [
             ...item.allergenFlags,
           ],
@@ -270,9 +204,9 @@ export class OrderRepository extends ScopedRepository {
 
     const upd = sqlUpdate(OrderTable)
       .set({
-        paymentMethod: p.paymentMode,
-        tipAmount: p.tipAmountGbp,
-        totalAmount: p.finalTotalGbp,
+        paymentMethod: p.paymentMethod,
+        tipAmount: p.tipAmount,
+        totalAmount: p.finalTotal,
         rowVersion: event.version,
         updatedAt: new Date(),
         updatedBy: actorId,

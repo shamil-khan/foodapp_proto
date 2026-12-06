@@ -10,7 +10,7 @@ import {
 import Decimal from 'decimal.js';
 import type { EventBus } from '@/core/application/event-bus';
 import type { ScopedFactory } from '@/core/application/scoped-factory';
-import { formatGbp } from '@/core/domain/money';
+import { formatMoney } from '@/core/domain/money';
 import { AppLogger } from '@/logger';
 import type { LoyaltySettlementService } from '@/loyalty/application/commands';
 import type {
@@ -38,7 +38,7 @@ export class LoyaltySettlementEventHandler {
 
   private openLoyaltyScope(params: {
     readonly userId?: string;
-    readonly restaurantId?: string;
+    readonly brandId?: string;
     readonly actorId: string;
     readonly requestId?: string;
   }) {
@@ -46,7 +46,7 @@ export class LoyaltySettlementEventHandler {
       requestId: params.requestId ?? `event-loyalty-${Date.now()}`,
       actorId: params.userId ?? params.actorId,
       actorSource: params.userId ? 'CUSTOMER' : 'POS_STAFF',
-      restaurantId: params.restaurantId,
+      brandId: params.brandId,
       permissions: params.userId ? CUSTOMER_PERMISSIONS : TENANT_PERMISSIONS,
     });
   }
@@ -75,7 +75,7 @@ export class LoyaltySettlementEventHandler {
       const p = event.payload as {
         readonly orderId: string;
         readonly userId: string;
-        readonly restaurantId: string;
+        readonly brandId: string;
         readonly issuerScope: LoyaltyIssuerScope;
         readonly pointsToHold: number;
         readonly allowLoyaltyRedeem: boolean;
@@ -83,7 +83,7 @@ export class LoyaltySettlementEventHandler {
 
       const scoped = this.openLoyaltyScope({
         userId: p.userId,
-        restaurantId: p.restaurantId,
+        brandId: p.brandId,
         actorId: event.metadata.actorId,
         requestId: event.metadata.requestId,
       });
@@ -94,7 +94,7 @@ export class LoyaltySettlementEventHandler {
           return await scoped.service.holdCheckoutPoints(
             {
               userId: p.userId,
-              restaurantId: p.restaurantId,
+              brandId: p.brandId,
               orderId: p.orderId,
               issuerScope: p.issuerScope,
               pointsToHold: p.pointsToHold,
@@ -139,7 +139,7 @@ export class LoyaltySettlementEventHandler {
               orderId: p.orderId,
               userId: p.userId,
               pointsHeld: outcome.value.pointsHeld,
-              discountGbp: formatGbp(outcome.value.discountGbp),
+              discount: formatMoney(outcome.value.discount),
               issuerScope: outcome.value.issuerScope,
             } satisfies LoyaltyHoldConfirmedPayload,
             metadata: event.metadata,
@@ -150,19 +150,18 @@ export class LoyaltySettlementEventHandler {
         await scoped.dispose();
       }
     });
-
     eventBus.subscribe('BillingSettlementRecorded', async (event) => {
       const p = event.payload as {
         readonly orderId: string;
-        readonly restaurantId: string;
+        readonly brandId: string;
         readonly customerId?: string;
-        readonly subtotalGbp: string;
+        readonly subtotal: string;
         readonly allowLoyaltyEarn?: boolean;
       };
 
       const scoped = this.openLoyaltyScope({
         userId: p.customerId,
-        restaurantId: p.restaurantId,
+        brandId: p.brandId,
         actorId: event.metadata.actorId,
         requestId: event.metadata.requestId,
       });
@@ -174,8 +173,8 @@ export class LoyaltySettlementEventHandler {
           await scoped.service.settleOrderLoyalty({
             orderId: p.orderId,
             userId: p.customerId,
-            restaurantId: p.restaurantId,
-            netFoodSubtotalGbp: new Decimal(p.subtotalGbp),
+            brandId: p.brandId,
+            netFoodSubtotal: new Decimal(p.subtotal),
             allowLoyaltyEarn: p.allowLoyaltyEarn ?? true,
             actorId: event.metadata.actorId,
             tx,
@@ -227,13 +226,13 @@ export class LoyaltySettlementEventHandler {
     eventBus.subscribe('MerchantLoyaltyOffsetRequested', async (event) => {
       const p = event.payload as {
         readonly settlementId: string;
-        readonly restaurantId: string;
-        readonly maxOffsetGbp: string;
+        readonly brandId: string;
+        readonly maxOffset: string;
         readonly markPaidReference?: string;
       };
 
       const scoped = this.openLoyaltyScope({
-        restaurantId: p.restaurantId,
+        brandId: p.brandId,
         actorId: event.metadata.actorId,
         requestId: event.metadata.requestId,
       });
@@ -242,9 +241,9 @@ export class LoyaltySettlementEventHandler {
         const offsetRes = await this.uow.transaction(async (tx) => {
           if (!(await this.claimEventOnce(event.eventId, tx))) return null;
           return await scoped.service.redeemMerchantPointsForFeeOffset({
-            restaurantId: p.restaurantId,
+            brandId: p.brandId,
             settlementId: p.settlementId,
-            maxOffsetGbp: new Decimal(p.maxOffsetGbp),
+            maxOffset: new Decimal(p.maxOffset),
             actorId: event.metadata.actorId,
             tx,
           });
@@ -261,9 +260,9 @@ export class LoyaltySettlementEventHandler {
             occurredAt: new Date(),
             payload: {
               settlementId: p.settlementId,
-              restaurantId: p.restaurantId,
+              brandId: p.brandId,
               pointsRedeemed: offsetRes.pointsRedeemed,
-              offsetGbp: formatGbp(offsetRes.offsetGbp),
+              offset: formatMoney(offsetRes.offset),
               markPaidReference: p.markPaidReference,
             } satisfies MerchantLoyaltyOffsetAppliedPayload,
             metadata: event.metadata,

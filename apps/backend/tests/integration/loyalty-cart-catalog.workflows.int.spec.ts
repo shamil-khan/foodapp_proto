@@ -34,7 +34,7 @@ async function loginPos(credentials: {
 }
 
 describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis Cart Merge & Catalog Workflows', () => {
-  const restaurantId = 'a0000000-0000-4000-8000-000000000005';
+  const brandId = 'a0000000-0000-4000-8000-000000000005';
   const cliftonBranchId = 'b0000000-0000-4000-8000-000000000006';
   const menuItemId = 'e0000000-0000-4000-8000-000000000006';
   const customerId = '11111111-1111-4111-8111-111111111111';
@@ -97,7 +97,7 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
       const holdRes = await loyaltyService.holdCheckoutPoints(
         {
           userId: customerId,
-          restaurantId,
+          brandId,
           orderId,
           issuerScope: 'PLATFORM',
           pointsToHold: 100,
@@ -110,8 +110,8 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
       await loyaltyService.settleOrderLoyalty({
         orderId,
         userId: customerId,
-        restaurantId,
-        netFoodSubtotalGbp: new Decimal('20.00'),
+        brandId,
+        netFoodSubtotal: new Decimal('20.00'),
         allowLoyaltyEarn: true,
         actorId: tomStaffId,
       });
@@ -130,7 +130,7 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
       const secondHold = await loyaltyService.holdCheckoutPoints(
         {
           userId: customerId,
-          restaurantId,
+          brandId,
           orderId: cancelOrderId,
           issuerScope: 'PLATFORM',
           pointsToHold: 50,
@@ -149,7 +149,7 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
       await loyaltyRepo.appendEntry({
         userId: customerId,
         holderType: 'MERCHANT',
-        holderId: restaurantId,
+        holderId: brandId,
         issuerScope: 'PLATFORM',
         txType: 'EARNED',
         sourceType: 'B2B_REBATE',
@@ -158,13 +158,12 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
         actorId: tomStaffId,
       });
 
-      // - Merchant B2B offset (`redeemMerchantPointsForFeeOffset`):
       const merchantScope = rootContainer.createScope({
         request: {
           requestId: randomUUID(),
           actorId: tomStaffId,
           actorSource: 'POS_STAFF',
-          restaurantId,
+          brandId,
           branchId: cliftonBranchId,
           permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
         },
@@ -175,9 +174,9 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
         const offset = await merchantScope
           .get('loyaltySettlementService')
           .redeemMerchantPointsForFeeOffset({
-            restaurantId,
+            brandId,
             settlementId: randomUUID(),
-            maxOffsetGbp: new Decimal('2.00'),
+            maxOffset: new Decimal('2.00'),
             actorId: tomStaffId,
           });
         expect(offset.pointsRedeemed).toBe(200);
@@ -227,7 +226,6 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
       await customerScope.dispose();
     }
   });
-
   it('exercises RedisCartService save/merge/get, catalog item creation, price review & delivery webhook via HTTP', async () => {
     const scope = rootContainer.createScope({
       request: {
@@ -420,7 +418,7 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
     ]).toContain(reviewRes.status);
 
     await pgPool.query(
-      `UPDATE "RestaurantBranch" SET "deliveryMode" = 'EXTERNAL_3PL', "deliveryProviderCode" = 'stuart' WHERE "id" = $1`,
+      `UPDATE "BrandBranch" SET "deliveryMode" = 'EXTERNAL_3PL', "deliveryProviderCode" = 'stuart' WHERE "id" = $1`,
       [
         cliftonBranchId,
       ],

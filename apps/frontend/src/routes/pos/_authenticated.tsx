@@ -11,7 +11,7 @@ export const Route = createFileRoute('/pos/_authenticated')({
   beforeLoad: async ({ context }) => {
     const session = context.auth.getSession();
 
-    if (!session || session.actorSource !== ActorSource.POS_STAFF || !session.restaurantId) {
+    if (!session || session.actorSource !== ActorSource.POS_STAFF || !session.brandId) {
       throw redirect({
         to: '/pos/login',
       });
@@ -60,7 +60,7 @@ function AuthenticatedPosLayout() {
         activeBranchId: s.activeBranchId,
         activeBranchKey: s.activeBranchKey,
         roleId: s.roleId,
-        role: s.role,
+        role: s.roleName,
         permissions: s.permissions,
         assignedBranches: s.assignedBranches,
       });
@@ -85,6 +85,7 @@ function AuthenticatedPosLayout() {
       to: '/',
     });
   };
+
   const canUnlockDevice = authStore.hasAnyPermission(
     'brand:branches:create',
     'branch:status:manage',

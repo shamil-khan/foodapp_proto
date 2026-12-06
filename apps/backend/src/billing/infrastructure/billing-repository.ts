@@ -11,7 +11,7 @@ import Decimal from 'decimal.js';
 import type { FinancialLedgerState } from '@/billing/domain/billing-aggregate';
 import type { JournalLineSpec } from '@/billing/domain/billing-events';
 import type { RequestContext } from '@/core/application/authorization';
-import { formatGbp } from '@/core/domain/money';
+import { formatMoney } from '@/core/domain/money';
 import { ScopedRepository } from '@/core/infrastructure/scoped-repository';
 
 export class BillingRepository extends ScopedRepository {
@@ -22,11 +22,11 @@ export class BillingRepository extends ScopedRepository {
     this.uow = uow;
   }
 
-  async loadRestaurantLedgerState(
-    restaurantId: string,
+  async loadBrandLedgerState(
+    brandId: string,
     tx: DbExecutor = this.uow,
   ): Promise<FinancialLedgerState> {
-    this.resolveRestaurantScope(restaurantId);
+    this.resolveBrandScope(brandId);
 
     const fCols = FinancialLedgerTable.cols;
     const q = sqlSelect(FinancialLedgerTable)
@@ -36,7 +36,7 @@ export class BillingRepository extends ScopedRepository {
         fCols.creditAmount,
         fCols.debitAmount,
       ])
-      .whereEq(fCols.restaurantId, restaurantId)
+      .whereEq(fCols.brandId, brandId)
       .whereNull(fCols.settlementId)
       .activeOnly()
       .compile();
@@ -59,9 +59,9 @@ export class BillingRepository extends ScopedRepository {
     }
 
     return {
-      restaurantId,
-      merchantPayableGbp: formatGbp(payable),
-      cashCommissionReceivableGbp: formatGbp(cashReceivable),
+      brandId,
+      merchantPayable: formatMoney(payable),
+      cashCommissionReceivable: formatMoney(cashReceivable),
       settledOrderIds: [
         ...settledOrderIds,
       ],
@@ -72,23 +72,24 @@ export class BillingRepository extends ScopedRepository {
     params: {
       readonly orderId: string;
       readonly branchId: string;
-      readonly restaurantId: string;
+      readonly brandId: string;
       readonly lines: readonly JournalLineSpec[];
       readonly actorId: string;
     },
     tx: DbExecutor = this.uow,
   ): Promise<void> {
-    // Write all balanced double-entry journal lines atomically within a single UnitOfWork
+    // Atomic double-entry write: all debit & credit lines for an order commit together
+    // so a mid-loop failure cannot leave an unbalanced journal in FinancialLedger.
     const writeLines = async (exec: DbExecutor): Promise<void> => {
       for (const line of params.lines) {
         const ins = sqlInsert(FinancialLedgerTable)
           .values({
             orderId: params.orderId,
-            restaurantId: params.restaurantId,
+            brandId: params.brandId,
             entityName: `${line.accountCode}:${params.branchId}`,
             accountCode: line.accountCode,
-            debitAmount: line.side === 'DEBIT' ? line.amountGbp : '0.00',
-            creditAmount: line.side === 'CREDIT' ? line.amountGbp : '0.00',
+            debitAmount: line.side === 'DEBIT' ? line.amount : '0.00',
+            creditAmount: line.side === 'CREDIT' ? line.amount : '0.00',
             description: line.description,
             createdBy: params.actorId,
             updatedBy: params.actorId,
@@ -105,14 +106,14 @@ export class BillingRepository extends ScopedRepository {
     await writeLines(tx);
   }
 
-  async getUnsettledCashReceivableTotal(restaurantId: string): Promise<Decimal> {
+  async getUnsettledCashReceivableTotal(brandId: string): Promise<Decimal> {
     const fCols = FinancialLedgerTable.cols;
     const q = sqlSelect(FinancialLedgerTable)
       .select([
         fCols.debitAmount,
         fCols.creditAmount,
       ])
-      .whereEq(fCols.restaurantId, restaurantId)
+      .whereEq(fCols.brandId, brandId)
       .whereEq(fCols.accountCode, 'MERCHANT_CASH_RECEIVABLE')
       .whereNull(fCols.settlementId)
       .activeOnly()
@@ -128,14 +129,14 @@ export class BillingRepository extends ScopedRepository {
 
   async createMerchantSettlement(
     data: {
-      readonly restaurantId: string;
+      readonly brandId: string;
       readonly periodStart: Date;
       readonly periodEnd: Date;
-      readonly grossOnlinePayableGbp: string;
-      readonly cashCommissionReceivableGbp: string;
-      readonly loyaltyFeeOffsetGbp: string;
-      readonly commissionVatGbp: string;
-      readonly netPayoutGbp: string;
+      readonly grossOnlinePayable: string;
+      readonly cashCommissionReceivable: string;
+      readonly loyaltyFeeOffset: string;
+      readonly commissionVat: string;
+      readonly netPayout: string;
       readonly status: 'PENDING_PAYOUT' | 'PAID' | 'HELD_FROZEN';
       readonly actorId: string;
     },
@@ -144,14 +145,14 @@ export class BillingRepository extends ScopedRepository {
     const mCols = MerchantSettlementTable.cols;
     const ins = sqlInsert(MerchantSettlementTable)
       .values({
-        restaurantId: data.restaurantId,
+        brandId: data.brandId,
         periodStart: data.periodStart,
         periodEnd: data.periodEnd,
-        grossOnlinePayableGbp: data.grossOnlinePayableGbp,
-        cashCommissionReceivableGbp: data.cashCommissionReceivableGbp,
-        loyaltyFeeOffsetGbp: data.loyaltyFeeOffsetGbp,
-        commissionVatGbp: data.commissionVatGbp,
-        netPayoutGbp: data.netPayoutGbp,
+        grossOnlinePayable: data.grossOnlinePayable,
+        cashCommissionReceivable: data.cashCommissionReceivable,
+        loyaltyFeeOffset: data.loyaltyFeeOffset,
+        commissionVat: data.commissionVat,
+        netPayout: data.netPayout,
         status: data.status,
         createdBy: data.actorId,
         updatedBy: data.actorId,
@@ -170,7 +171,7 @@ export class BillingRepository extends ScopedRepository {
         settlementId,
       })
       .withAuditBump(data.actorId)
-      .whereEq(fCols.restaurantId, data.restaurantId)
+      .whereEq(fCols.brandId, data.brandId)
       .whereNull(fCols.settlementId)
       .whereNull(fCols.deletedAt)
       .compile();

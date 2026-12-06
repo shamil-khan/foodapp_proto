@@ -79,7 +79,7 @@ export const PlatformAdminLoginBodySchema = z
 
 export const CreatePosStaffBodySchema = z
   .object({
-    restaurantId: z.uuid().optional(),
+    brandId: z.uuid().optional(),
     name: z.string().min(2).max(100),
     username: z
       .string()
@@ -112,17 +112,12 @@ export const StaffAssignedBranchSchema = z.object({
 export const PosStaffClaimsSchema = z
   .object({
     staffId: z.uuid(),
-    restaurantId: z.uuid(),
+    brandId: z.uuid(),
     brandHandle: z.string(),
     activeBranchId: z.string(),
     activeBranchKey: z.string(),
     roleId: z.string(),
-    role: z.enum([
-      'OWNER',
-      'ADMIN',
-      'MANAGER',
-      'ORDER_TAKER',
-    ]),
+    roleName: z.string(),
     name: z.string(),
     email: z.email(),
     permissions: z.array(PermissionSchema),
@@ -149,8 +144,8 @@ export const ActiveActorProfileSchema = z
     ]),
     name: z.string(),
     email: z.email(),
-    role: z.string(),
-    restaurantId: z.uuid().optional(),
+    roleName: z.string(),
+    brandId: z.uuid().optional(),
     branchId: z.string().optional(),
     roleId: z.string().optional(),
     permissions: z.array(PermissionSchema),
@@ -160,7 +155,7 @@ export const ActiveActorProfileSchema = z
 export const StaffRoleItemSchema = z
   .object({
     id: z.uuid(),
-    restaurantId: z.uuid(),
+    brandId: z.uuid(),
     name: z.string(),
     description: z.string().nullable(),
     isSystemRole: z.boolean(),
@@ -169,12 +164,12 @@ export const StaffRoleItemSchema = z
   .openapi('StaffRoleItem');
 
 export const ListRolesQuerySchema = z.object({
-  restaurantId: z
+  brandId: z
     .uuid()
     .optional()
     .openapi({
       param: {
-        name: 'restaurantId',
+        name: 'brandId',
         in: 'query',
       },
     }),
@@ -200,7 +195,7 @@ export const StaffIdParamSchema = z.object({
 
 export const CreateStaffRoleBodySchema = z
   .object({
-    restaurantId: z.uuid().optional(),
+    brandId: z.uuid().optional(),
     name: z.string().min(2).max(50).openapi({
       example: 'EVENING_FLOOR_LEAD',
     }),
@@ -1176,20 +1171,20 @@ export const resolveIpGeoRoute = createRoute({
   tags: [
     'Customer Preferences',
   ],
-  summary: 'Resolve approximate UK city/county/postcode sector from IP headers with UK fallback',
+  summary: 'Resolve approximate city/county/postcode sector from IP headers with fallback',
   responses: {
     200: {
-      description: 'Approximate UK location',
+      description: 'Approximate location',
       content: {
         'application/json': {
           schema: z.object({
             city: z.string(),
             county: z.string().nullable(),
             postcodeSector: z.string(),
-            country: z.literal('United Kingdom'),
+            country: z.string(),
             source: z.enum([
               'IP_HEADER',
-              'UK_DEFAULT',
+              'DEFAULT_FALLBACK',
             ]),
           }),
         },
@@ -1312,7 +1307,7 @@ export const createCustomerAddressRoute = createRoute({
   tags: [
     'Customer Preferences',
   ],
-  summary: 'Save a UK delivery address for the authenticated customer',
+  summary: 'Save a delivery address for the authenticated customer',
   security: [
     {
       bearerAuth: [],

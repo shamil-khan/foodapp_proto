@@ -1,10 +1,10 @@
 import {
   ANONYMOUS_ACTOR_ID,
   BranchMenuOverrideTable,
+  BrandBranchTable,
+  BrandTable,
   CategoryTable,
   MenuItemTable,
-  RestaurantBranchTable,
-  RestaurantTable,
   type redisClient,
   sqlSelect,
 } from '@foodapp/db';
@@ -78,13 +78,13 @@ export class GetBranchMenuSnapshotHandler
 
 export interface BrandCategoryDto {
   readonly id: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly name: string;
   readonly sortWeight: number;
 }
 
 export interface ListBrandCategoriesQuery extends Query<BrandCategoryDto[]> {
-  readonly restaurantId: string;
+  readonly brandId: string;
 }
 
 export class ListBrandCategoriesHandler
@@ -102,11 +102,11 @@ export class ListBrandCategoriesHandler
       sqlSelect(CategoryTable)
         .select([
           cCols.id,
-          cCols.restaurantId,
+          cCols.brandId,
           cCols.name,
           cCols.sortWeight,
         ])
-        .whereEq(cCols.restaurantId, query.restaurantId)
+        .whereEq(cCols.brandId, query.brandId)
         .activeOnly()
         .orderBy(cCols.sortWeight, 'ASC')
         .orderBy(cCols.name, 'ASC')
@@ -115,7 +115,7 @@ export class ListBrandCategoriesHandler
 
     return rows.map((r) => ({
       id: r.id,
-      restaurantId: r.restaurantId,
+      brandId: r.brandId,
       name: r.name,
       sortWeight: r.sortWeight,
     }));
@@ -149,7 +149,7 @@ export interface DiscoveryDishItemDto {
   readonly supportsPlatformDelivery: boolean;
 }
 
-export interface DiscoverUkDishesResultDto {
+export interface DiscoverDishesResultDto {
   readonly items: readonly DiscoveryDishItemDto[];
   readonly total: number;
   readonly skip: number;
@@ -157,7 +157,7 @@ export interface DiscoverUkDishesResultDto {
   readonly hasMore: boolean;
 }
 
-export interface DiscoverUkDishesQuery extends Query<DiscoverUkDishesResultDto> {
+export interface DiscoverDishesQuery extends Query<DiscoverDishesResultDto> {
   readonly city?: string;
   readonly county?: string;
   readonly postcode?: string;
@@ -168,8 +168,8 @@ export interface DiscoverUkDishesQuery extends Query<DiscoverUkDishesResultDto> 
   readonly take?: number;
 }
 
-export class DiscoverUkDishesHandler
-  implements QueryHandler<DiscoverUkDishesQuery, DiscoverUkDishesResultDto>
+export class DiscoverDishesHandler
+  implements QueryHandler<DiscoverDishesQuery, DiscoverDishesResultDto>
 {
   private readonly readRepo: ReadRepository;
 
@@ -183,9 +183,9 @@ export class DiscoverUkDishesHandler
     return lower.startsWith('#') ? lower : `#${lower}`;
   }
 
-  private async fetchEligibleBranches(query: DiscoverUkDishesQuery) {
-    const bCols = RestaurantBranchTable.cols;
-    const branchBuilder = sqlSelect(RestaurantBranchTable)
+  private async fetchEligibleBranches(query: DiscoverDishesQuery) {
+    const bCols = BrandBranchTable.cols;
+    const branchBuilder = sqlSelect(BrandBranchTable)
       .whereEq(bCols.isActive, true)
       .whereEq(bCols.servesOnline, true)
       .whereEq(bCols.operationalStatus, 'OPEN')
@@ -207,17 +207,17 @@ export class DiscoverUkDishesHandler
     return this.readRepo.findMany(branchBuilder.compile());
   }
 
-  private async fetchActiveBrandMap(restaurantIds: readonly string[]) {
-    const rCols = RestaurantTable.cols;
+  private async fetchActiveBrandMap(brandIds: readonly string[]) {
+    const rCols = BrandTable.cols;
     const brands = await this.readRepo.findMany(
-      sqlSelect(RestaurantTable)
+      sqlSelect(BrandTable)
         .select([
           rCols.id,
           rCols.name,
           rCols.handle,
           rCols.logoUrl,
         ])
-        .whereIn(rCols.id, restaurantIds)
+        .whereIn(rCols.id, brandIds)
         .whereEq(rCols.isActiveOverride, true)
         .activeOnly()
         .compile(),
@@ -230,16 +230,16 @@ export class DiscoverUkDishesHandler
     );
   }
 
-  private async fetchMenuGraph(restaurantIds: readonly string[], branchIds: readonly string[]) {
+  private async fetchMenuGraph(brandIds: readonly string[], branchIds: readonly string[]) {
     const cCols = CategoryTable.cols;
     const categories = await this.readRepo.findMany(
       sqlSelect(CategoryTable)
         .select([
           cCols.id,
-          cCols.restaurantId,
+          cCols.brandId,
           cCols.name,
         ])
-        .whereIn(cCols.restaurantId, restaurantIds)
+        .whereIn(cCols.brandId, brandIds)
         .activeOnly()
         .compile(),
     );
@@ -322,14 +322,14 @@ export class DiscoverUkDishesHandler
   }
 
   private collectBranchDishes(params: {
-    branch: Awaited<ReturnType<DiscoverUkDishesHandler['fetchEligibleBranches']>>[number];
+    branch: Awaited<ReturnType<DiscoverDishesHandler['fetchEligibleBranches']>>[number];
     brand: {
       id: string;
       name: string;
       handle: string;
       logoUrl: string | null;
     };
-    graph: NonNullable<Awaited<ReturnType<DiscoverUkDishesHandler['fetchMenuGraph']>>>;
+    graph: NonNullable<Awaited<ReturnType<DiscoverDishesHandler['fetchMenuGraph']>>>;
     cleanQ: string;
     cleanTag: string | null;
   }): DiscoveryDishItemDto[] {
@@ -338,7 +338,7 @@ export class DiscoverUkDishesHandler
 
     for (const item of graph.menuItems) {
       const cat = graph.categoryMap.get(item.categoryId);
-      if (cat?.restaurantId !== branch.restaurantId) continue;
+      if (cat?.brandId !== branch.brandId) continue;
 
       const ov = graph.overrideMap.get(`${branch.id}:${item.id}`);
       if (
@@ -405,7 +405,7 @@ export class DiscoverUkDishesHandler
     return items;
   }
 
-  async execute(query: DiscoverUkDishesQuery): Promise<DiscoverUkDishesResultDto> {
+  async execute(query: DiscoverDishesQuery): Promise<DiscoverDishesResultDto> {
     const skip = Math.max(0, query.skip ?? 0);
     const take = Math.min(Math.max(1, query.take ?? 20), 50);
     const empty = {
@@ -420,9 +420,9 @@ export class DiscoverUkDishesHandler
     if (branches.length === 0) return empty;
 
     const brandMap = await this.fetchActiveBrandMap(
-      Array.from(new Set(branches.map((b) => b.restaurantId))),
+      Array.from(new Set(branches.map((b) => b.brandId))),
     );
-    const activeBranches = branches.filter((b) => brandMap.has(b.restaurantId));
+    const activeBranches = branches.filter((b) => brandMap.has(b.brandId));
     if (activeBranches.length === 0) return empty;
 
     const graph = await this.fetchMenuGraph(
@@ -434,7 +434,7 @@ export class DiscoverUkDishesHandler
     const cleanQ = query.q?.trim().toLowerCase() ?? '';
     const cleanTag = this.normalizeTag(query.tag);
     const matched = activeBranches.flatMap((branch) => {
-      const brand = brandMap.get(branch.restaurantId);
+      const brand = brandMap.get(branch.brandId);
       return brand
         ? this.collectBranchDishes({
             branch,

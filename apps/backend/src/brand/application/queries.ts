@@ -1,10 +1,10 @@
 import {
+  BrandBranchTable,
+  BrandLayoutTable,
+  BrandTable,
   type HomePickupPrivacyMode,
   type KitchenType,
   type OperationalStatus,
-  RestaurantBranchTable,
-  RestaurantLayoutTable,
-  RestaurantTable,
   sqlSelect,
 } from '@foodapp/db';
 import {
@@ -20,7 +20,7 @@ import type { ReadRepository } from '@/core/infrastructure/read-repository';
 
 export interface StorefrontBranchDto {
   id: string;
-  restaurantId: string;
+  brandId: string;
   name: string;
   branchKey: string;
   city: string;
@@ -86,16 +86,16 @@ export class ListBrandsHandler implements QueryHandler<ListBrandsQuery, Storefro
     this.readRepo = readRepo;
   }
 
-  private async resolveMatchingRestaurantIds(query: ListBrandsQuery): Promise<Set<string> | null> {
+  private async resolveMatchingBrandIds(query: ListBrandsQuery): Promise<Set<string> | null> {
     const hasBranchFilter = Boolean(
       query.onlineOnly || query.city?.trim() || query.county?.trim() || query.postcode?.trim(),
     );
     if (!hasBranchFilter) return null;
 
-    const bCols = RestaurantBranchTable.cols;
-    const branchBuilder = sqlSelect(RestaurantBranchTable)
+    const bCols = BrandBranchTable.cols;
+    const branchBuilder = sqlSelect(BrandBranchTable)
       .select([
-        bCols.restaurantId,
+        bCols.brandId,
       ])
       .whereEq(bCols.isActive, true)
       .activeOnly();
@@ -114,15 +114,15 @@ export class ListBrandsHandler implements QueryHandler<ListBrandsQuery, Storefro
     }
 
     const branchRows = await this.readRepo.findMany(branchBuilder.compile());
-    return new Set(branchRows.map((b) => b.restaurantId));
+    return new Set(branchRows.map((b) => b.brandId));
   }
 
   async execute(query: ListBrandsQuery): Promise<StorefrontBrandDto[]> {
-    const eligibleIds = await this.resolveMatchingRestaurantIds(query);
+    const eligibleIds = await this.resolveMatchingBrandIds(query);
     if (eligibleIds && eligibleIds.size === 0) return [];
 
-    const rCols = RestaurantTable.cols;
-    const builder = sqlSelect(RestaurantTable)
+    const rCols = BrandTable.cols;
+    const builder = sqlSelect(BrandTable)
       .select([
         rCols.id,
         rCols.name,
@@ -148,17 +148,17 @@ export class ListBrandsHandler implements QueryHandler<ListBrandsQuery, Storefro
     const brands = await this.readRepo.findMany(q);
     if (brands.length === 0) return [];
 
-    const lCols = RestaurantLayoutTable.cols;
-    const lq = sqlSelect(RestaurantLayoutTable)
+    const lCols = BrandLayoutTable.cols;
+    const lq = sqlSelect(BrandLayoutTable)
       .select([
-        lCols.restaurantId,
+        lCols.brandId,
         lCols.templateId,
         lCols.primaryColor,
         lCols.bannerUrl,
         lCols.galleryImages,
       ])
       .whereIn(
-        lCols.restaurantId,
+        lCols.brandId,
         brands.map((b) => b.id),
       )
       .activeOnly()
@@ -166,7 +166,7 @@ export class ListBrandsHandler implements QueryHandler<ListBrandsQuery, Storefro
     const layouts = await this.readRepo.findMany(lq);
     const layoutMap = new Map(
       layouts.map((l) => [
-        l.restaurantId,
+        l.brandId,
         l,
       ]),
     );
@@ -211,8 +211,8 @@ export class ResolveBrandByHandleHandler
   }
 
   async execute(query: ResolveBrandByHandleQuery): Promise<BrandStorefrontResponseDto | null> {
-    const rCols = RestaurantTable.cols;
-    const rq = sqlSelect(RestaurantTable)
+    const rCols = BrandTable.cols;
+    const rq = sqlSelect(BrandTable)
       .select([
         rCols.id,
         rCols.name,
@@ -228,15 +228,15 @@ export class ResolveBrandByHandleHandler
     const brandRow = await this.readRepo.findOne(rq);
     if (!brandRow) return null;
 
-    const lCols = RestaurantLayoutTable.cols;
-    const lq = sqlSelect(RestaurantLayoutTable)
+    const lCols = BrandLayoutTable.cols;
+    const lq = sqlSelect(BrandLayoutTable)
       .select([
         lCols.templateId,
         lCols.primaryColor,
         lCols.bannerUrl,
         lCols.galleryImages,
       ])
-      .whereEq(lCols.restaurantId, brandRow.id)
+      .whereEq(lCols.brandId, brandRow.id)
       .activeOnly()
       .compile();
     const layout = await this.readRepo.findOne(lq);
@@ -257,9 +257,9 @@ export class ResolveBrandByHandleHandler
         : null,
     };
 
-    const bCols = RestaurantBranchTable.cols;
-    const bq = sqlSelect(RestaurantBranchTable)
-      .whereEq(bCols.restaurantId, brandRow.id)
+    const bCols = BrandBranchTable.cols;
+    const bq = sqlSelect(BrandBranchTable)
+      .whereEq(bCols.brandId, brandRow.id)
       .whereEq(bCols.isActive, true)
       .activeOnly()
       .orderBy(bCols.city, 'ASC')
@@ -269,7 +269,7 @@ export class ResolveBrandByHandleHandler
     if (branchRows.length === 0) return null;
 
     const isPrivileged =
-      this.request.actorSource === 'POS_STAFF' && this.request.restaurantId === brandRow.id;
+      this.request.actorSource === 'POS_STAFF' && this.request.brandId === brandRow.id;
     const viewerUserId = this.request.actorSource === 'CUSTOMER' ? this.request.actorId : undefined;
 
     const branches: StorefrontBranchDto[] = await Promise.all(
@@ -277,13 +277,14 @@ export class ResolveBrandByHandleHandler
         const cachedStatus = await this.statusCache.getStatus(b.id);
         return {
           id: b.id,
-          restaurantId: b.restaurantId,
+          brandId: b.brandId,
           name: b.name,
           branchKey: b.branchKey,
           city: b.city,
           cityKey: b.cityKey,
           county: b.county,
           servesOnline: b.servesOnline,
+          postcodeSector: b.postcodeSector,
           kitchenType: b.kitchenType as KitchenType,
           operationalStatus: (cachedStatus?.operationalStatus ??
             b.operationalStatus) as OperationalStatus,
@@ -295,11 +296,11 @@ export class ResolveBrandByHandleHandler
           supportsPlatformDelivery: b.supportsPlatformDelivery,
           averagePrepTimeMinutes: b.averagePrepTimeMinutes,
           scheduleConfig: b.scheduleConfig,
-          // Mask home-kitchen exact street address unless viewer is approved on takeaway whitelist or staff
+          // Residential privacy redaction for HOME_KITCHEN entities
           location: projectBranchLocationForViewer(
             {
-              kitchenType: b.kitchenType as KitchenType,
               postcodeSector: b.postcodeSector,
+              kitchenType: b.kitchenType as KitchenType,
               streetAddress: b.streetAddress,
               areaLocality: b.areaLocality,
               latitude: b.latitude,
@@ -419,7 +420,6 @@ export interface AdminBrandSummaryDto {
   readonly id: string;
   readonly name: string;
   readonly handle: string;
-  readonly postcodeSector: string;
   readonly isActiveOverride: boolean;
   readonly platformFeeRate: string;
   readonly branchCount: number;
@@ -440,13 +440,12 @@ export class ListAdminBrandsHandler
   }
 
   async execute(query: ListAdminBrandsQuery): Promise<AdminBrandSummaryDto[]> {
-    const rCols = RestaurantTable.cols;
-    const builder = sqlSelect(RestaurantTable)
+    const rCols = BrandTable.cols;
+    const builder = sqlSelect(BrandTable)
       .select([
         rCols.id,
         rCols.name,
         rCols.handle,
-        rCols.postcodeSector,
         rCols.isActiveOverride,
         rCols.platformFeeRate,
         rCols.createdAt,
@@ -458,14 +457,14 @@ export class ListAdminBrandsHandler
     const brands = await this.readRepo.findMany(builder.orderBy(rCols.createdAt, 'DESC').compile());
     if (brands.length === 0) return [];
 
-    const bCols = RestaurantBranchTable.cols;
+    const bCols = BrandBranchTable.cols;
     const branches = await this.readRepo.findMany(
-      sqlSelect(RestaurantBranchTable)
+      sqlSelect(BrandBranchTable)
         .select([
-          bCols.restaurantId,
+          bCols.brandId,
         ])
         .whereIn(
-          bCols.restaurantId,
+          bCols.brandId,
           brands.map((b) => b.id),
         )
         .activeOnly()
@@ -473,14 +472,13 @@ export class ListAdminBrandsHandler
     );
     const countMap = new Map<string, number>();
     for (const br of branches) {
-      countMap.set(br.restaurantId, (countMap.get(br.restaurantId) ?? 0) + 1);
+      countMap.set(br.brandId, (countMap.get(br.brandId) ?? 0) + 1);
     }
 
     return brands.map((b) => ({
       id: b.id,
       name: b.name,
       handle: b.handle,
-      postcodeSector: b.postcodeSector,
       isActiveOverride: b.isActiveOverride,
       platformFeeRate: b.platformFeeRate,
       branchCount: countMap.get(b.id) ?? 0,
@@ -491,7 +489,7 @@ export class ListAdminBrandsHandler
 
 export interface BrandBranchSummaryDto {
   readonly id: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly name: string;
   readonly branchKey: string;
   readonly city: string;
@@ -499,7 +497,6 @@ export interface BrandBranchSummaryDto {
   readonly county: string | null;
   readonly servesOnline: boolean;
   readonly kitchenType: KitchenType;
-  readonly postcodeSector: string;
   readonly streetAddress: string;
   readonly operationalStatus: OperationalStatus;
   readonly statusLockedUntil: string | null;
@@ -511,7 +508,7 @@ export interface BrandBranchSummaryDto {
 }
 
 export interface ListBrandBranchesQuery extends Query<BrandBranchSummaryDto[]> {
-  readonly restaurantId: string;
+  readonly brandId: string;
 }
 
 export class ListBrandBranchesHandler
@@ -524,10 +521,10 @@ export class ListBrandBranchesHandler
   }
 
   async execute(query: ListBrandBranchesQuery): Promise<BrandBranchSummaryDto[]> {
-    const bCols = RestaurantBranchTable.cols;
+    const bCols = BrandBranchTable.cols;
     const rows = await this.readRepo.findMany(
-      sqlSelect(RestaurantBranchTable)
-        .whereEq(bCols.restaurantId, query.restaurantId)
+      sqlSelect(BrandBranchTable)
+        .whereEq(bCols.brandId, query.brandId)
         .activeOnly()
         .orderBy(bCols.city, 'ASC')
         .orderBy(bCols.name, 'ASC')
@@ -536,15 +533,15 @@ export class ListBrandBranchesHandler
 
     return rows.map((b) => ({
       id: b.id,
-      restaurantId: b.restaurantId,
+      brandId: b.brandId,
       name: b.name,
       branchKey: b.branchKey,
       city: b.city,
       cityKey: b.cityKey,
       county: b.county,
       servesOnline: b.servesOnline,
-      kitchenType: b.kitchenType as KitchenType,
       postcodeSector: b.postcodeSector,
+      kitchenType: b.kitchenType as KitchenType,
       streetAddress: b.streetAddress,
       operationalStatus: b.operationalStatus as OperationalStatus,
       statusLockedUntil: b.statusLockedUntil ? new Date(b.statusLockedUntil).toISOString() : null,

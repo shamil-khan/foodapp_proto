@@ -1,9 +1,8 @@
--- FILE: packages/db/migrations/013_catalog_branch_projection.sql
 -- 1. LOCAL READ-MODEL PROJECTION FOR CATALOG SNAPSHOT COMPILATION (ZERO CROSS-CONTEXT READS)
 CREATE TABLE IF NOT EXISTS "CatalogBranchProjection" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
   "branchId" UUID UNIQUE NOT NULL,
-  "restaurantId" UUID NOT NULL,
+  "brandId" UUID NOT NULL,
   "brandName" TEXT NOT NULL,
   "branchName" TEXT NOT NULL,
   "postcodeSector" TEXT NOT NULL DEFAULT 'SW1A',
@@ -18,7 +17,7 @@ CREATE TABLE IF NOT EXISTS "CatalogBranchProjection" (
 );
 
 
-CREATE INDEX IF NOT EXISTS idx_catalog_branch_proj_restaurant ON "CatalogBranchProjection" ("restaurantId")
+CREATE INDEX IF NOT EXISTS idx_catalog_branch_proj_brand ON "CatalogBranchProjection" ("brandId")
 WHERE
   "deletedAt" IS NULL;
 
@@ -27,7 +26,7 @@ WHERE
 INSERT INTO
   "CatalogBranchProjection" (
     "branchId",
-    "restaurantId",
+    "brandId",
     "brandName",
     "branchName",
     "postcodeSector",
@@ -37,7 +36,7 @@ INSERT INTO
   )
 SELECT
   b."id",
-  b."restaurantId",
+  b."brandId",
   r."name",
   b."name",
   b."postcodeSector",
@@ -45,8 +44,8 @@ SELECT
   b."createdBy",
   b."updatedBy"
 FROM
-  "RestaurantBranch" b
-  JOIN "Restaurant" r ON r."id" = b."restaurantId"
+  "BrandBranch" b
+  JOIN "Brand" r ON r."id" = b."brandId"
 WHERE
   b."deletedAt" IS NULL
   AND r."deletedAt" IS NULL

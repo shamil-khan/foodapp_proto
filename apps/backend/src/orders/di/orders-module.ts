@@ -12,14 +12,14 @@ import { OrderCheckoutSaga } from '@/orders/application/order-checkout-saga';
 import { OrderSettlementSaga } from '@/orders/application/order-saga';
 import { SyncPosOrdersHandler } from '@/orders/application/pos-sync-command';
 import {
+  GetBranchOrdersHandler,
   GetOrderByIdHandler,
   GetOrderEventsSinceHandler,
-  GetRestaurantOrdersHandler,
   ListCustomerOrdersHandler,
 } from '@/orders/application/queries';
 import { ConsoleCaptureNotifier } from '@/orders/infrastructure/mocks/console-capture-notifier';
 import { DeterministicOrderGatewayAdapter } from '@/orders/infrastructure/mocks/deterministic-order-gateway';
-import { SimulatedUkCourierAdapter } from '@/orders/infrastructure/mocks/simulated-uk-courier';
+import { SimulatedCourierAdapter } from '@/orders/infrastructure/mocks/simulated-courier';
 import { OrderRepository } from '@/orders/infrastructure/order-repository';
 import { OrderController } from '@/orders/services/order-controller';
 import {
@@ -42,7 +42,7 @@ const ORDERS_TOKENS = {
   TRANSITION_ORDER_HANDLER: 'transitionOrderStatusHandler',
   SETTLE_ORDER_HANDLER: 'settlePosOrderHandler',
   SYNC_POS_ORDERS_HANDLER: 'syncPosOrdersHandler',
-  GET_ORDERS_HANDLER: 'getRestaurantOrdersHandler',
+  GET_ORDERS_HANDLER: 'getBranchOrdersHandler',
   LIST_CUSTOMER_ORDERS_HANDLER: 'listCustomerOrdersHandler',
   GET_ORDER_BY_ID_HANDLER: 'getOrderByIdHandler',
   GET_ORDER_EVENTS_SINCE_HANDLER: 'getOrderEventsSinceHandler',
@@ -53,7 +53,7 @@ export type OrdersProvides = {
   orderRepo: WithRequirements<Spec<OrderRepository, 'scoped'>, 'request'>;
   cartService: Spec<RedisCartService, 'singleton'>;
   orderGateway: Spec<DeterministicOrderGatewayAdapter, 'singleton'>;
-  deliveryProvider: Spec<SimulatedUkCourierAdapter, 'singleton'>;
+  deliveryProvider: Spec<SimulatedCourierAdapter, 'singleton'>;
   notifier: Spec<ConsoleCaptureNotifier, 'singleton'>;
   orderSaga: Spec<OrderSettlementSaga, 'singleton'>;
   orderCheckoutSaga: WithRequirements<Spec<OrderCheckoutSaga, 'scoped'>, 'request'>;
@@ -66,10 +66,7 @@ export type OrdersProvides = {
   >;
   settlePosOrderHandler: WithRequirements<Spec<SettlePosOrderHandler, 'scoped'>, 'request'>;
   syncPosOrdersHandler: WithRequirements<Spec<SyncPosOrdersHandler, 'scoped'>, 'request'>;
-  getRestaurantOrdersHandler: WithRequirements<
-    Spec<GetRestaurantOrdersHandler, 'scoped'>,
-    'request'
-  >;
+  getBranchOrdersHandler: WithRequirements<Spec<GetBranchOrdersHandler, 'scoped'>, 'request'>;
   listCustomerOrdersHandler: Spec<ListCustomerOrdersHandler, 'singleton'>;
   getOrderByIdHandler: WithRequirements<Spec<GetOrderByIdHandler, 'scoped'>, 'request'>;
   getOrderEventsSinceHandler: Spec<GetOrderEventsSinceHandler, 'singleton'>;
@@ -83,7 +80,7 @@ export type OrdersResolved = {
   transitionOrderStatusHandler: TransitionOrderStatusHandler;
   settlePosOrderHandler: SettlePosOrderHandler;
   syncPosOrdersHandler: SyncPosOrdersHandler;
-  getRestaurantOrdersHandler: GetRestaurantOrdersHandler;
+  getBranchOrdersHandler: GetBranchOrdersHandler;
   listCustomerOrdersHandler: ListCustomerOrdersHandler;
   getOrderByIdHandler: GetOrderByIdHandler;
   getOrderEventsSinceHandler: GetOrderEventsSinceHandler;
@@ -127,7 +124,7 @@ export const ordersModule = defineBoundedContext<OrdersProvides, OrdersResolved>
         'singleton',
       )
       .registerClass(ORDERS_TOKENS.GATEWAY, DeterministicOrderGatewayAdapter, [], 'singleton')
-      .registerClass(ORDERS_TOKENS.DELIVERY_PROVIDER, SimulatedUkCourierAdapter, [], 'singleton')
+      .registerClass(ORDERS_TOKENS.DELIVERY_PROVIDER, SimulatedCourierAdapter, [], 'singleton')
       .registerClass(ORDERS_TOKENS.NOTIFIER, ConsoleCaptureNotifier, [], 'singleton')
       .registerClass(
         ORDERS_TOKENS.ORDER_SAGA,
@@ -217,7 +214,7 @@ export const ordersModule = defineBoundedContext<OrdersProvides, OrdersResolved>
       )
       .registerClass(
         ORDERS_TOKENS.GET_ORDERS_HANDLER,
-        GetRestaurantOrdersHandler,
+        GetBranchOrdersHandler,
         [
           CORE_TOKENS.READ_REPO,
           CORE_TOKENS.AUTHZ,
@@ -279,7 +276,7 @@ export const ordersModule = defineBoundedContext<OrdersProvides, OrdersResolved>
     });
   },
   queries: (c, queryBus) => {
-    queryBus.register('GetRestaurantOrders', c.get(ORDERS_TOKENS.GET_ORDERS_HANDLER), {
+    queryBus.register('GetBranchOrders', c.get(ORDERS_TOKENS.GET_ORDERS_HANDLER), {
       requiredPermission: 'orders:read',
     });
     queryBus.register('ListCustomerOrders', c.get(ORDERS_TOKENS.LIST_CUSTOMER_ORDERS_HANDLER));

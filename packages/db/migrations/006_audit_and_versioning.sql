@@ -43,7 +43,7 @@ WHERE
   "deletedAt" IS NULL;
 
 
-ALTER TABLE "Restaurant"
+ALTER TABLE "Brand"
 ADD COLUMN IF NOT EXISTS "rowVersion" INT NOT NULL DEFAULT 1,
 ADD COLUMN IF NOT EXISTS "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 ADD COLUMN IF NOT EXISTS "createdBy" UUID,
@@ -53,12 +53,12 @@ ADD COLUMN IF NOT EXISTS "deletedAt" TIMESTAMP,
 ADD COLUMN IF NOT EXISTS "deletedBy" UUID;
 
 
-CREATE INDEX IF NOT EXISTS idx_restaurant_active ON "Restaurant" ("deletedAt")
+CREATE INDEX IF NOT EXISTS idx_brand_active ON "Brand" ("deletedAt")
 WHERE
   "deletedAt" IS NULL;
 
 
-ALTER TABLE "RestaurantLayout"
+ALTER TABLE "BrandLayout"
 ADD COLUMN IF NOT EXISTS "rowVersion" INT NOT NULL DEFAULT 1,
 ADD COLUMN IF NOT EXISTS "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 ADD COLUMN IF NOT EXISTS "createdBy" UUID,
@@ -68,7 +68,7 @@ ADD COLUMN IF NOT EXISTS "deletedAt" TIMESTAMP,
 ADD COLUMN IF NOT EXISTS "deletedBy" UUID;
 
 
-CREATE INDEX IF NOT EXISTS idx_restaurantlayout_active ON "RestaurantLayout" ("deletedAt")
+CREATE INDEX IF NOT EXISTS idx_brandlayout_active ON "BrandLayout" ("deletedAt")
 WHERE
   "deletedAt" IS NULL;
 
@@ -88,7 +88,7 @@ WHERE
   "deletedAt" IS NULL;
 
 
-ALTER TABLE "RestaurantStaff"
+ALTER TABLE "BrandStaff"
 ADD COLUMN IF NOT EXISTS "rowVersion" INT NOT NULL DEFAULT 1,
 ADD COLUMN IF NOT EXISTS "createdAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
 ADD COLUMN IF NOT EXISTS "createdBy" UUID,
@@ -98,7 +98,7 @@ ADD COLUMN IF NOT EXISTS "deletedAt" TIMESTAMP,
 ADD COLUMN IF NOT EXISTS "deletedBy" UUID;
 
 
-CREATE INDEX IF NOT EXISTS idx_restaurantstaff_active ON "RestaurantStaff" ("deletedAt")
+CREATE INDEX IF NOT EXISTS idx_brandstaff_active ON "BrandStaff" ("deletedAt")
 WHERE
   "deletedAt" IS NULL;
 

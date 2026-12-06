@@ -82,7 +82,7 @@ function replayCachedResponse(
   if (existing.requestHash !== requestHash) {
     return c.json(
       {
-        type: 'https://foodapp.co.uk',
+        type: 'https://fapp.local',
         title: 'Idempotency Key Payload Mismatch',
         status: 422,
         code: 'IDEMPOTENCY_KEY_REUSED',
@@ -110,7 +110,7 @@ export function idempotencyMiddleware(options: {
       if (options.required) {
         return c.json(
           {
-            type: 'https://foodapp.co.uk',
+            type: 'https://fapp.local',
             title: 'Idempotency-Key Header Required',
             status: 400,
             code: 'IDEMPOTENCY_KEY_REQUIRED',
@@ -137,7 +137,7 @@ export function idempotencyMiddleware(options: {
     if (!locked) {
       return c.json(
         {
-          type: 'https://foodapp.co.uk',
+          type: 'https://fapp.local',
           title: 'Concurrent Request In Progress',
           status: 409,
           code: 'IDEMPOTENCY_IN_PROGRESS',

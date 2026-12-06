@@ -1,10 +1,10 @@
 import {
+  BrandTable,
   type DbExecutor,
   type DbReader,
   PgUnitOfWork,
   type Pool,
   type PoolClient,
-  RestaurantTable,
   type UnitOfWork,
 } from '@foodapp/db';
 import Decimal from 'decimal.js';
@@ -104,7 +104,7 @@ describe('shared.unit-of-work-read-repo — UnitOfWork, ReadRepository & Post-Co
     };
 
     const readRepo = new ReadRepository(fakeReader);
-    await readRepo.findById(RestaurantTable, 'a0000000-0000-4000-8000-000000000001');
+    await readRepo.findById(BrandTable, 'a0000000-0000-4000-8000-000000000001');
 
     expect(capturedSql).toContain('"deletedAt" IS NULL');
     expect(capturedSql).toContain('"id" = $1');
@@ -159,7 +159,7 @@ describe('shared.unit-of-work-read-repo — UnitOfWork, ReadRepository & Post-Co
       requestId: 'req-uow-1',
       actorId: staffActorId,
       actorSource: 'POS_STAFF',
-      restaurantId: 'rest-1',
+      brandId: 'brand-1',
       branchId: 'branch-1',
       permissions: [
         'orders:place',
@@ -170,10 +170,10 @@ describe('shared.unit-of-work-read-repo — UnitOfWork, ReadRepository & Post-Co
       'ord-uow-1',
       {
         branchId: 'branch-1',
-        restaurantId: 'rest-1',
+        brandId: 'brand-1',
         orderSource: 'DINE_IN',
-        stateMachineCode: 'STANDARD_RESTAURANT',
-        paymentMode: 'CARD_TERMINAL',
+        stateMachineCode: 'STANDARD_BRANCH',
+        paymentMethod: 'CARD_TERMINAL',
         requiresOnlineCapture: false,
         lines: [
           {
@@ -181,7 +181,7 @@ describe('shared.unit-of-work-read-repo — UnitOfWork, ReadRepository & Post-Co
             menuItemId: 'item-1',
             itemName: 'Margherita',
             quantity: 1,
-            unitPriceGbp: new Decimal('10.00'),
+            unitPrice: new Decimal('10.00'),
             vatRatePercent: new Decimal('20.00'),
             allergenFlags: [],
             kdsTarget: 'KITCHEN_SCREEN',
@@ -192,7 +192,7 @@ describe('shared.unit-of-work-read-repo — UnitOfWork, ReadRepository & Post-Co
       {
         requestId: 'req-uow-1',
         actorId: staffActorId,
-        restaurantId: 'rest-1',
+        brandId: 'brand-1',
       },
     );
 

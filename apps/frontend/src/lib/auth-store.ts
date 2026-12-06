@@ -9,15 +9,6 @@ export const ActorSource = {
 
 export type ActorSource = (typeof ActorSource)[keyof typeof ActorSource];
 
-export const PosStaffRole = {
-  OWNER: 'OWNER',
-  ADMIN: 'ADMIN',
-  MANAGER: 'MANAGER',
-  ORDER_TAKER: 'ORDER_TAKER',
-} as const;
-
-export type PosStaffRole = (typeof PosStaffRole)[keyof typeof PosStaffRole];
-
 export const TerminalMode = {
   POS: 'POS',
   KDS: 'KDS',
@@ -37,26 +28,26 @@ export interface AuthSession {
   phoneNumber?: string;
   role: string;
   permissions: Permission[];
-  restaurantId?: string;
+  brandId?: string;
   brandHandle?: string;
   activeBranchId?: string;
   activeBranchKey?: string;
   roleId?: string;
   assignedBranches?: AssignedBranchSummary[];
   activeSupportTicketId?: string;
-  activeSupportRestaurantId?: string;
+  activeSupportBrandId?: string;
 }
 
 export interface TerminalLock {
   isLocked: true;
-  restaurantId: string;
+  brandId: string;
   branchId: string;
   brandHandle: string;
   mode: TerminalMode;
 }
 
-const SESSION_KEY = 'fapp_auth_session_v2';
-const TERMINAL_LOCK_KEY = 'fapp_terminal_lock_v2';
+const SESSION_KEY = 'fapp_auth_session_v3';
+const TERMINAL_LOCK_KEY = 'fapp_terminal_lock_v3';
 
 let memorySession: AuthSession | null = null;
 let memoryTerminalLock: TerminalLock | null = null;
@@ -122,14 +113,14 @@ export const authStore = {
   async setActiveSupportTicket(
     ticket: {
       ticketId: string;
-      restaurantId: string;
+      brandId: string;
     } | null,
   ): Promise<void> {
     if (!memorySession) return;
     const updated: AuthSession = {
       ...memorySession,
       activeSupportTicketId: ticket?.ticketId,
-      activeSupportRestaurantId: ticket?.restaurantId,
+      activeSupportBrandId: ticket?.brandId,
     };
     await this.setSession(updated);
   },
@@ -141,14 +132,14 @@ export const authStore = {
   },
 
   async lockTerminal(params: {
-    restaurantId: string;
+    brandId: string;
     branchId: string;
     brandHandle: string;
     mode?: TerminalMode;
   }): Promise<void> {
     const lock: TerminalLock = {
       isLocked: true,
-      restaurantId: params.restaurantId,
+      brandId: params.brandId,
       branchId: params.branchId,
       brandHandle: params.brandHandle,
       mode: params.mode ?? TerminalMode.POS,

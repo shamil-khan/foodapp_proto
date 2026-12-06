@@ -26,8 +26,8 @@ describe('orders.state-machines — Named System Lifecycle Machines', () => {
     expect(sm.validateTransition('READY_FOR_PICKUP', 'OUT_FOR_DELIVERY').ok).toBe(false);
   });
 
-  it('enforces STANDARD_RESTAURANT transitions and cancel windows', () => {
-    const sm = resolveOrderStateMachine('STANDARD_RESTAURANT');
+  it('enforces STANDARD_BRANCH transitions and cancel windows', () => {
+    const sm = resolveOrderStateMachine('STANDARD_BRANCH');
 
     expect(sm.validateTransition('PLACED', 'ACCEPTED').ok).toBe(true);
     expect(sm.validateTransition('ACCEPTED', 'PREPARING').ok).toBe(true);

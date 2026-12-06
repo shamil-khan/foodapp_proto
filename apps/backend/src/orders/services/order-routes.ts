@@ -39,7 +39,7 @@ export function createStorefrontOrderRoutes(idempotencyStore: IdempotencyStorePo
   );
 
   routes.get('/:id', guard(AuthPolicy.anyPermission('storefront:orders:read', 'orders:read')));
-  routes.get(
+  routes.use(
     '/:id/stream',
     guard(AuthPolicy.anyPermission('storefront:orders:read', 'orders:read')),
   );

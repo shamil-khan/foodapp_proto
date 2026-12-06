@@ -10,7 +10,7 @@ CREATE TYPE "KdsRoutingTarget" AS ENUM(
 
 CREATE TABLE IF NOT EXISTS "Category" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
-  "restaurantId" UUID NOT NULL,
+  "brandId" UUID NOT NULL,
   "name" TEXT NOT NULL,
   "sortWeight" INT NOT NULL DEFAULT 0
 );
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS "ItemModifier" (
 
 CREATE TABLE IF NOT EXISTS "MenuSnapshot" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
-  "restaurantId" UUID UNIQUE NOT NULL,
+  "brandId" UUID UNIQUE NOT NULL,
   "versionHash" TEXT NOT NULL,
   "serializedMenu" JSONB NOT NULL,
   "updatedAt" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -67,14 +67,14 @@ CREATE TABLE IF NOT EXISTS "MenuSnapshot" (
 
 
 ALTER TABLE "Category"
-DROP CONSTRAINT IF EXISTS fk_cat_restaurant;
+DROP CONSTRAINT IF EXISTS fk_cat_brand;
 
 
 ALTER TABLE "Category"
-ADD CONSTRAINT fk_cat_restaurant FOREIGN KEY ("restaurantId") REFERENCES "Restaurant" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_cat_brand FOREIGN KEY ("brandId") REFERENCES "Brand" ("id") ON DELETE CASCADE NOT VALID;
 
 
-ALTER TABLE "Category" VALIDATE CONSTRAINT fk_cat_restaurant;
+ALTER TABLE "Category" VALIDATE CONSTRAINT fk_cat_brand;
 
 
 ALTER TABLE "MenuItem"
@@ -100,11 +100,11 @@ ALTER TABLE "ItemModifier" VALIDATE CONSTRAINT fk_mod_item;
 
 
 ALTER TABLE "MenuSnapshot"
-DROP CONSTRAINT IF EXISTS fk_snap_restaurant;
+DROP CONSTRAINT IF EXISTS fk_snap_brand;
 
 
 ALTER TABLE "MenuSnapshot"
-ADD CONSTRAINT fk_snap_restaurant FOREIGN KEY ("restaurantId") REFERENCES "Restaurant" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_snap_brand FOREIGN KEY ("brandId") REFERENCES "Brand" ("id") ON DELETE CASCADE NOT VALID;
 
 
-ALTER TABLE "MenuSnapshot" VALIDATE CONSTRAINT fk_snap_restaurant;
+ALTER TABLE "MenuSnapshot" VALIDATE CONSTRAINT fk_snap_brand;

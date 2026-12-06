@@ -4,14 +4,14 @@ import { createMiddleware } from 'hono/factory';
 import type { AppEnv } from '@/container';
 
 /**
- * Support-context Hono middleware registered globally on `/api/*` via `supportModule.middlewares()`.
+ * Support-context Hono middleware registered globally on `/api/*`.
  * Runs immediately after `createInitDiScope` (`iam`) and before any route-level `guard(...)`.
  *
  * Lifecycle & Security Invariants:
  * 1. Fast no-op when `X-Support-Ticket-Id` is absent or `request.actorSource !== 'PLATFORM_STAFF'`.
  * 2. Validates the ticket against `SupportTicketRepository` (must be `APPROVED`, unexpired,
  *    assigned to `request.actorId`, and persisted into `SupportAccessAuditLog`).
- * 3. Elevates the request-scoped `RequestContext` in-place by setting `restaurantId`, optional
+ * 3. Elevates the request-scoped `RequestContext` in-place by setting `brandId`, optional
  *    `branchId`, and appending `grant.scopePermission` to `request.permissions`.
  * 4. Downstream route guards (`AuthPolicy.tenantOrElevatedPermission`), `AuthorizationPolicy`,
  *    and `ScopedRepository` enforce tenant/branch boundaries uniformly without knowing anything
@@ -20,7 +20,7 @@ import type { AppEnv } from '@/container';
  * Microservice extraction strategy:
  * When `support` is extracted into a standalone service, replace this in-process middleware
  * with an API Gateway `ext_authz` check (or short-lived signed JWT issued by `support`) that
- * populates the exact same `restaurantId`, `branchId`, and `permissions` claims on `RequestContext`.
+ * populates the exact same `brandId`, `branchId`, and `permissions` claims on `RequestContext`.
  */
 export function supportElevationMiddleware(): MiddlewareHandler<AppEnv> {
   return createMiddleware<AppEnv>(async (c, next) => {
@@ -55,7 +55,7 @@ export function supportElevationMiddleware(): MiddlewareHandler<AppEnv> {
 
     const grant = grantRes.value;
     Object.assign(request, {
-      restaurantId: grant.restaurantId,
+      brandId: grant.brandId,
       branchId: grant.branchId ?? request.branchId,
       permissions: [
         ...request.permissions,

@@ -1,10 +1,10 @@
 import * as crypto from 'node:crypto';
 import {
+  BrandBranchTable,
   CategoryTable,
   ItemModifierTable,
   type KdsRoutingTarget,
   MenuItemTable,
-  RestaurantBranchTable,
   sqlSelect,
   type UnitOfWork,
 } from '@foodapp/db';
@@ -30,7 +30,7 @@ export interface OfflinePosOrderBatchItem {
   readonly paymentMethod: OrderPaymentMode;
   readonly diningTableId?: string;
   readonly customerId?: string;
-  readonly tipAmountGbp?: number;
+  readonly tipAmount?: number;
   readonly items: readonly CartLineInput[];
 }
 
@@ -80,7 +80,7 @@ export class SyncPosOrdersHandler
   }
 
   private async hydratePosLines(
-    restaurantId: string,
+    brandId: string,
     items: readonly CartLineInput[],
   ): Promise<Result<HydratedCartLineInput[]>> {
     const mCols = MenuItemTable.cols;
@@ -99,13 +99,13 @@ export class SyncPosOrdersHandler
 
       const cQ = sqlSelect(CategoryTable)
         .select([
-          cCols.restaurantId,
+          cCols.brandId,
         ])
         .whereEq(cCols.id, mRow.categoryId)
         .activeOnly()
         .compile();
       const cRow = await this.uow.queryOne(cQ);
-      if (cRow?.restaurantId !== restaurantId) {
+      if (cRow?.brandId !== brandId) {
         return err(
           new DomainError('TENANT_FORBIDDEN', 'Offline POS item belongs to another brand.', 403),
         );
@@ -114,7 +114,7 @@ export class SyncPosOrdersHandler
       const mods: {
         modifierId: string;
         name: string;
-        extraPriceGbp: Decimal;
+        extraPrice: Decimal;
       }[] = [];
       if (item.modifierIds && item.modifierIds.length > 0) {
         const modQ = sqlSelect(ItemModifierTable)
@@ -131,7 +131,7 @@ export class SyncPosOrdersHandler
           mods.push({
             modifierId: m.id,
             name: m.name,
-            extraPriceGbp: new Decimal(m.extraPrice),
+            extraPrice: new Decimal(m.extraPrice),
           });
         }
       }
@@ -141,7 +141,7 @@ export class SyncPosOrdersHandler
         menuItemId: mRow.id,
         itemName: mRow.name,
         quantity: item.quantity,
-        unitPriceGbp: new Decimal(mRow.basePrice),
+        unitPrice: new Decimal(mRow.basePrice),
         vatRatePercent: new Decimal(mRow.vatRate),
         allergenFlags: mRow.allergenFlags ?? [],
         kdsTarget: mRow.kdsTarget as KdsRoutingTarget,
@@ -175,10 +175,10 @@ export class SyncPosOrdersHandler
       );
     }
 
-    const bCols = RestaurantBranchTable.cols;
-    const bQ = sqlSelect(RestaurantBranchTable)
+    const bCols = BrandBranchTable.cols;
+    const bQ = sqlSelect(BrandBranchTable)
       .select([
-        bCols.restaurantId,
+        bCols.brandId,
         bCols.stateMachineCode,
       ])
       .whereEq(bCols.id, branchId)
@@ -209,26 +209,26 @@ export class SyncPosOrdersHandler
         continue;
       }
 
-      const hydrated = await this.hydratePosLines(branch.restaurantId, item.items);
+      const hydrated = await this.hydratePosLines(branch.brandId, item.items);
       if (!hydrated.ok) return hydrated;
 
       const orderId = crypto.randomUUID();
       const meta = {
         requestId: this.request.requestId,
         actorId: this.request.actorId,
-        restaurantId: branch.restaurantId,
+        brandId: branch.brandId,
       };
 
       const aggRes = OrderAggregate.createOrder(
         orderId,
         {
           branchId,
-          restaurantId: branch.restaurantId,
+          brandId: branch.brandId,
           customerId: item.customerId,
           diningTableId: item.diningTableId,
           orderSource: item.orderSource,
           stateMachineCode: branch.stateMachineCode as OrderStateMachineCode,
-          paymentMode: item.paymentMethod,
+          paymentMethod: item.paymentMethod,
           requiresOnlineCapture: false,
           idempotencyKey: item.clientOrderId,
           posTerminalId: item.posTerminalId,
@@ -243,8 +243,8 @@ export class SyncPosOrdersHandler
 
       const settleRes = aggRes.value.settleBill(
         {
-          paymentMode: item.paymentMethod,
-          tipAmountGbp: new Decimal(item.tipAmountGbp ?? 0),
+          paymentMethod: item.paymentMethod,
+          tipAmount: new Decimal(item.tipAmount ?? 0),
         },
         meta,
       );

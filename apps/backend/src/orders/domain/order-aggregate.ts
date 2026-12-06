@@ -2,7 +2,7 @@ import type { KdsRoutingTarget } from '@foodapp/db';
 import Decimal from 'decimal.js';
 import { AggregateRoot } from '@/core/domain/aggregate-root';
 import type { DomainEvent, EventMetadata } from '@/core/domain/domain-event';
-import { allocateLineVatWithRemainder, formatGbp, money, roundGbp } from '@/core/domain/money';
+import { allocateLineVatWithRemainder, formatMoney, money, roundMoney } from '@/core/domain/money';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 import type { Visitable } from '@/core/patterns/visitor';
 import type {
@@ -27,26 +27,26 @@ export interface HydratedCartLineInput {
   readonly menuItemId: string;
   readonly itemName: string;
   readonly quantity: number;
-  readonly unitPriceGbp: Decimal;
+  readonly unitPrice: Decimal;
   readonly vatRatePercent: Decimal;
   readonly allergenFlags: readonly string[];
   readonly kdsTarget: KdsRoutingTarget;
   readonly modifiers: readonly {
     readonly modifierId: string;
     readonly name: string;
-    readonly extraPriceGbp: Decimal;
+    readonly extraPrice: Decimal;
   }[];
 }
 
 export interface OrderAggregateState {
   branchId: string;
-  restaurantId: string;
+  brandId: string;
   customerId?: string;
   diningTableId?: string;
   orderSource: OrderChannel;
   status: OrderStatus;
   stateMachineCode: OrderStateMachineCode;
-  paymentMode: OrderPaymentMode;
+  paymentMethod: OrderPaymentMode;
   isPaid: boolean;
   gatewayReference?: string;
   idempotencyKey?: string;
@@ -55,14 +55,14 @@ export interface OrderAggregateState {
   occurredAt: string;
   syncedAt?: string;
   items: OrderLineSnapshot[];
-  subtotalGbp: string;
-  vatTotalGbp: string;
-  deliveryFeeGbp: string;
-  tipAmountGbp: string;
+  subtotal: string;
+  vatTotal: string;
+  deliveryFee: string;
+  tipAmount: string;
   loyaltyPointsHeld: number;
   loyaltyWalletScope?: OrderLoyaltyScope;
-  loyaltyDiscountGbp: string;
-  totalAmountGbp: string;
+  loyaltyDiscount: string;
+  totalAmount: string;
   allowLoyaltyEarn: boolean;
   allowLoyaltyRedeem: boolean;
   deliveryProviderCode?: string;
@@ -72,59 +72,59 @@ export interface OrderAggregateState {
 
 const INITIAL_ORDER_STATE: OrderAggregateState = {
   branchId: '',
-  restaurantId: '',
+  brandId: '',
   orderSource: 'DINE_IN',
   status: 'PLACED',
-  stateMachineCode: 'STANDARD_RESTAURANT',
-  paymentMode: 'CARD_TERMINAL',
+  stateMachineCode: 'STANDARD_BRANCH',
+  paymentMethod: 'CARD_TERMINAL',
   isPaid: false,
   occurredAt: new Date(0).toISOString(),
   items: [],
-  subtotalGbp: '0.00',
-  vatTotalGbp: '0.00',
-  deliveryFeeGbp: '0.00',
-  tipAmountGbp: '0.00',
+  subtotal: '0.00',
+  vatTotal: '0.00',
+  deliveryFee: '0.00',
+  tipAmount: '0.00',
   loyaltyPointsHeld: 0,
-  loyaltyDiscountGbp: '0.00',
-  totalAmountGbp: '0.00',
+  loyaltyDiscount: '0.00',
+  totalAmount: '0.00',
   allowLoyaltyEarn: true,
   allowLoyaltyRedeem: true,
 };
 
 export function computeAuthoritativeLineSnapshots(params: {
   readonly lines: readonly HydratedCartLineInput[];
-  readonly promoDiscountGbp?: Decimal;
-  readonly deliveryFeeGbp?: Decimal;
-  readonly loyaltyDiscountGbp?: Decimal;
+  readonly promoDiscount?: Decimal;
+  readonly deliveryFee?: Decimal;
+  readonly loyaltyDiscount?: Decimal;
 }): {
   readonly items: OrderLineSnapshot[];
-  readonly subtotalGbp: Decimal;
-  readonly vatTotalGbp: Decimal;
-  readonly deliveryFeeGbp: Decimal;
-  readonly loyaltyDiscountGbp: Decimal;
-  readonly totalAmountGbp: Decimal;
+  readonly subtotal: Decimal;
+  readonly vatTotal: Decimal;
+  readonly deliveryFee: Decimal;
+  readonly loyaltyDiscount: Decimal;
+  readonly totalAmount: Decimal;
 } {
   const preDiscountLines = params.lines.map((line) => {
     const modSum = line.modifiers.reduce(
-      (acc, m) => acc.plus(roundGbp(m.extraPriceGbp)),
+      (acc, m) => acc.plus(roundMoney(m.extraPrice)),
       new Decimal(0),
     );
-    const unitWithMods = roundGbp(line.unitPriceGbp.plus(modSum));
-    const lineNet = roundGbp(unitWithMods.mul(line.quantity));
+    const unitWithMods = roundMoney(line.unitPrice.plus(modSum));
+    const lineNet = roundMoney(unitWithMods.mul(line.quantity));
     return {
       raw: line,
       lineNet,
     };
   });
 
-  const grossFoodNet = roundGbp(
+  const grossFoodNet = roundMoney(
     preDiscountLines.reduce((acc, l) => acc.plus(l.lineNet), new Decimal(0)),
   );
-  const promoDiscount = roundGbp(
-    Decimal.min(grossFoodNet, Decimal.max(0, params.promoDiscountGbp ?? new Decimal(0))),
+  const promoDiscount = roundMoney(
+    Decimal.min(grossFoodNet, Decimal.max(0, params.promoDiscount ?? new Decimal(0))),
   );
 
-  // Allocate promo discount proportionally across lines so mixed 0%/20% UK VAT rates stay exact
+  // Allocate promo discount proportionally across lines so mixed 0%/20% VAT rates stay exact
   let remainingDiscount = promoDiscount;
   const discountedLines = preDiscountLines.map((entry, idx) => {
     if (promoDiscount.isZero() || grossFoodNet.isZero()) {
@@ -136,14 +136,14 @@ export function computeAuthoritativeLineSnapshots(params: {
     if (idx === preDiscountLines.length - 1) {
       return {
         ...entry,
-        netAfterPromo: roundGbp(Decimal.max(0, entry.lineNet.minus(remainingDiscount))),
+        netAfterPromo: roundMoney(Decimal.max(0, entry.lineNet.minus(remainingDiscount))),
       };
     }
-    const share = roundGbp(promoDiscount.mul(entry.lineNet).div(grossFoodNet));
-    remainingDiscount = roundGbp(remainingDiscount.minus(share));
+    const share = roundMoney(promoDiscount.mul(entry.lineNet).div(grossFoodNet));
+    remainingDiscount = roundMoney(remainingDiscount.minus(share));
     return {
       ...entry,
-      netAfterPromo: roundGbp(Decimal.max(0, entry.lineNet.minus(share))),
+      netAfterPromo: roundMoney(Decimal.max(0, entry.lineNet.minus(share))),
     };
   });
 
@@ -166,7 +166,7 @@ export function computeAuthoritativeLineSnapshots(params: {
     const modifiers: OrderItemModifierSnapshot[] = entry.raw.modifiers.map((m) => ({
       modifierId: m.modifierId,
       name: m.name,
-      extraPriceGbp: formatGbp(m.extraPriceGbp),
+      extraPrice: formatMoney(m.extraPrice),
     }));
 
     return {
@@ -174,9 +174,9 @@ export function computeAuthoritativeLineSnapshots(params: {
       menuItemId: entry.raw.menuItemId,
       itemName: entry.raw.itemName,
       quantity: entry.raw.quantity,
-      unitPriceGbp: formatGbp(entry.raw.unitPriceGbp),
+      unitPrice: formatMoney(entry.raw.unitPrice),
       vatRatePercent: entry.raw.vatRatePercent.toFixed(2),
-      vatAmountGbp: formatGbp(vatLine?.vatAmount ?? 0),
+      vatAmount: formatMoney(vatLine?.vatAmount ?? 0),
       allergenFlags: [
         ...entry.raw.allergenFlags,
       ],
@@ -185,22 +185,22 @@ export function computeAuthoritativeLineSnapshots(params: {
     };
   });
 
-  const deliveryFee = roundGbp(params.deliveryFeeGbp ?? new Decimal(0));
-  const preLoyaltyTotal = roundGbp(
+  const deliveryFee = roundMoney(params.deliveryFee ?? new Decimal(0));
+  const preLoyaltyTotal = roundMoney(
     vatAllocated.totalNet.plus(vatAllocated.totalVat).plus(deliveryFee),
   );
-  const loyaltyDiscount = roundGbp(
-    Decimal.min(preLoyaltyTotal, Decimal.max(0, params.loyaltyDiscountGbp ?? new Decimal(0))),
+  const loyaltyDiscount = roundMoney(
+    Decimal.min(preLoyaltyTotal, Decimal.max(0, params.loyaltyDiscount ?? new Decimal(0))),
   );
-  const totalAmount = roundGbp(preLoyaltyTotal.minus(loyaltyDiscount));
+  const totalAmount = roundMoney(preLoyaltyTotal.minus(loyaltyDiscount));
 
   return {
     items,
-    subtotalGbp: vatAllocated.totalNet,
-    vatTotalGbp: vatAllocated.totalVat,
-    deliveryFeeGbp: deliveryFee,
-    loyaltyDiscountGbp: loyaltyDiscount,
-    totalAmountGbp: totalAmount,
+    subtotal: vatAllocated.totalNet,
+    vatTotal: vatAllocated.totalVat,
+    deliveryFee: deliveryFee,
+    loyaltyDiscount: loyaltyDiscount,
+    totalAmount: totalAmount,
   };
 }
 
@@ -233,12 +233,12 @@ export class OrderAggregate
     id: string,
     params: {
       readonly branchId: string;
-      readonly restaurantId: string;
+      readonly brandId: string;
       readonly customerId?: string;
       readonly diningTableId?: string;
       readonly orderSource: OrderChannel;
       readonly stateMachineCode: OrderStateMachineCode;
-      readonly paymentMode: OrderPaymentMode;
+      readonly paymentMethod: OrderPaymentMode;
       readonly requiresOnlineCapture: boolean;
       readonly idempotencyKey?: string;
       readonly posTerminalId?: string;
@@ -246,11 +246,11 @@ export class OrderAggregate
       readonly occurredAt?: Date;
       readonly syncedAt?: Date;
       readonly lines: readonly HydratedCartLineInput[];
-      readonly promoDiscountGbp?: Decimal;
-      readonly deliveryFeeGbp?: Decimal;
+      readonly promoDiscount?: Decimal;
+      readonly deliveryFee?: Decimal;
       readonly loyaltyPointsHeld?: number;
       readonly loyaltyWalletScope?: OrderLoyaltyScope;
-      readonly loyaltyDiscountGbp?: Decimal;
+      readonly loyaltyDiscount?: Decimal;
       readonly allowLoyaltyEarn?: boolean;
       readonly allowLoyaltyRedeem?: boolean;
     },
@@ -269,9 +269,9 @@ export class OrderAggregate
 
     const totals = computeAuthoritativeLineSnapshots({
       lines: params.lines,
-      promoDiscountGbp: params.promoDiscountGbp,
-      deliveryFeeGbp: params.deliveryFeeGbp,
-      loyaltyDiscountGbp: params.loyaltyDiscountGbp,
+      promoDiscount: params.promoDiscount,
+      deliveryFee: params.deliveryFee,
+      loyaltyDiscount: params.loyaltyDiscount,
     });
 
     const initialStatus: OrderStatus = params.requiresOnlineCapture ? 'PENDING_PAYMENT' : 'PLACED';
@@ -281,26 +281,26 @@ export class OrderAggregate
       {
         orderId: id,
         branchId: params.branchId,
-        restaurantId: params.restaurantId,
+        brandId: params.brandId,
         customerId: params.customerId,
         diningTableId: params.diningTableId,
         orderSource: params.orderSource,
         initialStatus,
         stateMachineCode: params.stateMachineCode,
-        paymentMode: params.paymentMode,
+        paymentMethod: params.paymentMethod,
         idempotencyKey: params.idempotencyKey,
         posTerminalId: params.posTerminalId,
         posReceiptNumber: params.posReceiptNumber,
         occurredAt: (params.occurredAt ?? new Date()).toISOString(),
         syncedAt: params.syncedAt?.toISOString(),
         items: totals.items,
-        subtotalGbp: formatGbp(totals.subtotalGbp),
-        vatTotalGbp: formatGbp(totals.vatTotalGbp),
-        deliveryFeeGbp: formatGbp(totals.deliveryFeeGbp),
+        subtotal: formatMoney(totals.subtotal),
+        vatTotal: formatMoney(totals.vatTotal),
+        deliveryFee: formatMoney(totals.deliveryFee),
         loyaltyPointsHeld: params.loyaltyPointsHeld ?? 0,
         loyaltyWalletScope: params.loyaltyWalletScope,
-        loyaltyDiscountGbp: formatGbp(totals.loyaltyDiscountGbp),
-        totalAmountGbp: formatGbp(totals.totalAmountGbp),
+        loyaltyDiscount: formatMoney(totals.loyaltyDiscount),
+        totalAmount: formatMoney(totals.totalAmount),
         allowLoyaltyEarn: params.allowLoyaltyEarn ?? true,
         allowLoyaltyRedeem: params.allowLoyaltyRedeem ?? true,
       },
@@ -355,7 +355,7 @@ export class OrderAggregate
       {
         orderId: this.id,
         branchId: this.state.branchId,
-        restaurantId: this.state.restaurantId,
+        brandId: this.state.brandId,
         customerId: this.state.customerId,
         fromStatus: 'PENDING_PAYMENT',
         toStatus: 'PLACED',
@@ -371,16 +371,16 @@ export class OrderAggregate
       {
         orderId: this.id,
         branchId: this.state.branchId,
-        restaurantId: this.state.restaurantId,
+        brandId: this.state.brandId,
         customerId: this.state.customerId,
-        paymentMode: this.state.paymentMode,
+        paymentMethod: this.state.paymentMethod,
         gatewayReference,
-        subtotalGbp: this.state.subtotalGbp,
-        vatTotalGbp: this.state.vatTotalGbp,
-        deliveryFeeGbp: this.state.deliveryFeeGbp,
-        tipAmountGbp: '0.00',
-        loyaltyDiscountGbp: this.state.loyaltyDiscountGbp,
-        finalTotalGbp: this.state.totalAmountGbp,
+        subtotal: this.state.subtotal,
+        vatTotal: this.state.vatTotal,
+        deliveryFee: this.state.deliveryFee,
+        tipAmount: '0.00',
+        loyaltyDiscount: this.state.loyaltyDiscount,
+        finalTotal: this.state.totalAmount,
         allowLoyaltyEarn: this.state.allowLoyaltyEarn,
       },
       metadata,
@@ -423,7 +423,7 @@ export class OrderAggregate
       {
         orderId: this.id,
         branchId: this.state.branchId,
-        restaurantId: this.state.restaurantId,
+        brandId: this.state.brandId,
         customerId: this.state.customerId,
         fromStatus: this.state.status,
         toStatus,
@@ -440,8 +440,8 @@ export class OrderAggregate
 
   public settleBill(
     params: {
-      readonly paymentMode: OrderPaymentMode;
-      readonly tipAmountGbp?: Decimal;
+      readonly paymentMethod: OrderPaymentMode;
+      readonly tipAmount?: Decimal;
       readonly gatewayReference?: string;
       readonly expectedRowVersion?: number;
     },
@@ -471,8 +471,8 @@ export class OrderAggregate
       );
     }
 
-    const cleanTip = roundGbp(Decimal.max(0, params.tipAmountGbp ?? new Decimal(0)));
-    const finalTotal = roundGbp(money(this.state.totalAmountGbp).plus(cleanTip));
+    const cleanTip = roundMoney(Decimal.max(0, params.tipAmount ?? new Decimal(0)));
+    const finalTotal = roundMoney(money(this.state.totalAmount).plus(cleanTip));
 
     if (this.state.status !== 'COMPLETED') {
       this.raiseEvent<OrderTransitionedPayload>(
@@ -480,7 +480,7 @@ export class OrderAggregate
         {
           orderId: this.id,
           branchId: this.state.branchId,
-          restaurantId: this.state.restaurantId,
+          brandId: this.state.brandId,
           customerId: this.state.customerId,
           fromStatus: this.state.status,
           toStatus: 'COMPLETED',
@@ -495,16 +495,16 @@ export class OrderAggregate
       {
         orderId: this.id,
         branchId: this.state.branchId,
-        restaurantId: this.state.restaurantId,
+        brandId: this.state.brandId,
         customerId: this.state.customerId,
-        paymentMode: params.paymentMode,
+        paymentMethod: params.paymentMethod,
         gatewayReference: params.gatewayReference,
-        subtotalGbp: this.state.subtotalGbp,
-        vatTotalGbp: this.state.vatTotalGbp,
-        deliveryFeeGbp: this.state.deliveryFeeGbp,
-        tipAmountGbp: formatGbp(cleanTip),
-        loyaltyDiscountGbp: this.state.loyaltyDiscountGbp,
-        finalTotalGbp: formatGbp(finalTotal),
+        subtotal: this.state.subtotal,
+        vatTotal: this.state.vatTotal,
+        deliveryFee: this.state.deliveryFee,
+        tipAmount: formatMoney(cleanTip),
+        loyaltyDiscount: this.state.loyaltyDiscount,
+        finalTotal: formatMoney(finalTotal),
         allowLoyaltyEarn: this.state.allowLoyaltyEarn,
       },
       metadata,
@@ -527,12 +527,12 @@ export class OrderAggregate
       {
         orderId: this.id,
         branchId: this.state.branchId,
-        restaurantId: this.state.restaurantId,
+        brandId: this.state.brandId,
         customerId: this.state.customerId,
         terminalStatus,
         reason,
         wasPaid: this.state.isPaid,
-        refundAmountGbp: this.state.isPaid ? this.state.totalAmountGbp : '0.00',
+        refundAmount: this.state.isPaid ? this.state.totalAmount : '0.00',
       },
       metadata,
     );
@@ -545,13 +545,13 @@ export class OrderAggregate
       case 'OrderPlaced': {
         const p = event.payload as OrderPlacedPayload;
         this.state.branchId = p.branchId;
-        this.state.restaurantId = p.restaurantId;
+        this.state.brandId = p.brandId;
         this.state.customerId = p.customerId;
         this.state.diningTableId = p.diningTableId;
         this.state.orderSource = p.orderSource;
         this.state.status = p.initialStatus;
         this.state.stateMachineCode = p.stateMachineCode;
-        this.state.paymentMode = p.paymentMode;
+        this.state.paymentMethod = p.paymentMethod;
         this.state.idempotencyKey = p.idempotencyKey;
         this.state.posTerminalId = p.posTerminalId;
         this.state.posReceiptNumber = p.posReceiptNumber;
@@ -560,13 +560,13 @@ export class OrderAggregate
         this.state.items = [
           ...p.items,
         ];
-        this.state.subtotalGbp = p.subtotalGbp;
-        this.state.vatTotalGbp = p.vatTotalGbp;
-        this.state.deliveryFeeGbp = p.deliveryFeeGbp;
+        this.state.subtotal = p.subtotal;
+        this.state.vatTotal = p.vatTotal;
+        this.state.deliveryFee = p.deliveryFee;
         this.state.loyaltyPointsHeld = p.loyaltyPointsHeld;
         this.state.loyaltyWalletScope = p.loyaltyWalletScope;
-        this.state.loyaltyDiscountGbp = p.loyaltyDiscountGbp;
-        this.state.totalAmountGbp = p.totalAmountGbp;
+        this.state.loyaltyDiscount = p.loyaltyDiscount;
+        this.state.totalAmount = p.totalAmount;
         this.state.allowLoyaltyEarn = p.allowLoyaltyEarn;
         this.state.allowLoyaltyRedeem = p.allowLoyaltyRedeem;
         break;
@@ -583,10 +583,10 @@ export class OrderAggregate
       }
       case 'OrderSettled': {
         const p = event.payload as OrderSettledPayload;
-        this.state.paymentMode = p.paymentMode;
+        this.state.paymentMethod = p.paymentMethod;
         this.state.gatewayReference = p.gatewayReference;
-        this.state.tipAmountGbp = p.tipAmountGbp;
-        this.state.totalAmountGbp = p.finalTotalGbp;
+        this.state.tipAmount = p.tipAmount;
+        this.state.totalAmount = p.finalTotal;
         this.state.isPaid = true;
         break;
       }
@@ -614,9 +614,9 @@ export class OrderAggregate
       branchId: this.state.branchId,
       diningTableId: this.state.diningTableId,
       items: this.state.items,
-      subtotalGbp: this.state.subtotalGbp,
-      vatTotalGbp: this.state.vatTotalGbp,
-      totalAmountGbp: this.state.totalAmountGbp,
+      subtotal: this.state.subtotal,
+      vatTotal: this.state.vatTotal,
+      totalAmount: this.state.totalAmount,
     });
   }
 }

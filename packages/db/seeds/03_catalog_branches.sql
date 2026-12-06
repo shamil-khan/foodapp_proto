@@ -1,7 +1,7 @@
 INSERT INTO
-  "RestaurantBranch" (
+  "BrandBranch" (
     "id",
-    "restaurantId",
+    "brandId",
     "name",
     "branchKey",
     "city",
@@ -71,7 +71,7 @@ VALUES
     'london',
     'Greater London',
     TRUE,
-    'RESTAURANT_BRANCH',
+    'BRAND_BRANCH',
     'SW1A',
     '18 Victoria Street, Westminster, London SW1A 0NZ',
     'Westminster',
@@ -133,7 +133,7 @@ VALUES
     'manchester',
     'Greater Manchester',
     TRUE,
-    'RESTAURANT_BRANCH',
+    'BRAND_BRANCH',
     'M3',
     '142 Deansgate, Manchester M3 2BY',
     'Deansgate',
@@ -164,7 +164,7 @@ VALUES
     'manchester',
     'Greater Manchester',
     TRUE,
-    'RESTAURANT_BRANCH',
+    'BRAND_BRANCH',
     'M20',
     '712 Wilmslow Road, Didsbury, Manchester M20 2DW',
     'Didsbury',
@@ -195,7 +195,7 @@ VALUES
     'bristol',
     'City of Bristol',
     TRUE,
-    'RESTAURANT_BRANCH',
+    'BRAND_BRANCH',
     'BS8',
     '44 Queens Road, Clifton, Bristol BS8 1RE',
     'Clifton',
@@ -226,7 +226,7 @@ VALUES
     'birmingham',
     'West Midlands',
     TRUE,
-    'RESTAURANT_BRANCH',
+    'BRAND_BRANCH',
     'B15',
     '120 Hagley Road, Edgbaston, Birmingham B16 8LD',
     'Edgbaston',
@@ -257,7 +257,7 @@ VALUES
     'birmingham',
     'West Midlands',
     TRUE,
-    'RESTAURANT_BRANCH',
+    'BRAND_BRANCH',
     'B91',
     '22 High Street, Solihull, Birmingham B91 3TB',
     'Solihull',
@@ -282,12 +282,12 @@ VALUES
 ON CONFLICT ("id") DO NOTHING;
 
 
-UPDATE "RestaurantBranch"
+UPDATE "BrandBranch"
 SET
   "stateMachineCode" = CASE
     WHEN "kitchenType" = 'HOME_KITCHEN' THEN 'HOME_KITCHEN_SIMPLE'::"OrderStateMachineCode"
     WHEN "kitchenType" = 'CLOUD_KITCHEN' THEN 'FULL_KDS_DELIVERY'::"OrderStateMachineCode"
-    ELSE 'STANDARD_RESTAURANT'::"OrderStateMachineCode"
+    ELSE 'STANDARD_BRANCH'::"OrderStateMachineCode"
   END,
   "deliveryMode" = CASE
     WHEN "kitchenType" = 'CLOUD_KITCHEN' THEN 'EXTERNAL_3PL'
@@ -302,7 +302,7 @@ SET
 INSERT INTO
   "CatalogBranchProjection" (
     "branchId",
-    "restaurantId",
+    "brandId",
     "brandName",
     "branchName",
     "postcodeSector",
@@ -312,7 +312,7 @@ INSERT INTO
   )
 SELECT
   b."id",
-  b."restaurantId",
+  b."brandId",
   r."name",
   b."name",
   b."postcodeSector",
@@ -320,8 +320,8 @@ SELECT
   b."createdBy",
   b."updatedBy"
 FROM
-  "RestaurantBranch" b
-  JOIN "Restaurant" r ON r."id" = b."restaurantId"
+  "BrandBranch" b
+  JOIN "Brand" r ON r."id" = b."brandId"
 WHERE
   b."deletedAt" IS NULL
   AND r."deletedAt" IS NULL

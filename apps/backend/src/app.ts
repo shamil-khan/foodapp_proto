@@ -101,7 +101,7 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
       title: 'FoodApp Multi-Branch POS, Storefront, Billing & Loyalty API',
       version: '1.0.0',
       description:
-        'Multi-branch restaurants, home/cloud kitchens, pricing workflows, per-branch PBAC, JIT Support Tickets, Event-sourced DDD/CQRS modular monolith for storefronts, offline-capable POS terminals, double-entry GBP billing, and multi-scope loyalty.',
+        'Multi-branch restaurant brands, home/cloud kitchens, pricing workflows, per-branch PBAC, JIT Support Tickets, Event-sourced DDD/CQRS modular monolith for storefronts, offline-capable POS terminals, double-entry multi-currency billing, and multi-scope loyalty.',
     },
   });
 

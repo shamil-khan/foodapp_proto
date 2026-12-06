@@ -77,7 +77,7 @@ describe('UK Cross-Brand Dish Discovery, IP Geo & Customer Preferences', () => {
       source: string;
     };
     expect(fallbackBody.country).toBe('United Kingdom');
-    expect(fallbackBody.source).toBe('UK_DEFAULT');
+    expect(fallbackBody.source).toBe('DEFAULT_FALLBACK');
 
     const headerRes = await app.request('/api/geo/ip', {
       headers: {

@@ -30,7 +30,7 @@ export interface SnapshotCategoryDto {
 }
 
 export interface CompiledMenuSnapshot {
-  restaurantId: string;
+  brandId: string;
   branchId: string;
   brandName: string;
   branchName: string;
@@ -44,7 +44,7 @@ export interface CompiledMenuSnapshot {
  * GoF Builder Pattern: Assembles branch-compiled menu snapshots with branch overrides & tags.
  */
 export class MenuSnapshotBuilder {
-  private restaurantId = '';
+  private brandId = '';
   private branchId = '';
   private brandName = '';
   private branchName = '';
@@ -52,13 +52,13 @@ export class MenuSnapshotBuilder {
   private readonly categories = new Map<string, SnapshotCategoryDto>();
 
   setBranchContext(params: {
-    restaurantId: string;
+    brandId: string;
     branchId: string;
     brandName: string;
     branchName: string;
     postcodeSector: string;
   }): this {
-    this.restaurantId = params.restaurantId;
+    this.brandId = params.brandId;
     this.branchId = params.branchId;
     this.brandName = params.brandName;
     this.branchName = params.branchName;
@@ -92,7 +92,7 @@ export class MenuSnapshotBuilder {
       .sort((a, b) => a.sortWeight - b.sortWeight);
 
     const payloadToHash = JSON.stringify({
-      restaurantId: this.restaurantId,
+      brandId: this.brandId,
       branchId: this.branchId,
       categories: sortedCategories,
     });
@@ -104,7 +104,7 @@ export class MenuSnapshotBuilder {
       .slice(0, 16);
 
     return {
-      restaurantId: this.restaurantId,
+      brandId: this.brandId,
       branchId: this.branchId,
       brandName: this.brandName,
       branchName: this.branchName,

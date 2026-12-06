@@ -13,25 +13,25 @@ import { money } from '@/core/domain/money';
 
 describe('billing.double-entry — Balanced Debits/Credits & UK Commission VAT', () => {
   it('maintains SUM(debit) === SUM(credit) for ONLINE_GATEWAY with loyalty discount subsidy', () => {
-    const ledger = FinancialLedgerAggregate.create('rest-uk-1');
+    const ledger = FinancialLedgerAggregate.create('brand-uk-1');
     const res = ledger.recordOrderSettlement(
       {
         orderId: 'ord-uk-100',
         branchId: 'branch-uk-1',
-        restaurantId: 'rest-uk-1',
+        brandId: 'brand-uk-1',
         customerId: 'cust-uk-1',
-        paymentMode: 'ONLINE_GATEWAY',
-        subtotalGbp: new Decimal('30.00'),
-        vatGbp: new Decimal('6.00'),
-        deliveryFeeGbp: new Decimal('2.50'),
-        loyaltyDiscountGbp: new Decimal('3.00'),
+        paymentMethod: 'ONLINE_GATEWAY',
+        subtotal: new Decimal('30.00'),
+        vat: new Decimal('6.00'),
+        deliveryFee: new Decimal('2.50'),
+        loyaltyDiscount: new Decimal('3.00'),
         commissionRatePercent: new Decimal('15.00'),
-        commissionVatGbp: new Decimal('0.90'),
+        commissionVat: new Decimal('0.90'),
         allowLoyaltyEarn: true,
       },
       {
         actorId: 'system',
-        restaurantId: 'rest-uk-1',
+        brandId: 'brand-uk-1',
       },
     );
 
@@ -43,33 +43,33 @@ describe('billing.double-entry — Balanced Debits/Credits & UK Commission VAT',
     let totalDebit = money(0);
     let totalCredit = money(0);
     for (const line of payload.journalLines) {
-      if (line.side === 'DEBIT') totalDebit = totalDebit.plus(line.amountGbp);
-      if (line.side === 'CREDIT') totalCredit = totalCredit.plus(line.amountGbp);
+      if (line.side === 'DEBIT') totalDebit = totalDebit.plus(line.amount);
+      if (line.side === 'CREDIT') totalCredit = totalCredit.plus(line.amount);
     }
 
     expect(totalDebit.toFixed(2)).toBe(totalCredit.toFixed(2));
-    expect(ledger.snapshot.merchantPayableGbp).toBe('33.10');
+    expect(ledger.snapshot.merchantPayable).toBe('33.10');
   });
 
   it('posts balanced CASH_COMMISSION_RECEIVABLE entries on CASH orders', () => {
-    const ledger = FinancialLedgerAggregate.create('rest-uk-2');
+    const ledger = FinancialLedgerAggregate.create('brand-uk-2');
     const res = ledger.recordOrderSettlement(
       {
         orderId: 'ord-uk-200',
         branchId: 'branch-uk-2',
-        restaurantId: 'rest-uk-2',
-        paymentMode: 'CASH',
-        subtotalGbp: new Decimal('20.00'),
-        vatGbp: new Decimal('4.00'),
-        deliveryFeeGbp: new Decimal('0.00'),
-        loyaltyDiscountGbp: new Decimal('0.00'),
+        brandId: 'brand-uk-2',
+        paymentMethod: 'CASH',
+        subtotal: new Decimal('20.00'),
+        vat: new Decimal('4.00'),
+        deliveryFee: new Decimal('0.00'),
+        loyaltyDiscount: new Decimal('0.00'),
         commissionRatePercent: new Decimal('12.50'),
-        commissionVatGbp: new Decimal('0.50'),
+        commissionVat: new Decimal('0.50'),
         allowLoyaltyEarn: false,
       },
       {
         actorId: 'system',
-        restaurantId: 'rest-uk-2',
+        brandId: 'brand-uk-2',
       },
     );
 
@@ -79,19 +79,18 @@ describe('billing.double-entry — Balanced Debits/Credits & UK Commission VAT',
     let totalDebit = money(0);
     let totalCredit = money(0);
     for (const line of payload.journalLines) {
-      if (line.side === 'DEBIT') totalDebit = totalDebit.plus(line.amountGbp);
-      if (line.side === 'CREDIT') totalCredit = totalCredit.plus(line.amountGbp);
+      if (line.side === 'DEBIT') totalDebit = totalDebit.plus(line.amount);
+      if (line.side === 'CREDIT') totalCredit = totalCredit.plus(line.amount);
     }
 
     expect(totalDebit.toFixed(2)).toBe(totalCredit.toFixed(2));
-    expect(ledger.snapshot.cashCommissionReceivableGbp).toBe('3.00');
+    expect(ledger.snapshot.cashCommissionReceivable).toBe('3.00');
   });
 });
 
-// Append to apps/backend/tests/unit/billing.double-entry.spec.ts
-describe('RefundOrderHandler — Restaurant Scope Resolution', () => {
-  it('resolves restaurantId from RestaurantBranch when request.restaurantId is absent', async () => {
-    let recordedRestaurantId = '';
+describe('RefundOrderHandler — Brand Scope Resolution', () => {
+  it('resolves brandId from BrandBranch when request.brandId is absent', async () => {
+    let recordedBrandId = '';
     const fakeUow = {
       queryOne: async (compiled: { text: string }) => {
         if (compiled.text.includes('"Order"')) {
@@ -102,9 +101,9 @@ describe('RefundOrderHandler — Restaurant Scope Resolution', () => {
             idempotencyKey: 'uk_gw_1',
           };
         }
-        if (compiled.text.includes('"RestaurantBranch"')) {
+        if (compiled.text.includes('"BrandBranch"')) {
           return {
-            restaurantId: 'rest-resolved-999',
+            brandId: 'brand-resolved-999',
           };
         }
         return null;
@@ -118,8 +117,8 @@ describe('RefundOrderHandler — Restaurant Scope Resolution', () => {
     } as unknown as UnitOfWork;
 
     const fakeRepo = {
-      appendJournalLines: async (params: { restaurantId: string }) => {
-        recordedRestaurantId = params.restaurantId;
+      appendJournalLines: async (params: { brandId: string }) => {
+        recordedBrandId = params.brandId;
       },
     };
 
@@ -143,15 +142,14 @@ describe('RefundOrderHandler — Restaurant Scope Resolution', () => {
 
     const res = await handler.execute({
       orderId: 'ord-1',
-      amountGbp: '10.00',
+      amount: '10.00',
       reason: 'Customer cold food refund',
     });
 
     expect(res.ok).toBe(true);
-    expect(recordedRestaurantId).toBe('rest-resolved-999');
+    expect(recordedBrandId).toBe('brand-resolved-999');
   });
 });
-
 describe('BillingSettlementEventHandler — Atomic ProcessedEvent Claim', () => {
   it('claims ProcessedEvent inside uow.transaction so a handler failure does not permanently drop retries', async () => {
     let claimedOutsideTx = false;
@@ -196,12 +194,12 @@ describe('BillingSettlementEventHandler — Atomic ProcessedEvent Claim', () => 
         payload: {
           orderId: 'ord-1',
           branchId: 'b-1',
-          restaurantId: 'r-1',
-          paymentMode: 'CASH',
-          subtotalGbp: '10.00',
-          vatGbp: '2.00',
-          deliveryFeeGbp: '0.00',
-          loyaltyDiscountGbp: '0.00',
+          brandId: 'r-1',
+          paymentMethod: 'CASH',
+          subtotal: '10.00',
+          vat: '2.00',
+          deliveryFee: '0.00',
+          loyaltyDiscount: '0.00',
           allowLoyaltyEarn: true,
         },
         metadata: {
@@ -226,7 +224,6 @@ describe('BillingSettlementEventHandler & RefundOrderHandler — Post-Commit & C
       queryOne: async () => ({
         platformFeeRate: '15.00',
       }),
-
       queryMany: async () => [],
       transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> => {
         timeline.push('TX_BEGIN');
@@ -250,7 +247,7 @@ describe('BillingSettlementEventHandler & RefundOrderHandler — Post-Commit & C
       requestId: 'req-1',
       actorId: 'staff-1',
       actorSource: 'POS_STAFF' as const,
-      restaurantId: 'r-1',
+      brandId: 'r-1',
       branchId: 'b-1',
       permissions: [
         'ledger:read' as const,
@@ -274,12 +271,12 @@ describe('BillingSettlementEventHandler & RefundOrderHandler — Post-Commit & C
         payload: {
           orderId: 'ord-1',
           branchId: 'b-1',
-          restaurantId: 'r-1',
-          paymentMode: 'ONLINE_GATEWAY',
-          subtotalGbp: '20.00',
-          vatGbp: '4.00',
-          deliveryFeeGbp: '0.00',
-          loyaltyDiscountGbp: '0.00',
+          brandId: 'r-1',
+          paymentMethod: 'ONLINE_GATEWAY',
+          subtotal: '20.00',
+          vat: '4.00',
+          deliveryFee: '0.00',
+          loyaltyDiscount: '0.00',
           allowLoyaltyEarn: true,
         },
         metadata: {
@@ -320,7 +317,7 @@ describe('BillingSettlementEventHandler & RefundOrderHandler — Post-Commit & C
       requestId: 'req-ref-2',
       actorId: 'staff-1',
       actorSource: 'POS_STAFF' as const,
-      restaurantId: 'rest-1',
+      brandId: 'brand-1',
       branchId: 'branch-1',
       permissions: [
         'orders:settle' as const,
@@ -338,7 +335,7 @@ describe('BillingSettlementEventHandler & RefundOrderHandler — Post-Commit & C
 
     const res = await handler.execute({
       orderId: 'ord-2',
-      amountGbp: '10.00',
+      amount: '10.00',
       reason: 'Second partial refund exceeding £20 total',
     });
 

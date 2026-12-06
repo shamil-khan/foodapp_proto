@@ -8,7 +8,7 @@ import {
 } from '@/core/services/openapi-shared';
 
 export const KitchenTypeSchema = z.enum([
-  'RESTAURANT_BRANCH',
+  'BRAND_BRANCH',
   'HOME_KITCHEN',
   'CLOUD_KITCHEN',
 ]);
@@ -148,13 +148,13 @@ export const RegisterBrandBodySchema = z
 
 export const CreateBranchBodySchema = z
   .object({
-    restaurantId: z.uuid().optional(),
+    brandId: z.uuid().optional(),
     name: z.string().min(2).max(120),
     branchKey: z.string().min(2).max(63).optional(),
     city: z.string().min(2).max(80),
     county: z.string().min(2).max(80).optional(),
     servesOnline: z.boolean().optional(),
-    kitchenType: KitchenTypeSchema.default('RESTAURANT_BRANCH'),
+    kitchenType: KitchenTypeSchema.default('BRAND_BRANCH'),
     postcodeSector: z.string().min(2).max(20),
     streetAddress: z.string().min(4).max(255),
     areaLocality: z.string().optional(),
@@ -228,7 +228,7 @@ export const listBrandsRoute = createRoute({
   tags: [
     'Brands',
   ],
-  summary: 'List active storefront brands filtered by UK city, county, postcode, or search',
+  summary: 'List active storefront brands filtered by city, county, postcode, or search',
   request: {
     query: PaginationQuerySchema.extend({
       search: z
@@ -301,7 +301,8 @@ export const registerBrandRoute = createRoute({
   tags: [
     'Brands',
   ],
-  summary: 'Self-service seller registration for home kitchen, cloud kitchen, or restaurant brand',
+  summary:
+    'Self-service seller registration for home kitchen, cloud kitchen, or multi-branch brand',
   request: {
     body: {
       required: true,
@@ -373,7 +374,7 @@ export const resolveBrandByHandleRoute = createRoute({
   tags: [
     'Brands',
   ],
-  summary: 'Resolve single-location kitchen/restaurant or multi-branch city tree by brand handle',
+  summary: 'Resolve single-location kitchen/brand or multi-branch city tree by brand handle',
   request: {
     params: BrandHandleParamSchema,
   },
@@ -752,12 +753,12 @@ export const listBrandBranchesRoute = createRoute({
   ],
   request: {
     query: z.object({
-      restaurantId: z
+      brandId: z
         .uuid()
         .optional()
         .openapi({
           param: {
-            name: 'restaurantId',
+            name: 'brandId',
             in: 'query',
           },
         }),
@@ -927,7 +928,7 @@ export const createBrandByAdminRoute = createRoute({
 
 export const updateBrandStatusByAdminRoute = createRoute({
   method: 'patch',
-  path: '/brands/{restaurantId}/status',
+  path: '/brands/{brandId}/status',
   tags: [
     'Platform Admin',
   ],
@@ -939,9 +940,9 @@ export const updateBrandStatusByAdminRoute = createRoute({
   ],
   request: {
     params: z.object({
-      restaurantId: z.uuid().openapi({
+      brandId: z.uuid().openapi({
         param: {
-          name: 'restaurantId',
+          name: 'brandId',
           in: 'path',
         },
       }),

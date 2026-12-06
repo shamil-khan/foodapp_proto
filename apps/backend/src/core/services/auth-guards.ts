@@ -1,4 +1,4 @@
-import type { Permission, TenantRole } from '@foodapp/db';
+import type { Permission } from '@foodapp/db';
 import type { Context, MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import type { AppEnv } from '@/container';
@@ -116,19 +116,19 @@ class PlatformStaffActorPolicy extends BaseGuardPolicy {
 }
 
 class PosStaffActorPolicy extends BaseGuardPolicy {
-  private readonly allowedTenantRoles?: readonly TenantRole[];
+  private readonly allowedRoles?: readonly string[];
 
-  constructor(allowedTenantRoles?: readonly TenantRole[]) {
+  constructor(allowedRoles?: readonly string[]) {
     super();
-    this.allowedTenantRoles = allowedTenantRoles;
+    this.allowedRoles = allowedRoles;
   }
 
   evaluate({ request }: GuardEvaluationContext): GuardOutcome {
-    if (request.actorSource !== 'POS_STAFF' || !request.tenantRole) {
+    if (request.actorSource !== 'POS_STAFF' || !request.roleName) {
       return deny(401, 'UNAUTHORIZED', 'Unauthorized: POS staff shift login required');
     }
-    if (this.allowedTenantRoles && !this.allowedTenantRoles.includes(request.tenantRole)) {
-      return deny(403, 'FORBIDDEN', 'Forbidden: Insufficient restaurant staff role');
+    if (this.allowedRoles && !this.allowedRoles.includes(request.roleName)) {
+      return deny(403, 'FORBIDDEN', 'Forbidden: Insufficient brand staff role');
     }
     return ALLOW;
   }
@@ -177,7 +177,7 @@ class AnyPermissionPolicy extends BaseGuardPolicy {
 /**
  * Dual-mode tenant vs. elevated platform staff policy:
  * - When `actorSource === 'PLATFORM_STAFF'`: requires `elevatedPermission` AND an active
- *   tenant elevation scope (`request.restaurantId` populated upstream by `supportElevationMiddleware`
+ *   tenant elevation scope (`request.brandId` populated upstream by `supportElevationMiddleware`
  *   or an API gateway). Prevents platform admins from bypassing tenant consent unilaterally even
  *   though `PLATFORM_ADMIN_PERMISSIONS` includes `platform:support:*` scopes by default.
  * - For all other authenticated actors: requires at least one of `tenantPermissions`.
@@ -201,7 +201,7 @@ class TenantOrElevatedPermissionPolicy extends BaseGuardPolicy {
       if (!permCheck.ok) {
         return deny(403, permCheck.error.code, permCheck.error.message);
       }
-      if (!request.restaurantId) {
+      if (!request.brandId) {
         return deny(
           403,
           'ELEVATED_TENANT_SCOPE_REQUIRED',
@@ -224,8 +224,8 @@ class TenantOrElevatedPermissionPolicy extends BaseGuardPolicy {
 export const AuthPolicy = {
   customer: (): AccessGuardPolicy => new CustomerActorPolicy(),
   platformStaff: (): AccessGuardPolicy => new PlatformStaffActorPolicy(),
-  posStaff: (allowedTenantRoles?: readonly TenantRole[]): AccessGuardPolicy =>
-    new PosStaffActorPolicy(allowedTenantRoles),
+  posStaff: (allowedRoles?: readonly string[]): AccessGuardPolicy =>
+    new PosStaffActorPolicy(allowedRoles),
   permission: (permission: Permission): AccessGuardPolicy => new PermissionPolicy(permission),
   anyPermission: (...permissions: readonly Permission[]): AccessGuardPolicy =>
     new AnyPermissionPolicy(permissions),

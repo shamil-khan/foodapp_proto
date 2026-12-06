@@ -27,7 +27,7 @@ import {
 } from '@/iam/application/role-commands';
 import {
   GetAssignablePermissionsHandler,
-  GetRestaurantStaffRolesHandler,
+  GetBrandStaffRolesHandler,
 } from '@/iam/application/role-queries';
 import { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
 import { IamController } from '@/iam/services/iam-controller';
@@ -44,7 +44,7 @@ const IAM_TOKENS = {
   SWITCH_POS_BRANCH_HANDLER: 'switchPosBranchHandler',
   GET_ASSIGNABLE_PERMISSIONS_HANDLER: 'getAssignablePermissionsHandler',
   GET_CURRENT_ACTOR_HANDLER: 'getCurrentActorHandler',
-  GET_RESTAURANT_STAFF_ROLES_HANDLER: 'getRestaurantStaffRolesHandler',
+  GET_BRAND_STAFF_ROLES_HANDLER: 'getBrandStaffRolesHandler',
   CREATE_STAFF_ROLE_HANDLER: 'createStaffRoleHandler',
   UPDATE_STAFF_ROLE_HANDLER: 'updateStaffRoleHandler',
   DELETE_STAFF_ROLE_HANDLER: 'deleteStaffRoleHandler',
@@ -69,10 +69,7 @@ export type IamProvides = {
   switchPosBranchHandler: WithRequirements<Spec<SwitchPosBranchHandler, 'scoped'>, 'request'>;
   getAssignablePermissionsHandler: Spec<GetAssignablePermissionsHandler, 'singleton'>;
   getCurrentActorHandler: WithRequirements<Spec<GetCurrentActorHandler, 'scoped'>, 'request'>;
-  getRestaurantStaffRolesHandler: WithRequirements<
-    Spec<GetRestaurantStaffRolesHandler, 'scoped'>,
-    'request'
-  >;
+  getBrandStaffRolesHandler: WithRequirements<Spec<GetBrandStaffRolesHandler, 'scoped'>, 'request'>;
   createStaffRoleHandler: WithRequirements<Spec<CreateStaffRoleHandler, 'scoped'>, 'request'>;
   updateStaffRoleHandler: WithRequirements<Spec<UpdateStaffRoleHandler, 'scoped'>, 'request'>;
   deleteStaffRoleHandler: WithRequirements<Spec<DeleteStaffRoleHandler, 'scoped'>, 'request'>;
@@ -80,6 +77,7 @@ export type IamProvides = {
     Spec<AssignStaffBranchAccessHandler, 'scoped'>,
     'request'
   >;
+
   resolveIpGeoLocationHandler: Spec<ResolveIpGeoLocationHandler, 'singleton'>;
   getCustomerPreferencesHandler: WithRequirements<
     Spec<GetCustomerPreferencesHandler, 'scoped'>,
@@ -115,7 +113,7 @@ export type IamResolved = {
   switchPosBranchHandler: SwitchPosBranchHandler;
   getAssignablePermissionsHandler: GetAssignablePermissionsHandler;
   getCurrentActorHandler: GetCurrentActorHandler;
-  getRestaurantStaffRolesHandler: GetRestaurantStaffRolesHandler;
+  getBrandStaffRolesHandler: GetBrandStaffRolesHandler;
   createStaffRoleHandler: CreateStaffRoleHandler;
   updateStaffRoleHandler: UpdateStaffRoleHandler;
   deleteStaffRoleHandler: DeleteStaffRoleHandler;
@@ -151,7 +149,7 @@ export const iamModule = defineBoundedContext<IamProvides, IamResolved>({
     IAM_TOKENS.GET_CURRENT_ACTOR_HANDLER,
     IAM_TOKENS.LIST_POS_STAFF_HANDLER,
     IAM_TOKENS.GET_ASSIGNABLE_PERMISSIONS_HANDLER,
-    IAM_TOKENS.GET_RESTAURANT_STAFF_ROLES_HANDLER,
+    IAM_TOKENS.GET_BRAND_STAFF_ROLES_HANDLER,
     IAM_TOKENS.RESOLVE_IP_GEO_HANDLER,
     IAM_TOKENS.GET_CUSTOMER_PREFERENCES_HANDLER,
   ],
@@ -237,14 +235,15 @@ export const iamModule = defineBoundedContext<IamProvides, IamResolved>({
         'scoped',
       )
       .registerClass(
-        IAM_TOKENS.GET_RESTAURANT_STAFF_ROLES_HANDLER,
-        GetRestaurantStaffRolesHandler,
+        IAM_TOKENS.GET_BRAND_STAFF_ROLES_HANDLER,
+        GetBrandStaffRolesHandler,
         [
           CORE_TOKENS.READ_REPO,
           CORE_TOKENS.AUTHZ,
         ],
         'scoped',
       )
+
       .registerClass(
         IAM_TOKENS.CREATE_STAFF_ROLE_HANDLER,
         CreateStaffRoleHandler,
@@ -415,13 +414,9 @@ export const iamModule = defineBoundedContext<IamProvides, IamResolved>({
         requiredPermission: 'staff:roles:manage',
       },
     );
-    queryBus.register(
-      'GetRestaurantStaffRoles',
-      c.get(IAM_TOKENS.GET_RESTAURANT_STAFF_ROLES_HANDLER),
-      {
-        requiredPermission: 'staff:roles:manage',
-      },
-    );
+    queryBus.register('GetBrandStaffRoles', c.get(IAM_TOKENS.GET_BRAND_STAFF_ROLES_HANDLER), {
+      requiredPermission: 'staff:roles:manage',
+    });
     queryBus.register('ResolveIpGeoLocation', c.get(IAM_TOKENS.RESOLVE_IP_GEO_HANDLER));
     queryBus.register('GetCustomerPreferences', c.get(IAM_TOKENS.GET_CUSTOMER_PREFERENCES_HANDLER));
   },

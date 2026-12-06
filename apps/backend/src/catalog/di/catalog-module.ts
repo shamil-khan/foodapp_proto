@@ -9,7 +9,7 @@ import {
   UpsertPricingPolicyHandler,
 } from '@/catalog/application/pricing-policy-commands';
 import {
-  DiscoverUkDishesHandler,
+  DiscoverDishesHandler,
   GetBranchMenuSnapshotHandler,
   ListBrandCategoriesHandler,
 } from '@/catalog/application/queries';
@@ -22,7 +22,7 @@ const CATALOG_TOKENS = {
   REPO: 'catalogRepo',
   BRAND_ONBOARDING_HANDLER: 'brandCatalogOnboardingHandler',
   BRANCH_SYNC_SAGA: 'branchCatalogSyncSaga',
-  DISCOVER_UK_DISHES_HANDLER: 'discoverUkDishesHandler',
+  DISCOVER_DISHES_HANDLER: 'discoverDishesHandler',
   GET_MENU_SNAPSHOT_HANDLER: 'getMenuSnapshotHandler',
   LIST_BRAND_CATEGORIES_HANDLER: 'listBrandCategoriesHandler',
   UPSERT_PRICING_POLICY_HANDLER: 'upsertPricingPolicyHandler',
@@ -37,7 +37,7 @@ export type CatalogProvides = {
   catalogRepo: Spec<CatalogRepository, 'singleton'>;
   brandCatalogOnboardingHandler: Spec<BrandCatalogOnboardingHandler, 'singleton'>;
   branchCatalogSyncSaga: Spec<BranchCatalogSyncSaga, 'singleton'>;
-  discoverUkDishesHandler: Spec<DiscoverUkDishesHandler, 'singleton'>;
+  discoverDishesHandler: Spec<DiscoverDishesHandler, 'singleton'>;
   getMenuSnapshotHandler: Spec<GetBranchMenuSnapshotHandler, 'singleton'>;
   listBrandCategoriesHandler: Spec<ListBrandCategoriesHandler, 'singleton'>;
   upsertPricingPolicyHandler: WithRequirements<
@@ -58,7 +58,7 @@ export type CatalogProvides = {
 };
 
 export type CatalogResolved = {
-  discoverUkDishesHandler: DiscoverUkDishesHandler;
+  discoverDishesHandler: DiscoverDishesHandler;
   getMenuSnapshotHandler: GetBranchMenuSnapshotHandler;
   listBrandCategoriesHandler: ListBrandCategoriesHandler;
   upsertPricingPolicyHandler: UpsertPricingPolicyHandler;
@@ -78,7 +78,7 @@ export const catalogModule = defineBoundedContext<CatalogProvides, CatalogResolv
     CATALOG_TOKENS.UPDATE_ITEM_PRICE_HANDLER,
   ],
   queryDeps: [
-    CATALOG_TOKENS.DISCOVER_UK_DISHES_HANDLER,
+    CATALOG_TOKENS.DISCOVER_DISHES_HANDLER,
     CATALOG_TOKENS.GET_MENU_SNAPSHOT_HANDLER,
     CATALOG_TOKENS.LIST_BRAND_CATEGORIES_HANDLER,
   ],
@@ -113,8 +113,8 @@ export const catalogModule = defineBoundedContext<CatalogProvides, CatalogResolv
         'singleton',
       )
       .registerClass(
-        CATALOG_TOKENS.DISCOVER_UK_DISHES_HANDLER,
-        DiscoverUkDishesHandler,
+        CATALOG_TOKENS.DISCOVER_DISHES_HANDLER,
+        DiscoverDishesHandler,
         [
           CORE_TOKENS.READ_REPO,
         ],
@@ -147,7 +147,6 @@ export const catalogModule = defineBoundedContext<CatalogProvides, CatalogResolv
         ],
         'scoped',
       )
-
       .registerClass(
         CATALOG_TOKENS.UPSERT_BRANCH_MENU_OVERRIDE_HANDLER,
         UpsertBranchMenuOverrideHandler,
@@ -229,7 +228,7 @@ export const catalogModule = defineBoundedContext<CatalogProvides, CatalogResolv
     });
   },
   queries: (c, queryBus) => {
-    queryBus.register('DiscoverUkDishes', c.get(CATALOG_TOKENS.DISCOVER_UK_DISHES_HANDLER));
+    queryBus.register('DiscoverDishes', c.get(CATALOG_TOKENS.DISCOVER_DISHES_HANDLER));
     queryBus.register('GetBranchMenuSnapshot', c.get(CATALOG_TOKENS.GET_MENU_SNAPSHOT_HANDLER));
     queryBus.register('ListBrandCategories', c.get(CATALOG_TOKENS.LIST_BRAND_CATEGORIES_HANDLER));
   },

@@ -14,7 +14,7 @@ import type { ReadRepository } from '@/core/infrastructure/read-repository';
 
 export interface StaffRoleWithRightsDto {
   id: string;
-  restaurantId: string;
+  brandId: string;
   name: string;
   description: string | null;
   isSystemRole: boolean;
@@ -39,12 +39,12 @@ export class GetAssignablePermissionsHandler
   }
 }
 
-export interface GetRestaurantStaffRolesQuery extends Query<StaffRoleWithRightsDto[]> {
-  readonly restaurantId: string;
+export interface GetBrandStaffRolesQuery extends Query<StaffRoleWithRightsDto[]> {
+  readonly brandId: string;
 }
 
-export class GetRestaurantStaffRolesHandler
-  implements QueryHandler<GetRestaurantStaffRolesQuery, StaffRoleWithRightsDto[]>
+export class GetBrandStaffRolesHandler
+  implements QueryHandler<GetBrandStaffRolesQuery, StaffRoleWithRightsDto[]>
 {
   private readonly readRepo: ReadRepository;
   private readonly authz: AuthorizationPolicy;
@@ -54,8 +54,8 @@ export class GetRestaurantStaffRolesHandler
     this.authz = authz;
   }
 
-  async execute(query: GetRestaurantStaffRolesQuery): Promise<StaffRoleWithRightsDto[]> {
-    const access = this.authz.assertRestaurantAccess(query.restaurantId, 'staff:roles:manage');
+  async execute(query: GetBrandStaffRolesQuery): Promise<StaffRoleWithRightsDto[]> {
+    const access = this.authz.assertBrandAccess(query.brandId, 'staff:roles:manage');
     if (!access.ok) {
       throw new DomainError(access.error.code, access.error.message, 403);
     }
@@ -64,12 +64,12 @@ export class GetRestaurantStaffRolesHandler
     const rolesQuery = sqlSelect(StaffRoleTable)
       .select([
         rCols.id,
-        rCols.restaurantId,
+        rCols.brandId,
         rCols.name,
         rCols.description,
         rCols.isSystemRole,
       ])
-      .whereEq(rCols.restaurantId, query.restaurantId)
+      .whereEq(rCols.brandId, query.brandId)
       .activeOnly()
       .orderBy(rCols.name, 'ASC')
       .compile();
@@ -102,7 +102,7 @@ export class GetRestaurantStaffRolesHandler
 
     return roles.map((r) => ({
       id: r.id,
-      restaurantId: r.restaurantId,
+      brandId: r.brandId,
       name: r.name,
       description: r.description,
       isSystemRole: r.isSystemRole,

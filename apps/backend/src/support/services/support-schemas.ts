@@ -12,7 +12,7 @@ export const PlatformSupportScopeSchema = z
 
 export const CreateSupportTicketBodySchema = z
   .object({
-    restaurantId: z.uuid().optional(),
+    brandId: z.uuid().optional(),
     branchId: z.uuid().nullable().optional(),
     assignedPlatformUserId: z.uuid().nullable().optional(),
     scopePermission: PlatformSupportScopeSchema,
@@ -33,12 +33,12 @@ export const TicketIdParamSchema = z.object({
 });
 
 export const ListSupportTicketsQuerySchema = z.object({
-  restaurantId: z
+  brandId: z
     .uuid()
     .optional()
     .openapi({
       param: {
-        name: 'restaurantId',
+        name: 'brandId',
         in: 'query',
       },
     }),

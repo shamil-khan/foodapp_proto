@@ -1,5 +1,5 @@
 INSERT INTO
-  "Restaurant" (
+  "Brand" (
     "id",
     "name",
     "handle",
@@ -8,8 +8,7 @@ INSERT INTO
     "vatNumber",
     "companyHouseNumber",
     "foodHygieneRating",
-    "postcodeSector",
-    "averagePrepTimeMinutes",
+    "defaultPrepTimeMinutes",
     "payoutFrequency",
     "platformFeeRate",
     "createdBy",
@@ -25,7 +24,6 @@ VALUES
     NULL,
     NULL,
     5,
-    'E1',
     25,
     'WEEKLY',
     10.00,
@@ -41,7 +39,6 @@ VALUES
     'GB100024690',
     '08010864',
     5,
-    'SW1A',
     14,
     'DAILY',
     12.50,
@@ -57,7 +54,6 @@ VALUES
     'GB200445511',
     '11450921',
     5,
-    'E2',
     12,
     'DAILY',
     14.00,
@@ -73,7 +69,6 @@ VALUES
     'GB300778899',
     '09321844',
     5,
-    'M3',
     18,
     'WEEKLY',
     12.50,
@@ -89,7 +84,6 @@ VALUES
     'GB400112233',
     '04112290',
     5,
-    'BS8',
     20,
     'DAILY',
     11.00,
@@ -100,8 +94,8 @@ ON CONFLICT ("id") DO NOTHING;
 
 
 INSERT INTO
-  "RestaurantLayout" (
-    "restaurantId",
+  "BrandLayout" (
+    "brandId",
     "templateId",
     "primaryColor",
     "bannerUrl",
@@ -155,12 +149,12 @@ VALUES
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()
   )
-ON CONFLICT ("restaurantId") DO NOTHING;
+ON CONFLICT ("brandId") DO NOTHING;
 
 
 INSERT INTO
   "PaymentConfig" (
-    "restaurantId",
+    "brandId",
     "routingPolicy",
     "merchantToken",
     "createdBy",
@@ -173,13 +167,13 @@ SELECT
   pg_temp.seed_actor ()::UUID,
   pg_temp.seed_actor ()::UUID
 FROM
-  "Restaurant"
-ON CONFLICT ("restaurantId") DO NOTHING;
+  "Brand"
+ON CONFLICT ("brandId") DO NOTHING;
 
 
 INSERT INTO
   "PricingPolicy" (
-    "restaurantId",
+    "brandId",
     "branchId",
     "menuPricingMode",
     "maxDirectPriceDeltaPercent",

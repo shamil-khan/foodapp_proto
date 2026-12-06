@@ -2,8 +2,8 @@ import type Decimal from 'decimal.js';
 
 export interface GatewayChargeRequest {
   readonly orderId: string;
-  readonly amountGbp: Decimal;
-  readonly currency: 'GBP';
+  readonly amount: Decimal;
+  readonly currency: string;
   readonly paymentToken: string;
   readonly idempotencyKey: string;
 }
@@ -28,7 +28,7 @@ export interface PaymentGatewayPort {
   captureCharge(req: GatewayChargeRequest): Promise<GatewayChargeOutcome>;
   refundCharge(params: {
     readonly providerReference: string;
-    readonly amountGbp: Decimal;
+    readonly amount: Decimal;
     readonly reason: string;
   }): Promise<{
     readonly status: 'REFUNDED' | 'FAILED';
@@ -40,7 +40,7 @@ export interface CardTerminalPort {
   recordTerminalTap(params: {
     readonly terminalId: string;
     readonly orderId: string;
-    readonly amountGbp: Decimal;
+    readonly amount: Decimal;
     readonly authCode?: string;
   }): Promise<{
     readonly approved: boolean;

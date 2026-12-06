@@ -10,7 +10,7 @@ import {
 import type Decimal from 'decimal.js';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
-import { roundGbp } from '@/core/domain/money';
+import { roundMoney } from '@/core/domain/money';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 import type {
   ClockPort,
@@ -51,12 +51,12 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
     actorId: string,
     externalTx?: DbExecutor,
   ): Promise<Result<HeldPointsQuote>> {
-    const issuerMerchantId = input.issuerScope === 'MERCHANT' ? input.restaurantId : null;
-    const policy = await this.repo.getProgramPolicy(input.issuerScope, issuerMerchantId);
+    const issuerBrandId = input.issuerScope === 'MERCHANT' ? input.brandId : null;
+    const policy = await this.repo.getProgramPolicy(input.issuerScope, issuerBrandId);
 
     return await this.runInTx(externalTx, async (tx) => {
       await tx.executeRaw(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
-        `loyalty:CUSTOMER:${input.userId}:${input.issuerScope}:${issuerMerchantId ?? 'PLATFORM'}`,
+        `loyalty:CUSTOMER:${input.userId}:${input.issuerScope}:${issuerBrandId ?? 'PLATFORM'}`,
       ]);
 
       const state = await this.repo.loadWalletState(
@@ -64,7 +64,7 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
           holderType: 'CUSTOMER',
           holderId: input.userId,
           issuerScope: input.issuerScope,
-          issuerMerchantId,
+          issuerBrandId,
         },
         tx,
       );
@@ -79,7 +79,7 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
         },
         {
           actorId,
-          restaurantId: input.restaurantId,
+          brandId: input.brandId,
         },
       );
       if (!holdRes.ok) return holdRes;
@@ -91,7 +91,7 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
           holderId: input.userId,
           orderId: input.orderId,
           issuerScope: input.issuerScope,
-          issuerMerchantId,
+          issuerBrandId,
           txType: 'HELD',
           sourceType: 'ORDER_REDEEM_HOLD',
           status: 'HELD',
@@ -101,10 +101,10 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
         tx,
       );
 
-      const discountGbp = roundGbp(policy.gbpPerPoint.mul(input.pointsToHold));
+      const discount = roundMoney(policy.currencyPerPoint.mul(input.pointsToHold));
       return ok({
         pointsHeld: input.pointsToHold,
-        discountGbp,
+        discount,
         issuerScope: input.issuerScope,
       });
     });
@@ -125,7 +125,7 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
           lCols.id,
           lCols.pointsDelta,
           lCols.issuerScope,
-          lCols.issuerMerchantId,
+          lCols.issuerBrandId,
         ])
         .whereEq(lCols.orderId, orderId)
         .whereEq(lCols.holderId, userId)
@@ -143,7 +143,7 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
             holderId: userId,
             orderId,
             issuerScope: row.issuerScope as LoyaltyIssuerScope,
-            issuerMerchantId: row.issuerMerchantId,
+            issuerBrandId: row.issuerBrandId,
             txType: 'RELEASED',
             sourceType: 'ORDER_HOLD_RELEASE',
             status: 'RELEASED',
@@ -161,8 +161,8 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
   async settleOrderLoyalty(params: {
     readonly orderId: string;
     readonly userId: string;
-    readonly restaurantId: string;
-    readonly netFoodSubtotalGbp: Decimal;
+    readonly brandId: string;
+    readonly netFoodSubtotal: Decimal;
     readonly allowLoyaltyEarn: boolean;
     readonly actorId: string;
     readonly tx?: DbExecutor;
@@ -187,10 +187,13 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
         await this.repo.updateEntryStatus(hold.id, 'REDEEMED', params.actorId, undefined, tx);
       }
 
-      if (!policy || !params.allowLoyaltyEarn || params.netFoodSubtotalGbp.lte(0)) return;
+      if (!policy || !params.allowLoyaltyEarn || params.netFoodSubtotal.lte(0)) return;
       if (policy.status === 'FROZEN') return;
 
-      const pointsEarned = policy.pointsPerGbp.mul(params.netFoodSubtotalGbp).floor().toNumber();
+      const pointsEarned = policy.pointsPerCurrencyUnit
+        .mul(params.netFoodSubtotal)
+        .floor()
+        .toNumber();
       if (pointsEarned <= 0) return;
 
       const now = this.clock.now();
@@ -218,51 +221,51 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
   }
 
   async redeemMerchantPointsForFeeOffset(params: {
-    readonly restaurantId: string;
+    readonly brandId: string;
     readonly settlementId: string;
-    readonly maxOffsetGbp: Decimal;
+    readonly maxOffset: Decimal;
     readonly actorId: string;
     readonly tx?: DbExecutor;
   }): Promise<{
     readonly pointsRedeemed: number;
-    readonly offsetGbp: Decimal;
+    readonly offset: Decimal;
   }> {
     const policy = await this.repo.getProgramPolicy('PLATFORM', null);
-    if (policy.status !== 'ACTIVE' || params.maxOffsetGbp.lte(0)) {
+    if (policy.status !== 'ACTIVE' || params.maxOffset.lte(0)) {
       return {
         pointsRedeemed: 0,
-        offsetGbp: roundGbp(0),
+        offset: roundMoney(0),
       };
     }
     return await this.runInTx(params.tx, async (tx) => {
       await tx.executeRaw(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
-        `loyalty:MERCHANT:${params.restaurantId}:PLATFORM:PLATFORM`,
+        `loyalty:MERCHANT:${params.brandId}:PLATFORM:PLATFORM`,
       ]);
       const wallet = await this.repo.loadWalletState(
         {
           holderType: 'MERCHANT',
-          holderId: params.restaurantId,
+          holderId: params.brandId,
           issuerScope: 'PLATFORM',
-          issuerMerchantId: null,
+          issuerBrandId: null,
         },
         tx,
       );
       if (wallet.availablePoints <= 0) {
         return {
           pointsRedeemed: 0,
-          offsetGbp: roundGbp(0),
+          offset: roundMoney(0),
         };
       }
-      const maxPointsNeeded = params.maxOffsetGbp.div(policy.gbpPerPoint).floor().toNumber();
+      const maxPointsNeeded = params.maxOffset.div(policy.currencyPerPoint).floor().toNumber();
       const pointsToRedeem = Math.min(wallet.availablePoints, maxPointsNeeded);
       if (pointsToRedeem <= 0) {
         return {
           pointsRedeemed: 0,
-          offsetGbp: roundGbp(0),
+          offset: roundMoney(0),
         };
       }
 
-      const offsetGbp = roundGbp(policy.gbpPerPoint.mul(pointsToRedeem));
+      const offset = roundMoney(policy.currencyPerPoint.mul(pointsToRedeem));
       const uCols = UserTable.cols;
       const actorUser = await tx.queryOne(
         sqlSelect(UserTable)
@@ -292,7 +295,7 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
         {
           userId: ledgerUserId,
           holderType: 'MERCHANT',
-          holderId: params.restaurantId,
+          holderId: params.brandId,
           issuerScope: 'PLATFORM',
           txType: 'REDEEMED',
           sourceType: 'B2B_SETTLEMENT_OFFSET',
@@ -306,7 +309,7 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
 
       return {
         pointsRedeemed: pointsToRedeem,
-        offsetGbp,
+        offset,
       };
     });
   }
@@ -314,7 +317,7 @@ export class LoyaltySettlementService implements LoyaltySettlementPort {
 
 export interface UpdateLoyaltyGovernanceCommand extends Command<Result<void>> {
   readonly issuerScope: LoyaltyIssuerScope;
-  readonly restaurantId?: string | null;
+  readonly brandId?: string | null;
   readonly status: LoyaltyProgramStatus;
   readonly freezeExpiry?: boolean;
   readonly statusReason: string;
@@ -340,11 +343,11 @@ export class UpdateLoyaltyGovernanceHandler
       );
     }
     if (cmd.issuerScope === 'MERCHANT') {
-      if (!cmd.restaurantId) {
-        return err(new DomainError('MISSING_TENANT', 'restaurantId is required.', 400));
+      if (!cmd.brandId) {
+        return err(new DomainError('MISSING_TENANT', 'brandId is required.', 400));
       }
-      const access = this.authz.assertRestaurantAccess(
-        cmd.restaurantId,
+      const access = this.authz.assertBrandAccess(
+        cmd.brandId,
         'pricing:policy:manage',
         'platform:support:loyalty-governance',
       );
@@ -362,10 +365,10 @@ export class UpdateLoyaltyGovernanceHandler
       .whereEq(pCols.issuerScope, cmd.issuerScope)
       .whereNull(pCols.deletedAt);
 
-    if (cmd.issuerScope === 'MERCHANT' && cmd.restaurantId) {
-      builder.whereEq(pCols.restaurantId, cmd.restaurantId);
+    if (cmd.issuerScope === 'MERCHANT' && cmd.brandId) {
+      builder.whereEq(pCols.brandId, cmd.brandId);
     } else {
-      builder.whereNull(pCols.restaurantId);
+      builder.whereNull(pCols.brandId);
     }
 
     await this.uow.execute(builder.compile());
@@ -422,7 +425,7 @@ export class AuditLoyaltyEntryHandler
             holderId: row.holderId ?? row.userId,
             orderId: row.orderId,
             issuerScope: row.issuerScope as LoyaltyIssuerScope,
-            issuerMerchantId: row.issuerMerchantId,
+            issuerBrandId: row.issuerBrandId,
             txType: 'REVOKED',
             sourceType: 'AUDIT_CLAWBACK',
             status: 'REVOKED',

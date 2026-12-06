@@ -9,7 +9,7 @@ const VALID_SUPPORT_SCOPES = new Set<string>(PLATFORM_SUPPORT_SCOPES);
 
 export interface SupportTicketGrant {
   readonly ticketId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly branchId?: string;
   readonly scopePermission: PlatformSupportScope;
   readonly expiresAt: string;
@@ -17,7 +17,7 @@ export interface SupportTicketGrant {
 
 export interface SupportTicketRecord {
   readonly id: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly branchId: string | null;
   readonly requestedByStaffId: string;
   readonly approvedByStaffId: string | null;
@@ -43,7 +43,7 @@ export function evaluateSupportTicketAccess(params: {
   readonly ticket: SupportTicketRecord;
   readonly platformUserId: string;
   readonly requiredScope?: PlatformSupportScope;
-  readonly expectedRestaurantId?: string;
+  readonly expectedBrandId?: string;
   readonly expectedBranchId?: string;
   readonly now?: Date;
 }): Result<SupportTicketGrant, DomainError> {
@@ -96,7 +96,7 @@ export function evaluateSupportTicketAccess(params: {
     );
   }
 
-  if (params.expectedRestaurantId && ticket.restaurantId !== params.expectedRestaurantId) {
+  if (params.expectedBrandId && ticket.brandId !== params.expectedBrandId) {
     return err(
       new DomainError('TENANT_FORBIDDEN', 'Support ticket does not belong to target brand.', 403),
     );
@@ -114,7 +114,7 @@ export function evaluateSupportTicketAccess(params: {
 
   return ok({
     ticketId: ticket.id,
-    restaurantId: ticket.restaurantId,
+    brandId: ticket.brandId,
     branchId: ticket.branchId ?? undefined,
     scopePermission: ticket.scopePermission,
     expiresAt: new Date(ticket.expiresAt).toISOString(),

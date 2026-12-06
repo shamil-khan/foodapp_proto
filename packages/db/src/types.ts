@@ -6,8 +6,6 @@ export const SEED_ACTOR_ID = '00000000-0000-4000-85ee-000000000001';
 
 export type PlatformRole = 'PLATFORM_ADMIN' | 'CUSTOMER' | 'DRIVER';
 
-export type TenantRole = 'OWNER' | 'ADMIN' | 'MANAGER' | 'ORDER_TAKER';
-
 export type PaymentPolicy = 'INSTANT_SPLIT' | 'CENTRAL_ESCROW' | 'CASH_FOCUS';
 
 export type OrderSource = 'DINE_IN' | 'TAKEAWAY' | 'ONLINE_DELIVERY';
@@ -16,7 +14,7 @@ export type InStorePaymentMethod = 'CASH' | 'CARD_TERMINAL' | 'ONLINE_GATEWAY';
 
 export type KdsRoutingTarget = 'KITCHEN_SCREEN' | 'BAR_PRINTER' | 'PASTRY_STATION';
 
-export type KitchenType = 'RESTAURANT_BRANCH' | 'HOME_KITCHEN' | 'CLOUD_KITCHEN';
+export type KitchenType = 'BRAND_BRANCH' | 'HOME_KITCHEN' | 'CLOUD_KITCHEN';
 
 export type OperationalStatus = 'OPEN' | 'BUSY_PAUSED' | 'CLOSED' | 'HOLIDAY';
 
@@ -38,7 +36,7 @@ export type SupportTicketStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REVOKED' | 
 
 export type OrderMilestone =
   | 'PLACED'
-  | 'RESTAURANT_ACCEPTED'
+  | 'BRANCH_ACCEPTED'
   | 'FOOD_PREPARING'
   | 'SERVED'
   | 'READY_FOR_COLLECTION'
@@ -96,6 +94,7 @@ export const TENANT_PERMISSION_REGISTRY = {
     description:
       'Create/edit brand or branch-local items, ingredient tags, and branch availability',
   },
+
   'catalog:price:update': {
     group: 'CATALOG_PRICING',
     label: 'Update or Propose Prices',
@@ -158,7 +157,6 @@ export const TENANT_PERMISSION_REGISTRY = {
   },
 } as const satisfies Record<string, PermissionDefinition>;
 
-// --- FILE: packages/db/src/types.ts (Part 2 of 2) ---
 export type TenantPermission = keyof typeof TENANT_PERMISSION_REGISTRY;
 
 export const TENANT_PERMISSIONS = Object.keys(TENANT_PERMISSION_REGISTRY) as unknown as readonly [
@@ -192,7 +190,7 @@ export const PLATFORM_SUPPORT_SCOPES = [
 ] as const;
 
 export const PLATFORM_ADMIN_PERMISSIONS = [
-  'platform:restaurants:manage',
+  'platform:brands:manage',
   'platform:loyalty:audit',
   ...PLATFORM_SUPPORT_SCOPES,
 ] as const;
@@ -207,7 +205,6 @@ export type Permission = TenantPermission | CustomerPermission | PlatformAdminPe
 
 export interface SystemRoleDefinition {
   readonly description: string;
-  readonly legacyTenantRole: TenantRole;
   readonly permissions: readonly TenantPermission[];
 }
 
@@ -219,21 +216,18 @@ export interface SystemRoleDefinition {
 export const SYSTEM_ROLE_DEFINITIONS = {
   OWNER: {
     description: 'Full brand and single-location ownership with all rights',
-    legacyTenantRole: 'OWNER',
     permissions: [
       ...TENANT_PERMISSIONS,
     ],
   },
   BRAND_OWNER: {
     description: 'Multi-branch brand owner with unrestricted brand & branch governance',
-    legacyTenantRole: 'OWNER',
     permissions: [
       ...TENANT_PERMISSIONS,
     ],
   },
   OPERATIONAL_MANAGER: {
     description: 'Regional/multi-branch operational manager across assigned branches',
-    legacyTenantRole: 'ADMIN',
     permissions: [
       'brand:branches:create',
       'brand:support:authorize',
@@ -256,7 +250,6 @@ export const SYSTEM_ROLE_DEFINITIONS = {
   },
   BRANCH_MANAGER: {
     description: 'Branch manager handling daily floor operations, pricing proposals, and staff',
-    legacyTenantRole: 'MANAGER',
     permissions: [
       'branch:settings:manage',
       'branch:status:manage',
@@ -275,7 +268,6 @@ export const SYSTEM_ROLE_DEFINITIONS = {
   },
   SHIFT_SUPERVISOR: {
     description: 'Shift lead with order settlement, floor discounts, and status toggle rights',
-    legacyTenantRole: 'MANAGER',
     permissions: [
       'branch:status:manage',
       'orders:read',
@@ -286,7 +278,6 @@ export const SYSTEM_ROLE_DEFINITIONS = {
   },
   CASHIER: {
     description: 'Front-of-house cashier for order taking and bill settlement',
-    legacyTenantRole: 'ORDER_TAKER',
     permissions: [
       'orders:read',
       'orders:place',
@@ -295,14 +286,12 @@ export const SYSTEM_ROLE_DEFINITIONS = {
   },
   KITCHEN_STAFF: {
     description: 'Kitchen display and order fulfillment staff',
-    legacyTenantRole: 'ORDER_TAKER',
     permissions: [
       'orders:read',
     ],
   },
   STAFF: {
     description: 'Lightweight helper role for home kitchens and small single-site teams',
-    legacyTenantRole: 'ORDER_TAKER',
     permissions: [
       'branch:status:manage',
       'orders:read',
@@ -322,13 +311,6 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleName, readonly TenantPerm
     ]),
   ) as unknown as Record<SystemRoleName, readonly TenantPermission[]>;
 
-export const DEFAULT_ROLE_PERMISSIONS: Record<TenantRole, readonly TenantPermission[]> = {
-  OWNER: SYSTEM_ROLE_DEFINITIONS.OWNER.permissions,
-  ADMIN: SYSTEM_ROLE_DEFINITIONS.OPERATIONAL_MANAGER.permissions,
-  MANAGER: SYSTEM_ROLE_DEFINITIONS.BRANCH_MANAGER.permissions,
-  ORDER_TAKER: SYSTEM_ROLE_DEFINITIONS.CASHIER.permissions,
-};
-
 export interface AuditableEntity {
   rowVersion: number;
   createdAt: Date;
@@ -339,7 +321,7 @@ export interface AuditableEntity {
   deletedBy: string | null;
 }
 
-export interface Restaurant extends AuditableEntity {
+export interface Brand extends AuditableEntity {
   id: string;
   name: string;
   handle: string;
@@ -348,8 +330,7 @@ export interface Restaurant extends AuditableEntity {
   vatNumber: string | null;
   companyHouseNumber: string | null;
   foodHygieneRating: number | null;
-  postcodeSector: string;
-  averagePrepTimeMinutes: number;
+  defaultPrepTimeMinutes: number;
   payoutFrequency: string;
   isActiveOverride: boolean;
   platformFeeRate: string;

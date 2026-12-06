@@ -1,5 +1,5 @@
 // AUTO-GENERATED FILE — DO NOT EDIT MANUALLY
-// Generated at: 2026-11-28T04:51:13.523Z
+// Generated at: 2026-12-06T22:23:58.778Z
 // Run `pnpm db:codegen` after applying new SQL migrations.
 
 export interface TableMeta<TCols extends Record<string, string>, TRow, TInsert = Partial<TRow>> {
@@ -212,10 +212,442 @@ export const BranchMenuOverrideTable: TableMeta<
   },
 } as const;
 
+export interface BrandRow {
+  id: string;
+  name: string;
+  vatNumber: string | null;
+  companyHouseNumber: string | null;
+  foodHygieneRating: number | null;
+  defaultPrepTimeMinutes: number;
+  payoutFrequency: string;
+  isActiveOverride: boolean;
+  platformFeeRate: string;
+  createdAt: Date;
+  updatedAt: Date;
+  rowVersion: number;
+  createdBy: string | null;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+  handle: string;
+  logoUrl: string | null;
+  description: string | null;
+}
+
+export interface BrandInsert {
+  id?: string;
+  name: string;
+  vatNumber?: string | null;
+  companyHouseNumber?: string | null;
+  foodHygieneRating?: number | null;
+  defaultPrepTimeMinutes?: number;
+  payoutFrequency?: string;
+  isActiveOverride?: boolean;
+  platformFeeRate?: string;
+  createdAt?: Date;
+  updatedAt?: Date;
+  rowVersion?: number;
+  createdBy?: string | null;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+  handle: string;
+  logoUrl?: string | null;
+  description?: string | null;
+}
+
+export const BrandTable: TableMeta<
+  {
+    id: '"id"';
+    name: '"name"';
+    vatNumber: '"vatNumber"';
+    companyHouseNumber: '"companyHouseNumber"';
+    foodHygieneRating: '"foodHygieneRating"';
+    defaultPrepTimeMinutes: '"defaultPrepTimeMinutes"';
+    payoutFrequency: '"payoutFrequency"';
+    isActiveOverride: '"isActiveOverride"';
+    platformFeeRate: '"platformFeeRate"';
+    createdAt: '"createdAt"';
+    updatedAt: '"updatedAt"';
+    rowVersion: '"rowVersion"';
+    createdBy: '"createdBy"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+    handle: '"handle"';
+    logoUrl: '"logoUrl"';
+    description: '"description"';
+  },
+  BrandRow,
+  BrandInsert
+> = {
+  table: '"Brand"',
+  cols: {
+    id: '"id"',
+    name: '"name"',
+    vatNumber: '"vatNumber"',
+    companyHouseNumber: '"companyHouseNumber"',
+    foodHygieneRating: '"foodHygieneRating"',
+    defaultPrepTimeMinutes: '"defaultPrepTimeMinutes"',
+    payoutFrequency: '"payoutFrequency"',
+    isActiveOverride: '"isActiveOverride"',
+    platformFeeRate: '"platformFeeRate"',
+    createdAt: '"createdAt"',
+    updatedAt: '"updatedAt"',
+    rowVersion: '"rowVersion"',
+    createdBy: '"createdBy"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+    handle: '"handle"',
+    logoUrl: '"logoUrl"',
+    description: '"description"',
+  },
+} as const;
+
+export interface BrandBranchRow {
+  id: string;
+  brandId: string;
+  name: string;
+  branchKey: string;
+  city: string;
+  cityKey: string;
+  kitchenType: string;
+  postcodeSector: string;
+  streetAddress: string;
+  areaLocality: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  contactPersonName: string;
+  contactPersonPhone: string;
+  contactPersonEmail: string | null;
+  supportsDineIn: boolean;
+  supportsTakeaway: boolean;
+  supportsPlatformDelivery: boolean;
+  operationalStatus: string;
+  statusLockedUntil: Date | null;
+  statusReason: string | null;
+  scheduleConfig: Record<string, unknown>;
+  homePickupPrivacyMode: string;
+  dropPointConfig: Record<string, unknown> | null;
+  approvedTakeawayUserIds: Record<string, unknown>;
+  menuSelectionMode: string;
+  averagePrepTimeMinutes: number;
+  isActive: boolean;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+  stateMachineCode: string;
+  deliveryMode: string;
+  deliveryProviderCode: string | null;
+  paymentCapabilities: Record<string, unknown>;
+  maxReceivableCreditLimit: string;
+  county: string | null;
+  servesOnline: boolean;
+}
+
+export interface BrandBranchInsert {
+  id?: string;
+  brandId: string;
+  name: string;
+  branchKey: string;
+  city: string;
+  cityKey: string;
+  kitchenType?: string;
+  postcodeSector?: string;
+  streetAddress: string;
+  areaLocality?: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
+  contactPersonName: string;
+  contactPersonPhone: string;
+  contactPersonEmail?: string | null;
+  supportsDineIn?: boolean;
+  supportsTakeaway?: boolean;
+  supportsPlatformDelivery?: boolean;
+  operationalStatus?: string;
+  statusLockedUntil?: Date | null;
+  statusReason?: string | null;
+  scheduleConfig?: Record<string, unknown>;
+  homePickupPrivacyMode?: string;
+  dropPointConfig?: Record<string, unknown> | null;
+  approvedTakeawayUserIds?: Record<string, unknown>;
+  menuSelectionMode?: string;
+  averagePrepTimeMinutes?: number;
+  isActive?: boolean;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+  stateMachineCode?: string;
+  deliveryMode?: string;
+  deliveryProviderCode?: string | null;
+  paymentCapabilities?: Record<string, unknown>;
+  maxReceivableCreditLimit?: string;
+  county?: string | null;
+  servesOnline?: boolean;
+}
+
+export const BrandBranchTable: TableMeta<
+  {
+    id: '"id"';
+    brandId: '"brandId"';
+    name: '"name"';
+    branchKey: '"branchKey"';
+    city: '"city"';
+    cityKey: '"cityKey"';
+    kitchenType: '"kitchenType"';
+    postcodeSector: '"postcodeSector"';
+    streetAddress: '"streetAddress"';
+    areaLocality: '"areaLocality"';
+    latitude: '"latitude"';
+    longitude: '"longitude"';
+    contactPersonName: '"contactPersonName"';
+    contactPersonPhone: '"contactPersonPhone"';
+    contactPersonEmail: '"contactPersonEmail"';
+    supportsDineIn: '"supportsDineIn"';
+    supportsTakeaway: '"supportsTakeaway"';
+    supportsPlatformDelivery: '"supportsPlatformDelivery"';
+    operationalStatus: '"operationalStatus"';
+    statusLockedUntil: '"statusLockedUntil"';
+    statusReason: '"statusReason"';
+    scheduleConfig: '"scheduleConfig"';
+    homePickupPrivacyMode: '"homePickupPrivacyMode"';
+    dropPointConfig: '"dropPointConfig"';
+    approvedTakeawayUserIds: '"approvedTakeawayUserIds"';
+    menuSelectionMode: '"menuSelectionMode"';
+    averagePrepTimeMinutes: '"averagePrepTimeMinutes"';
+    isActive: '"isActive"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+    stateMachineCode: '"stateMachineCode"';
+    deliveryMode: '"deliveryMode"';
+    deliveryProviderCode: '"deliveryProviderCode"';
+    paymentCapabilities: '"paymentCapabilities"';
+    maxReceivableCreditLimit: '"maxReceivableCreditLimit"';
+    county: '"county"';
+    servesOnline: '"servesOnline"';
+  },
+  BrandBranchRow,
+  BrandBranchInsert
+> = {
+  table: '"BrandBranch"',
+  cols: {
+    id: '"id"',
+    brandId: '"brandId"',
+    name: '"name"',
+    branchKey: '"branchKey"',
+    city: '"city"',
+    cityKey: '"cityKey"',
+    kitchenType: '"kitchenType"',
+    postcodeSector: '"postcodeSector"',
+    streetAddress: '"streetAddress"',
+    areaLocality: '"areaLocality"',
+    latitude: '"latitude"',
+    longitude: '"longitude"',
+    contactPersonName: '"contactPersonName"',
+    contactPersonPhone: '"contactPersonPhone"',
+    contactPersonEmail: '"contactPersonEmail"',
+    supportsDineIn: '"supportsDineIn"',
+    supportsTakeaway: '"supportsTakeaway"',
+    supportsPlatformDelivery: '"supportsPlatformDelivery"',
+    operationalStatus: '"operationalStatus"',
+    statusLockedUntil: '"statusLockedUntil"',
+    statusReason: '"statusReason"',
+    scheduleConfig: '"scheduleConfig"',
+    homePickupPrivacyMode: '"homePickupPrivacyMode"',
+    dropPointConfig: '"dropPointConfig"',
+    approvedTakeawayUserIds: '"approvedTakeawayUserIds"',
+    menuSelectionMode: '"menuSelectionMode"',
+    averagePrepTimeMinutes: '"averagePrepTimeMinutes"',
+    isActive: '"isActive"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+    stateMachineCode: '"stateMachineCode"',
+    deliveryMode: '"deliveryMode"',
+    deliveryProviderCode: '"deliveryProviderCode"',
+    paymentCapabilities: '"paymentCapabilities"',
+    maxReceivableCreditLimit: '"maxReceivableCreditLimit"',
+    county: '"county"',
+    servesOnline: '"servesOnline"',
+  },
+} as const;
+
+export interface BrandLayoutRow {
+  id: string;
+  brandId: string;
+  templateId: string;
+  primaryColor: string;
+  bannerUrl: string | null;
+  customConfig: Record<string, unknown>;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+  galleryImages: Record<string, unknown>;
+}
+
+export interface BrandLayoutInsert {
+  id?: string;
+  brandId: string;
+  templateId: string;
+  primaryColor?: string;
+  bannerUrl?: string | null;
+  customConfig?: Record<string, unknown>;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+  galleryImages?: Record<string, unknown>;
+}
+
+export const BrandLayoutTable: TableMeta<
+  {
+    id: '"id"';
+    brandId: '"brandId"';
+    templateId: '"templateId"';
+    primaryColor: '"primaryColor"';
+    bannerUrl: '"bannerUrl"';
+    customConfig: '"customConfig"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+    galleryImages: '"galleryImages"';
+  },
+  BrandLayoutRow,
+  BrandLayoutInsert
+> = {
+  table: '"BrandLayout"',
+  cols: {
+    id: '"id"',
+    brandId: '"brandId"',
+    templateId: '"templateId"',
+    primaryColor: '"primaryColor"',
+    bannerUrl: '"bannerUrl"',
+    customConfig: '"customConfig"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+    galleryImages: '"galleryImages"',
+  },
+} as const;
+
+export interface BrandStaffRow {
+  id: string;
+  brandId: string;
+  email: string | null;
+  passwordHash: string;
+  name: string;
+  createdAt: Date;
+  rowVersion: number;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+  roleId: string | null;
+  username: string | null;
+  phoneNumber: string | null;
+  phoneVerified: boolean;
+}
+
+export interface BrandStaffInsert {
+  id?: string;
+  brandId: string;
+  email?: string | null;
+  passwordHash: string;
+  name: string;
+  createdAt?: Date;
+  rowVersion?: number;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+  roleId?: string | null;
+  username?: string | null;
+  phoneNumber?: string | null;
+  phoneVerified?: boolean;
+}
+
+export const BrandStaffTable: TableMeta<
+  {
+    id: '"id"';
+    brandId: '"brandId"';
+    email: '"email"';
+    passwordHash: '"passwordHash"';
+    name: '"name"';
+    createdAt: '"createdAt"';
+    rowVersion: '"rowVersion"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+    roleId: '"roleId"';
+    username: '"username"';
+    phoneNumber: '"phoneNumber"';
+    phoneVerified: '"phoneVerified"';
+  },
+  BrandStaffRow,
+  BrandStaffInsert
+> = {
+  table: '"BrandStaff"',
+  cols: {
+    id: '"id"',
+    brandId: '"brandId"',
+    email: '"email"',
+    passwordHash: '"passwordHash"',
+    name: '"name"',
+    createdAt: '"createdAt"',
+    rowVersion: '"rowVersion"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+    roleId: '"roleId"',
+    username: '"username"',
+    phoneNumber: '"phoneNumber"',
+    phoneVerified: '"phoneVerified"',
+  },
+} as const;
+
 export interface CatalogBranchProjectionRow {
   id: string;
   branchId: string;
-  restaurantId: string;
+  brandId: string;
   brandName: string;
   branchName: string;
   postcodeSector: string;
@@ -232,7 +664,7 @@ export interface CatalogBranchProjectionRow {
 export interface CatalogBranchProjectionInsert {
   id?: string;
   branchId: string;
-  restaurantId: string;
+  brandId: string;
   brandName: string;
   branchName: string;
   postcodeSector?: string;
@@ -250,7 +682,7 @@ export const CatalogBranchProjectionTable: TableMeta<
   {
     id: '"id"';
     branchId: '"branchId"';
-    restaurantId: '"restaurantId"';
+    brandId: '"brandId"';
     brandName: '"brandName"';
     branchName: '"branchName"';
     postcodeSector: '"postcodeSector"';
@@ -270,7 +702,7 @@ export const CatalogBranchProjectionTable: TableMeta<
   cols: {
     id: '"id"',
     branchId: '"branchId"',
-    restaurantId: '"restaurantId"',
+    brandId: '"brandId"',
     brandName: '"brandName"',
     branchName: '"branchName"',
     postcodeSector: '"postcodeSector"',
@@ -287,7 +719,7 @@ export const CatalogBranchProjectionTable: TableMeta<
 
 export interface CategoryRow {
   id: string;
-  restaurantId: string;
+  brandId: string;
   name: string;
   sortWeight: number;
   rowVersion: number;
@@ -301,7 +733,7 @@ export interface CategoryRow {
 
 export interface CategoryInsert {
   id?: string;
-  restaurantId: string;
+  brandId: string;
   name: string;
   sortWeight?: number;
   rowVersion?: number;
@@ -316,7 +748,7 @@ export interface CategoryInsert {
 export const CategoryTable: TableMeta<
   {
     id: '"id"';
-    restaurantId: '"restaurantId"';
+    brandId: '"brandId"';
     name: '"name"';
     sortWeight: '"sortWeight"';
     rowVersion: '"rowVersion"';
@@ -333,7 +765,7 @@ export const CategoryTable: TableMeta<
   table: '"Category"',
   cols: {
     id: '"id"',
-    restaurantId: '"restaurantId"',
+    brandId: '"brandId"',
     name: '"name"',
     sortWeight: '"sortWeight"',
     rowVersion: '"rowVersion"',
@@ -814,7 +1246,7 @@ export interface FinancialLedgerRow {
   updatedBy: string | null;
   deletedAt: Date | null;
   deletedBy: string | null;
-  restaurantId: string | null;
+  brandId: string | null;
   settlementId: string | null;
   accountCode: string;
 }
@@ -833,7 +1265,7 @@ export interface FinancialLedgerInsert {
   updatedBy?: string | null;
   deletedAt?: Date | null;
   deletedBy?: string | null;
-  restaurantId?: string | null;
+  brandId?: string | null;
   settlementId?: string | null;
   accountCode?: string;
 }
@@ -853,7 +1285,7 @@ export const FinancialLedgerTable: TableMeta<
     updatedBy: '"updatedBy"';
     deletedAt: '"deletedAt"';
     deletedBy: '"deletedBy"';
-    restaurantId: '"restaurantId"';
+    brandId: '"brandId"';
     settlementId: '"settlementId"';
     accountCode: '"accountCode"';
   },
@@ -875,7 +1307,7 @@ export const FinancialLedgerTable: TableMeta<
     updatedBy: '"updatedBy"',
     deletedAt: '"deletedAt"',
     deletedBy: '"deletedBy"',
-    restaurantId: '"restaurantId"',
+    brandId: '"brandId"',
     settlementId: '"settlementId"',
     accountCode: '"accountCode"',
   },
@@ -959,7 +1391,7 @@ export interface LoyaltyLedgerRow {
   holderType: string;
   holderId: string | null;
   issuerScope: string;
-  issuerMerchantId: string | null;
+  issuerBrandId: string | null;
   sourceType: string;
   status: string;
   maturesAt: Date | null;
@@ -985,7 +1417,7 @@ export interface LoyaltyLedgerInsert {
   holderType?: string;
   holderId?: string | null;
   issuerScope?: string;
-  issuerMerchantId?: string | null;
+  issuerBrandId?: string | null;
   sourceType?: string;
   status?: string;
   maturesAt?: Date | null;
@@ -1012,7 +1444,7 @@ export const LoyaltyLedgerTable: TableMeta<
     holderType: '"holderType"';
     holderId: '"holderId"';
     issuerScope: '"issuerScope"';
-    issuerMerchantId: '"issuerMerchantId"';
+    issuerBrandId: '"issuerBrandId"';
     sourceType: '"sourceType"';
     status: '"status"';
     maturesAt: '"maturesAt"';
@@ -1041,7 +1473,7 @@ export const LoyaltyLedgerTable: TableMeta<
     holderType: '"holderType"',
     holderId: '"holderId"',
     issuerScope: '"issuerScope"',
-    issuerMerchantId: '"issuerMerchantId"',
+    issuerBrandId: '"issuerBrandId"',
     sourceType: '"sourceType"',
     status: '"status"',
     maturesAt: '"maturesAt"',
@@ -1054,13 +1486,13 @@ export const LoyaltyLedgerTable: TableMeta<
 export interface LoyaltyProgramPolicyRow {
   id: string;
   issuerScope: string;
-  restaurantId: string | null;
+  brandId: string | null;
   status: string;
   maturationDays: number;
   expiryDays: number;
   freezeExpiry: boolean;
-  pointsPerGbp: string;
-  gbpPerPoint: string;
+  pointsPerCurrencyUnit: string;
+  currencyPerPoint: string;
   statusReason: string | null;
   rowVersion: number;
   createdAt: Date;
@@ -1074,13 +1506,13 @@ export interface LoyaltyProgramPolicyRow {
 export interface LoyaltyProgramPolicyInsert {
   id?: string;
   issuerScope: string;
-  restaurantId?: string | null;
+  brandId?: string | null;
   status?: string;
   maturationDays?: number;
   expiryDays?: number;
   freezeExpiry?: boolean;
-  pointsPerGbp?: string;
-  gbpPerPoint?: string;
+  pointsPerCurrencyUnit?: string;
+  currencyPerPoint?: string;
   statusReason?: string | null;
   rowVersion?: number;
   createdAt?: Date;
@@ -1095,13 +1527,13 @@ export const LoyaltyProgramPolicyTable: TableMeta<
   {
     id: '"id"';
     issuerScope: '"issuerScope"';
-    restaurantId: '"restaurantId"';
+    brandId: '"brandId"';
     status: '"status"';
     maturationDays: '"maturationDays"';
     expiryDays: '"expiryDays"';
     freezeExpiry: '"freezeExpiry"';
-    pointsPerGbp: '"pointsPerGbp"';
-    gbpPerPoint: '"gbpPerPoint"';
+    pointsPerCurrencyUnit: '"pointsPerCurrencyUnit"';
+    currencyPerPoint: '"currencyPerPoint"';
     statusReason: '"statusReason"';
     rowVersion: '"rowVersion"';
     createdAt: '"createdAt"';
@@ -1118,13 +1550,13 @@ export const LoyaltyProgramPolicyTable: TableMeta<
   cols: {
     id: '"id"',
     issuerScope: '"issuerScope"',
-    restaurantId: '"restaurantId"',
+    brandId: '"brandId"',
     status: '"status"',
     maturationDays: '"maturationDays"',
     expiryDays: '"expiryDays"',
     freezeExpiry: '"freezeExpiry"',
-    pointsPerGbp: '"pointsPerGbp"',
-    gbpPerPoint: '"gbpPerPoint"',
+    pointsPerCurrencyUnit: '"pointsPerCurrencyUnit"',
+    currencyPerPoint: '"currencyPerPoint"',
     statusReason: '"statusReason"',
     rowVersion: '"rowVersion"',
     createdAt: '"createdAt"',
@@ -1292,14 +1724,14 @@ export const MenuSnapshotTable: TableMeta<
 
 export interface MerchantSettlementRow {
   id: string;
-  restaurantId: string;
+  brandId: string;
   periodStart: Date;
   periodEnd: Date;
-  grossOnlinePayableGbp: string;
-  cashCommissionReceivableGbp: string;
-  loyaltyFeeOffsetGbp: string;
-  commissionVatGbp: string;
-  netPayoutGbp: string;
+  grossOnlinePayable: string;
+  cashCommissionReceivable: string;
+  loyaltyFeeOffset: string;
+  commissionVat: string;
+  netPayout: string;
   status: string;
   payoutReference: string | null;
   paidAt: Date | null;
@@ -1314,14 +1746,14 @@ export interface MerchantSettlementRow {
 
 export interface MerchantSettlementInsert {
   id?: string;
-  restaurantId: string;
+  brandId: string;
   periodStart: Date;
   periodEnd: Date;
-  grossOnlinePayableGbp?: string;
-  cashCommissionReceivableGbp?: string;
-  loyaltyFeeOffsetGbp?: string;
-  commissionVatGbp?: string;
-  netPayoutGbp?: string;
+  grossOnlinePayable?: string;
+  cashCommissionReceivable?: string;
+  loyaltyFeeOffset?: string;
+  commissionVat?: string;
+  netPayout?: string;
   status?: string;
   payoutReference?: string | null;
   paidAt?: Date | null;
@@ -1337,14 +1769,14 @@ export interface MerchantSettlementInsert {
 export const MerchantSettlementTable: TableMeta<
   {
     id: '"id"';
-    restaurantId: '"restaurantId"';
+    brandId: '"brandId"';
     periodStart: '"periodStart"';
     periodEnd: '"periodEnd"';
-    grossOnlinePayableGbp: '"grossOnlinePayableGbp"';
-    cashCommissionReceivableGbp: '"cashCommissionReceivableGbp"';
-    loyaltyFeeOffsetGbp: '"loyaltyFeeOffsetGbp"';
-    commissionVatGbp: '"commissionVatGbp"';
-    netPayoutGbp: '"netPayoutGbp"';
+    grossOnlinePayable: '"grossOnlinePayable"';
+    cashCommissionReceivable: '"cashCommissionReceivable"';
+    loyaltyFeeOffset: '"loyaltyFeeOffset"';
+    commissionVat: '"commissionVat"';
+    netPayout: '"netPayout"';
     status: '"status"';
     payoutReference: '"payoutReference"';
     paidAt: '"paidAt"';
@@ -1362,14 +1794,14 @@ export const MerchantSettlementTable: TableMeta<
   table: '"MerchantSettlement"',
   cols: {
     id: '"id"',
-    restaurantId: '"restaurantId"',
+    brandId: '"brandId"',
     periodStart: '"periodStart"',
     periodEnd: '"periodEnd"',
-    grossOnlinePayableGbp: '"grossOnlinePayableGbp"',
-    cashCommissionReceivableGbp: '"cashCommissionReceivableGbp"',
-    loyaltyFeeOffsetGbp: '"loyaltyFeeOffsetGbp"',
-    commissionVatGbp: '"commissionVatGbp"',
-    netPayoutGbp: '"netPayoutGbp"',
+    grossOnlinePayable: '"grossOnlinePayable"',
+    cashCommissionReceivable: '"cashCommissionReceivable"',
+    loyaltyFeeOffset: '"loyaltyFeeOffset"',
+    commissionVat: '"commissionVat"',
+    netPayout: '"netPayout"',
     status: '"status"',
     payoutReference: '"payoutReference"',
     paidAt: '"paidAt"',
@@ -1412,7 +1844,7 @@ export interface OrderRow {
   syncedAt: Date | null;
   loyaltyPointsHeld: number;
   loyaltyWalletScope: string | null;
-  loyaltyDiscountGbp: string;
+  loyaltyDiscount: string;
   allowLoyaltyEarn: boolean;
   allowLoyaltyRedeem: boolean;
   deliveryProviderCode: string | null;
@@ -1449,7 +1881,7 @@ export interface OrderInsert {
   syncedAt?: Date | null;
   loyaltyPointsHeld?: number;
   loyaltyWalletScope?: string | null;
-  loyaltyDiscountGbp?: string;
+  loyaltyDiscount?: string;
   allowLoyaltyEarn?: boolean;
   allowLoyaltyRedeem?: boolean;
   deliveryProviderCode?: string | null;
@@ -1487,7 +1919,7 @@ export const OrderTable: TableMeta<
     syncedAt: '"syncedAt"';
     loyaltyPointsHeld: '"loyaltyPointsHeld"';
     loyaltyWalletScope: '"loyaltyWalletScope"';
-    loyaltyDiscountGbp: '"loyaltyDiscountGbp"';
+    loyaltyDiscount: '"loyaltyDiscount"';
     allowLoyaltyEarn: '"allowLoyaltyEarn"';
     allowLoyaltyRedeem: '"allowLoyaltyRedeem"';
     deliveryProviderCode: '"deliveryProviderCode"';
@@ -1527,7 +1959,7 @@ export const OrderTable: TableMeta<
     syncedAt: '"syncedAt"',
     loyaltyPointsHeld: '"loyaltyPointsHeld"',
     loyaltyWalletScope: '"loyaltyWalletScope"',
-    loyaltyDiscountGbp: '"loyaltyDiscountGbp"',
+    loyaltyDiscount: '"loyaltyDiscount"',
     allowLoyaltyEarn: '"allowLoyaltyEarn"',
     allowLoyaltyRedeem: '"allowLoyaltyRedeem"',
     deliveryProviderCode: '"deliveryProviderCode"',
@@ -1802,7 +2234,7 @@ export const OrderOfferTable: TableMeta<
 
 export interface PaymentConfigRow {
   id: string;
-  restaurantId: string;
+  brandId: string;
   routingPolicy: string;
   merchantToken: string | null;
   rowVersion: number;
@@ -1816,7 +2248,7 @@ export interface PaymentConfigRow {
 
 export interface PaymentConfigInsert {
   id?: string;
-  restaurantId: string;
+  brandId: string;
   routingPolicy?: string;
   merchantToken?: string | null;
   rowVersion?: number;
@@ -1831,7 +2263,7 @@ export interface PaymentConfigInsert {
 export const PaymentConfigTable: TableMeta<
   {
     id: '"id"';
-    restaurantId: '"restaurantId"';
+    brandId: '"brandId"';
     routingPolicy: '"routingPolicy"';
     merchantToken: '"merchantToken"';
     rowVersion: '"rowVersion"';
@@ -1848,7 +2280,7 @@ export const PaymentConfigTable: TableMeta<
   table: '"PaymentConfig"',
   cols: {
     id: '"id"',
-    restaurantId: '"restaurantId"',
+    brandId: '"brandId"',
     routingPolicy: '"routingPolicy"',
     merchantToken: '"merchantToken"',
     rowVersion: '"rowVersion"',
@@ -1863,7 +2295,7 @@ export const PaymentConfigTable: TableMeta<
 
 export interface PricingPolicyRow {
   id: string;
-  restaurantId: string;
+  brandId: string;
   branchId: string | null;
   menuPricingMode: string;
   maxDirectPriceDeltaPercent: string;
@@ -1883,7 +2315,7 @@ export interface PricingPolicyRow {
 
 export interface PricingPolicyInsert {
   id?: string;
-  restaurantId: string;
+  brandId: string;
   branchId?: string | null;
   menuPricingMode?: string;
   maxDirectPriceDeltaPercent?: string;
@@ -1904,7 +2336,7 @@ export interface PricingPolicyInsert {
 export const PricingPolicyTable: TableMeta<
   {
     id: '"id"';
-    restaurantId: '"restaurantId"';
+    brandId: '"brandId"';
     branchId: '"branchId"';
     menuPricingMode: '"menuPricingMode"';
     maxDirectPriceDeltaPercent: '"maxDirectPriceDeltaPercent"';
@@ -1927,7 +2359,7 @@ export const PricingPolicyTable: TableMeta<
   table: '"PricingPolicy"',
   cols: {
     id: '"id"',
-    restaurantId: '"restaurantId"',
+    brandId: '"brandId"',
     branchId: '"branchId"',
     menuPricingMode: '"menuPricingMode"',
     maxDirectPriceDeltaPercent: '"maxDirectPriceDeltaPercent"',
@@ -1977,7 +2409,7 @@ export const ProcessedEventTable: TableMeta<
 
 export interface PromotionRow {
   id: string;
-  restaurantId: string | null;
+  brandId: string | null;
   promoCode: string;
   discountType: string;
   discountValue: string;
@@ -2003,7 +2435,7 @@ export interface PromotionRow {
 
 export interface PromotionInsert {
   id?: string;
-  restaurantId?: string | null;
+  brandId?: string | null;
   promoCode: string;
   discountType: string;
   discountValue: string;
@@ -2030,7 +2462,7 @@ export interface PromotionInsert {
 export const PromotionTable: TableMeta<
   {
     id: '"id"';
-    restaurantId: '"restaurantId"';
+    brandId: '"brandId"';
     promoCode: '"promoCode"';
     discountType: '"discountType"';
     discountValue: '"discountValue"';
@@ -2059,7 +2491,7 @@ export const PromotionTable: TableMeta<
   table: '"Promotion"',
   cols: {
     id: '"id"',
-    restaurantId: '"restaurantId"',
+    brandId: '"brandId"',
     promoCode: '"promoCode"',
     discountType: '"discountType"',
     discountValue: '"discountValue"',
@@ -2146,446 +2578,6 @@ export const PromotionApplicationTable: TableMeta<
     updatedBy: '"updatedBy"',
     deletedAt: '"deletedAt"',
     deletedBy: '"deletedBy"',
-  },
-} as const;
-
-export interface RestaurantRow {
-  id: string;
-  name: string;
-  vatNumber: string | null;
-  companyHouseNumber: string | null;
-  foodHygieneRating: number | null;
-  postcodeSector: string;
-  averagePrepTimeMinutes: number;
-  payoutFrequency: string;
-  isActiveOverride: boolean;
-  platformFeeRate: string;
-  createdAt: Date;
-  updatedAt: Date;
-  rowVersion: number;
-  createdBy: string | null;
-  updatedBy: string | null;
-  deletedAt: Date | null;
-  deletedBy: string | null;
-  handle: string;
-  logoUrl: string | null;
-  description: string | null;
-}
-
-export interface RestaurantInsert {
-  id?: string;
-  name: string;
-  vatNumber?: string | null;
-  companyHouseNumber?: string | null;
-  foodHygieneRating?: number | null;
-  postcodeSector?: string;
-  averagePrepTimeMinutes?: number;
-  payoutFrequency?: string;
-  isActiveOverride?: boolean;
-  platformFeeRate?: string;
-  createdAt?: Date;
-  updatedAt?: Date;
-  rowVersion?: number;
-  createdBy?: string | null;
-  updatedBy?: string | null;
-  deletedAt?: Date | null;
-  deletedBy?: string | null;
-  handle: string;
-  logoUrl?: string | null;
-  description?: string | null;
-}
-
-export const RestaurantTable: TableMeta<
-  {
-    id: '"id"';
-    name: '"name"';
-    vatNumber: '"vatNumber"';
-    companyHouseNumber: '"companyHouseNumber"';
-    foodHygieneRating: '"foodHygieneRating"';
-    postcodeSector: '"postcodeSector"';
-    averagePrepTimeMinutes: '"averagePrepTimeMinutes"';
-    payoutFrequency: '"payoutFrequency"';
-    isActiveOverride: '"isActiveOverride"';
-    platformFeeRate: '"platformFeeRate"';
-    createdAt: '"createdAt"';
-    updatedAt: '"updatedAt"';
-    rowVersion: '"rowVersion"';
-    createdBy: '"createdBy"';
-    updatedBy: '"updatedBy"';
-    deletedAt: '"deletedAt"';
-    deletedBy: '"deletedBy"';
-    handle: '"handle"';
-    logoUrl: '"logoUrl"';
-    description: '"description"';
-  },
-  RestaurantRow,
-  RestaurantInsert
-> = {
-  table: '"Restaurant"',
-  cols: {
-    id: '"id"',
-    name: '"name"',
-    vatNumber: '"vatNumber"',
-    companyHouseNumber: '"companyHouseNumber"',
-    foodHygieneRating: '"foodHygieneRating"',
-    postcodeSector: '"postcodeSector"',
-    averagePrepTimeMinutes: '"averagePrepTimeMinutes"',
-    payoutFrequency: '"payoutFrequency"',
-    isActiveOverride: '"isActiveOverride"',
-    platformFeeRate: '"platformFeeRate"',
-    createdAt: '"createdAt"',
-    updatedAt: '"updatedAt"',
-    rowVersion: '"rowVersion"',
-    createdBy: '"createdBy"',
-    updatedBy: '"updatedBy"',
-    deletedAt: '"deletedAt"',
-    deletedBy: '"deletedBy"',
-    handle: '"handle"',
-    logoUrl: '"logoUrl"',
-    description: '"description"',
-  },
-} as const;
-
-export interface RestaurantBranchRow {
-  id: string;
-  restaurantId: string;
-  name: string;
-  branchKey: string;
-  city: string;
-  cityKey: string;
-  kitchenType: string;
-  postcodeSector: string;
-  streetAddress: string;
-  areaLocality: string | null;
-  latitude: string | null;
-  longitude: string | null;
-  contactPersonName: string;
-  contactPersonPhone: string;
-  contactPersonEmail: string | null;
-  supportsDineIn: boolean;
-  supportsTakeaway: boolean;
-  supportsPlatformDelivery: boolean;
-  operationalStatus: string;
-  statusLockedUntil: Date | null;
-  statusReason: string | null;
-  scheduleConfig: Record<string, unknown>;
-  homePickupPrivacyMode: string;
-  dropPointConfig: Record<string, unknown> | null;
-  approvedTakeawayUserIds: Record<string, unknown>;
-  menuSelectionMode: string;
-  averagePrepTimeMinutes: number;
-  isActive: boolean;
-  rowVersion: number;
-  createdAt: Date;
-  createdBy: string | null;
-  updatedAt: Date;
-  updatedBy: string | null;
-  deletedAt: Date | null;
-  deletedBy: string | null;
-  stateMachineCode: string;
-  deliveryMode: string;
-  deliveryProviderCode: string | null;
-  paymentCapabilities: Record<string, unknown>;
-  maxReceivableCreditLimitGbp: string;
-  county: string | null;
-  servesOnline: boolean;
-}
-
-export interface RestaurantBranchInsert {
-  id?: string;
-  restaurantId: string;
-  name: string;
-  branchKey: string;
-  city: string;
-  cityKey: string;
-  kitchenType?: string;
-  postcodeSector?: string;
-  streetAddress: string;
-  areaLocality?: string | null;
-  latitude?: string | null;
-  longitude?: string | null;
-  contactPersonName: string;
-  contactPersonPhone: string;
-  contactPersonEmail?: string | null;
-  supportsDineIn?: boolean;
-  supportsTakeaway?: boolean;
-  supportsPlatformDelivery?: boolean;
-  operationalStatus?: string;
-  statusLockedUntil?: Date | null;
-  statusReason?: string | null;
-  scheduleConfig?: Record<string, unknown>;
-  homePickupPrivacyMode?: string;
-  dropPointConfig?: Record<string, unknown> | null;
-  approvedTakeawayUserIds?: Record<string, unknown>;
-  menuSelectionMode?: string;
-  averagePrepTimeMinutes?: number;
-  isActive?: boolean;
-  rowVersion?: number;
-  createdAt?: Date;
-  createdBy?: string | null;
-  updatedAt?: Date;
-  updatedBy?: string | null;
-  deletedAt?: Date | null;
-  deletedBy?: string | null;
-  stateMachineCode?: string;
-  deliveryMode?: string;
-  deliveryProviderCode?: string | null;
-  paymentCapabilities?: Record<string, unknown>;
-  maxReceivableCreditLimitGbp?: string;
-  county?: string | null;
-  servesOnline?: boolean;
-}
-
-export const RestaurantBranchTable: TableMeta<
-  {
-    id: '"id"';
-    restaurantId: '"restaurantId"';
-    name: '"name"';
-    branchKey: '"branchKey"';
-    city: '"city"';
-    cityKey: '"cityKey"';
-    kitchenType: '"kitchenType"';
-    postcodeSector: '"postcodeSector"';
-    streetAddress: '"streetAddress"';
-    areaLocality: '"areaLocality"';
-    latitude: '"latitude"';
-    longitude: '"longitude"';
-    contactPersonName: '"contactPersonName"';
-    contactPersonPhone: '"contactPersonPhone"';
-    contactPersonEmail: '"contactPersonEmail"';
-    supportsDineIn: '"supportsDineIn"';
-    supportsTakeaway: '"supportsTakeaway"';
-    supportsPlatformDelivery: '"supportsPlatformDelivery"';
-    operationalStatus: '"operationalStatus"';
-    statusLockedUntil: '"statusLockedUntil"';
-    statusReason: '"statusReason"';
-    scheduleConfig: '"scheduleConfig"';
-    homePickupPrivacyMode: '"homePickupPrivacyMode"';
-    dropPointConfig: '"dropPointConfig"';
-    approvedTakeawayUserIds: '"approvedTakeawayUserIds"';
-    menuSelectionMode: '"menuSelectionMode"';
-    averagePrepTimeMinutes: '"averagePrepTimeMinutes"';
-    isActive: '"isActive"';
-    rowVersion: '"rowVersion"';
-    createdAt: '"createdAt"';
-    createdBy: '"createdBy"';
-    updatedAt: '"updatedAt"';
-    updatedBy: '"updatedBy"';
-    deletedAt: '"deletedAt"';
-    deletedBy: '"deletedBy"';
-    stateMachineCode: '"stateMachineCode"';
-    deliveryMode: '"deliveryMode"';
-    deliveryProviderCode: '"deliveryProviderCode"';
-    paymentCapabilities: '"paymentCapabilities"';
-    maxReceivableCreditLimitGbp: '"maxReceivableCreditLimitGbp"';
-    county: '"county"';
-    servesOnline: '"servesOnline"';
-  },
-  RestaurantBranchRow,
-  RestaurantBranchInsert
-> = {
-  table: '"RestaurantBranch"',
-  cols: {
-    id: '"id"',
-    restaurantId: '"restaurantId"',
-    name: '"name"',
-    branchKey: '"branchKey"',
-    city: '"city"',
-    cityKey: '"cityKey"',
-    kitchenType: '"kitchenType"',
-    postcodeSector: '"postcodeSector"',
-    streetAddress: '"streetAddress"',
-    areaLocality: '"areaLocality"',
-    latitude: '"latitude"',
-    longitude: '"longitude"',
-    contactPersonName: '"contactPersonName"',
-    contactPersonPhone: '"contactPersonPhone"',
-    contactPersonEmail: '"contactPersonEmail"',
-    supportsDineIn: '"supportsDineIn"',
-    supportsTakeaway: '"supportsTakeaway"',
-    supportsPlatformDelivery: '"supportsPlatformDelivery"',
-    operationalStatus: '"operationalStatus"',
-    statusLockedUntil: '"statusLockedUntil"',
-    statusReason: '"statusReason"',
-    scheduleConfig: '"scheduleConfig"',
-    homePickupPrivacyMode: '"homePickupPrivacyMode"',
-    dropPointConfig: '"dropPointConfig"',
-    approvedTakeawayUserIds: '"approvedTakeawayUserIds"',
-    menuSelectionMode: '"menuSelectionMode"',
-    averagePrepTimeMinutes: '"averagePrepTimeMinutes"',
-    isActive: '"isActive"',
-    rowVersion: '"rowVersion"',
-    createdAt: '"createdAt"',
-    createdBy: '"createdBy"',
-    updatedAt: '"updatedAt"',
-    updatedBy: '"updatedBy"',
-    deletedAt: '"deletedAt"',
-    deletedBy: '"deletedBy"',
-    stateMachineCode: '"stateMachineCode"',
-    deliveryMode: '"deliveryMode"',
-    deliveryProviderCode: '"deliveryProviderCode"',
-    paymentCapabilities: '"paymentCapabilities"',
-    maxReceivableCreditLimitGbp: '"maxReceivableCreditLimitGbp"',
-    county: '"county"',
-    servesOnline: '"servesOnline"',
-  },
-} as const;
-
-export interface RestaurantLayoutRow {
-  id: string;
-  restaurantId: string;
-  templateId: string;
-  primaryColor: string;
-  bannerUrl: string | null;
-  customConfig: Record<string, unknown>;
-  rowVersion: number;
-  createdAt: Date;
-  createdBy: string | null;
-  updatedAt: Date;
-  updatedBy: string | null;
-  deletedAt: Date | null;
-  deletedBy: string | null;
-  galleryImages: Record<string, unknown>;
-}
-
-export interface RestaurantLayoutInsert {
-  id?: string;
-  restaurantId: string;
-  templateId: string;
-  primaryColor?: string;
-  bannerUrl?: string | null;
-  customConfig?: Record<string, unknown>;
-  rowVersion?: number;
-  createdAt?: Date;
-  createdBy?: string | null;
-  updatedAt?: Date;
-  updatedBy?: string | null;
-  deletedAt?: Date | null;
-  deletedBy?: string | null;
-  galleryImages?: Record<string, unknown>;
-}
-
-export const RestaurantLayoutTable: TableMeta<
-  {
-    id: '"id"';
-    restaurantId: '"restaurantId"';
-    templateId: '"templateId"';
-    primaryColor: '"primaryColor"';
-    bannerUrl: '"bannerUrl"';
-    customConfig: '"customConfig"';
-    rowVersion: '"rowVersion"';
-    createdAt: '"createdAt"';
-    createdBy: '"createdBy"';
-    updatedAt: '"updatedAt"';
-    updatedBy: '"updatedBy"';
-    deletedAt: '"deletedAt"';
-    deletedBy: '"deletedBy"';
-    galleryImages: '"galleryImages"';
-  },
-  RestaurantLayoutRow,
-  RestaurantLayoutInsert
-> = {
-  table: '"RestaurantLayout"',
-  cols: {
-    id: '"id"',
-    restaurantId: '"restaurantId"',
-    templateId: '"templateId"',
-    primaryColor: '"primaryColor"',
-    bannerUrl: '"bannerUrl"',
-    customConfig: '"customConfig"',
-    rowVersion: '"rowVersion"',
-    createdAt: '"createdAt"',
-    createdBy: '"createdBy"',
-    updatedAt: '"updatedAt"',
-    updatedBy: '"updatedBy"',
-    deletedAt: '"deletedAt"',
-    deletedBy: '"deletedBy"',
-    galleryImages: '"galleryImages"',
-  },
-} as const;
-
-export interface RestaurantStaffRow {
-  id: string;
-  restaurantId: string;
-  email: string | null;
-  passwordHash: string;
-  name: string;
-  role: string;
-  createdAt: Date;
-  rowVersion: number;
-  createdBy: string | null;
-  updatedAt: Date;
-  updatedBy: string | null;
-  deletedAt: Date | null;
-  deletedBy: string | null;
-  roleId: string | null;
-  username: string | null;
-  phoneNumber: string | null;
-  phoneVerified: boolean;
-}
-
-export interface RestaurantStaffInsert {
-  id?: string;
-  restaurantId: string;
-  email?: string | null;
-  passwordHash: string;
-  name: string;
-  role?: string;
-  createdAt?: Date;
-  rowVersion?: number;
-  createdBy?: string | null;
-  updatedAt?: Date;
-  updatedBy?: string | null;
-  deletedAt?: Date | null;
-  deletedBy?: string | null;
-  roleId?: string | null;
-  username?: string | null;
-  phoneNumber?: string | null;
-  phoneVerified?: boolean;
-}
-
-export const RestaurantStaffTable: TableMeta<
-  {
-    id: '"id"';
-    restaurantId: '"restaurantId"';
-    email: '"email"';
-    passwordHash: '"passwordHash"';
-    name: '"name"';
-    role: '"role"';
-    createdAt: '"createdAt"';
-    rowVersion: '"rowVersion"';
-    createdBy: '"createdBy"';
-    updatedAt: '"updatedAt"';
-    updatedBy: '"updatedBy"';
-    deletedAt: '"deletedAt"';
-    deletedBy: '"deletedBy"';
-    roleId: '"roleId"';
-    username: '"username"';
-    phoneNumber: '"phoneNumber"';
-    phoneVerified: '"phoneVerified"';
-  },
-  RestaurantStaffRow,
-  RestaurantStaffInsert
-> = {
-  table: '"RestaurantStaff"',
-  cols: {
-    id: '"id"',
-    restaurantId: '"restaurantId"',
-    email: '"email"',
-    passwordHash: '"passwordHash"',
-    name: '"name"',
-    role: '"role"',
-    createdAt: '"createdAt"',
-    rowVersion: '"rowVersion"',
-    createdBy: '"createdBy"',
-    updatedAt: '"updatedAt"',
-    updatedBy: '"updatedBy"',
-    deletedAt: '"deletedAt"',
-    deletedBy: '"deletedBy"',
-    roleId: '"roleId"',
-    username: '"username"',
-    phoneNumber: '"phoneNumber"',
-    phoneVerified: '"phoneVerified"',
   },
 } as const;
 
@@ -2786,7 +2778,7 @@ export const StaffDirectPermissionTable: TableMeta<
 
 export interface StaffRoleRow {
   id: string;
-  restaurantId: string;
+  brandId: string;
   name: string;
   description: string | null;
   isSystemRole: boolean;
@@ -2801,7 +2793,7 @@ export interface StaffRoleRow {
 
 export interface StaffRoleInsert {
   id?: string;
-  restaurantId: string;
+  brandId: string;
   name: string;
   description?: string | null;
   isSystemRole?: boolean;
@@ -2817,7 +2809,7 @@ export interface StaffRoleInsert {
 export const StaffRoleTable: TableMeta<
   {
     id: '"id"';
-    restaurantId: '"restaurantId"';
+    brandId: '"brandId"';
     name: '"name"';
     description: '"description"';
     isSystemRole: '"isSystemRole"';
@@ -2835,7 +2827,7 @@ export const StaffRoleTable: TableMeta<
   table: '"StaffRole"',
   cols: {
     id: '"id"',
-    restaurantId: '"restaurantId"',
+    brandId: '"brandId"',
     name: '"name"',
     description: '"description"',
     isSystemRole: '"isSystemRole"',
@@ -2908,7 +2900,7 @@ export const StaffRolePermissionTable: TableMeta<
 
 export interface SupportTicketRow {
   id: string;
-  restaurantId: string;
+  brandId: string;
   branchId: string | null;
   requestedByStaffId: string;
   approvedByStaffId: string | null;
@@ -2933,7 +2925,7 @@ export interface SupportTicketRow {
 
 export interface SupportTicketInsert {
   id?: string;
-  restaurantId: string;
+  brandId: string;
   branchId?: string | null;
   requestedByStaffId: string;
   approvedByStaffId?: string | null;
@@ -2959,7 +2951,7 @@ export interface SupportTicketInsert {
 export const SupportTicketTable: TableMeta<
   {
     id: '"id"';
-    restaurantId: '"restaurantId"';
+    brandId: '"brandId"';
     branchId: '"branchId"';
     requestedByStaffId: '"requestedByStaffId"';
     approvedByStaffId: '"approvedByStaffId"';
@@ -2987,7 +2979,7 @@ export const SupportTicketTable: TableMeta<
   table: '"SupportTicket"',
   cols: {
     id: '"id"',
-    restaurantId: '"restaurantId"',
+    brandId: '"brandId"',
     branchId: '"branchId"',
     requestedByStaffId: '"requestedByStaffId"',
     approvedByStaffId: '"approvedByStaffId"',
@@ -3014,7 +3006,7 @@ export const SupportTicketTable: TableMeta<
 export interface SupportTicketAuditLogRow {
   id: string;
   ticketId: string;
-  restaurantId: string;
+  brandId: string;
   branchId: string | null;
   platformUserId: string;
   scopePermission: string;
@@ -3027,7 +3019,7 @@ export interface SupportTicketAuditLogRow {
 export interface SupportTicketAuditLogInsert {
   id?: string;
   ticketId: string;
-  restaurantId: string;
+  brandId: string;
   branchId?: string | null;
   platformUserId: string;
   scopePermission: string;
@@ -3041,7 +3033,7 @@ export const SupportTicketAuditLogTable: TableMeta<
   {
     id: '"id"';
     ticketId: '"ticketId"';
-    restaurantId: '"restaurantId"';
+    brandId: '"brandId"';
     branchId: '"branchId"';
     platformUserId: '"platformUserId"';
     scopePermission: '"scopePermission"';
@@ -3057,7 +3049,7 @@ export const SupportTicketAuditLogTable: TableMeta<
   cols: {
     id: '"id"',
     ticketId: '"ticketId"',
-    restaurantId: '"restaurantId"',
+    brandId: '"brandId"',
     branchId: '"branchId"',
     platformUserId: '"platformUserId"',
     scopePermission: '"scopePermission"',

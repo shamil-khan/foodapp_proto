@@ -13,7 +13,7 @@ import type { BillingSettlementService } from '@/billing/application/commands';
 import type { PaymentChannelMode } from '@/billing/domain/billing-events';
 import type { EventBus } from '@/core/application/event-bus';
 import type { ScopedFactory } from '@/core/application/scoped-factory';
-import { formatGbp, money, roundGbp } from '@/core/domain/money';
+import { formatMoney, money, roundMoney } from '@/core/domain/money';
 import { AppLogger } from '@/logger';
 
 export class BillingSettlementEventHandler {
@@ -26,7 +26,10 @@ export class BillingSettlementEventHandler {
     this.billingServiceFactory = billingServiceFactory;
   }
 
-  // 2. Update `claimEventOnce` to execute on `tx`:
+  /**
+   * Atomically claims an event inside an active UnitOfWork transaction so any
+   * downstream handler error rolls back the claim and allows safe retries.
+   */
   private async claimEventOnce(eventId: string, tx: DbExecutor): Promise<boolean> {
     const pCols = ProcessedEventTable.cols;
     const ins = sqlInsert(ProcessedEventTable)
@@ -52,14 +55,14 @@ export class BillingSettlementEventHandler {
       const p = event.payload as {
         readonly orderId: string;
         readonly branchId: string;
-        readonly restaurantId: string;
+        readonly brandId: string;
         readonly customerId?: string;
-        readonly paymentMode: PaymentChannelMode;
+        readonly paymentMethod: PaymentChannelMode;
         readonly gatewayReference?: string;
-        readonly subtotalGbp: string;
-        readonly vatGbp: string;
-        readonly deliveryFeeGbp: string;
-        readonly loyaltyDiscountGbp: string;
+        readonly subtotal: string;
+        readonly vat: string;
+        readonly deliveryFee: string;
+        readonly loyaltyDiscount: string;
         readonly allowLoyaltyEarn: boolean;
       };
 
@@ -67,26 +70,28 @@ export class BillingSettlementEventHandler {
         requestId: event.metadata.requestId ?? `event-billing-${Date.now()}`,
         actorId: event.metadata.actorId,
         actorSource: 'POS_STAFF',
-        restaurantId: p.restaurantId,
+        brandId: p.brandId,
         branchId: p.branchId,
         permissions: TENANT_PERMISSIONS,
       });
 
       try {
+        // Atomic transaction: ProcessedEvent claim + FinancialLedger double-entry lines commit together;
+        // BillingSettlementRecorded is published strictly post-commit.
         const events = await this.uow.transaction(async (tx) => {
           if (!(await this.claimEventOnce(event.eventId, tx))) return null;
 
           const res = await scoped.service.recordOrderFinancials({
             orderId: p.orderId,
             branchId: p.branchId,
-            restaurantId: p.restaurantId,
+            brandId: p.brandId,
             customerId: p.customerId,
-            paymentMode: p.paymentMode,
+            paymentMethod: p.paymentMethod,
             gatewayReference: p.gatewayReference,
-            subtotalGbp: new Decimal(p.subtotalGbp),
-            vatGbp: new Decimal(p.vatGbp),
-            deliveryFeeGbp: new Decimal(p.deliveryFeeGbp),
-            loyaltyDiscountGbp: new Decimal(p.loyaltyDiscountGbp),
+            subtotal: new Decimal(p.subtotal),
+            vat: new Decimal(p.vat),
+            deliveryFee: new Decimal(p.deliveryFee),
+            loyaltyDiscount: new Decimal(p.loyaltyDiscount),
             allowLoyaltyEarn: p.allowLoyaltyEarn,
             actorId: event.metadata.actorId,
             tx,
@@ -110,8 +115,8 @@ export class BillingSettlementEventHandler {
     eventBus.subscribe('MerchantLoyaltyOffsetApplied', async (event) => {
       const p = event.payload as {
         readonly settlementId: string;
-        readonly restaurantId: string;
-        readonly offsetGbp: string;
+        readonly brandId: string;
+        readonly offset: string;
         readonly markPaidReference?: string;
       };
 
@@ -122,8 +127,8 @@ export class BillingSettlementEventHandler {
         const sel = sqlSelect(MerchantSettlementTable)
           .select([
             mCols.id,
-            mCols.grossOnlinePayableGbp,
-            mCols.cashCommissionReceivableGbp,
+            mCols.grossOnlinePayable,
+            mCols.cashCommissionReceivable,
           ])
           .whereEq(mCols.id, p.settlementId)
           .activeOnly()
@@ -131,16 +136,14 @@ export class BillingSettlementEventHandler {
         const row = await tx.queryOne(sel);
         if (!row) return;
 
-        const offset = roundGbp(p.offsetGbp);
-        const nextPayout = roundGbp(
-          money(row.grossOnlinePayableGbp)
-            .minus(money(row.cashCommissionReceivableGbp))
-            .plus(offset),
+        const offset = roundMoney(p.offset);
+        const nextPayout = roundMoney(
+          money(row.grossOnlinePayable).minus(money(row.cashCommissionReceivable)).plus(offset),
         );
         const upd = sqlUpdate(MerchantSettlementTable)
           .set({
-            loyaltyFeeOffsetGbp: formatGbp(offset),
-            netPayoutGbp: formatGbp(nextPayout),
+            loyaltyFeeOffset: formatMoney(offset),
+            netPayout: formatMoney(nextPayout),
             status: p.markPaidReference ? 'PAID' : 'PENDING_PAYOUT',
             payoutReference: p.markPaidReference ?? undefined,
             paidAt: p.markPaidReference ? new Date() : undefined,
@@ -149,7 +152,8 @@ export class BillingSettlementEventHandler {
           .whereEq(mCols.id, p.settlementId)
           .compile();
         await tx.execute(upd);
-        this.log.info`Applied £${formatGbp(offset)} loyalty offset to settlement ${p.settlementId}`;
+        this.log
+          .info`Applied ${formatMoney(offset)} loyalty offset to settlement ${p.settlementId}`;
       });
     });
   }

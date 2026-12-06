@@ -28,12 +28,12 @@ export const GetCustomerLoyaltyQuerySchema = z.object({
       in: 'query',
     },
   }),
-  merchantId: z
+  brandId: z
     .uuid()
     .optional()
     .openapi({
       param: {
-        name: 'merchantId',
+        name: 'brandId',
         in: 'query',
       },
     }),
@@ -41,7 +41,7 @@ export const GetCustomerLoyaltyQuerySchema = z.object({
 
 export const UpdateLoyaltyGovernanceBodySchema = z.object({
   issuerScope: LoyaltyScopeSchema,
-  restaurantId: z.uuid().nullable().optional(),
+  brandId: z.uuid().nullable().optional(),
   status: LoyaltyProgramStatusSchema,
   freezeExpiry: z.boolean().optional(),
   statusReason: z.string().min(3).max(255),

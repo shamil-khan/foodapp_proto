@@ -6,14 +6,14 @@ import type {
 } from '@/orders/application/payment-port';
 
 export class DeterministicOrderGatewayAdapter implements OrderPaymentPort {
-  public readonly providerName = 'deterministic-uk-order-gateway';
+  public readonly providerName = 'deterministic-order-gateway';
 
   async captureCharge(req: OrderChargeRequest): Promise<OrderChargeOutcome> {
     if (req.paymentToken === 'tok_decline') {
       return {
         status: 'DECLINED',
         declineCode: 'INSUFFICIENT_FUNDS',
-        message: 'Card issuer declined the GBP transaction.',
+        message: 'Card issuer declined the transaction.',
       };
     }
     if (req.paymentToken === 'tok_timeout') {
@@ -29,7 +29,7 @@ export class DeterministicOrderGatewayAdapter implements OrderPaymentPort {
       .slice(0, 16);
     return {
       status: 'CAPTURED',
-      providerReference: `uk_gw_${hash}`,
+      providerReference: `gw_${hash}`,
     };
   }
 }

@@ -1,10 +1,10 @@
--- 1. ADD COUNTY & SERVES_ONLINE TO RESTAURANT BRANCH FOR UK ONLINE DISCOVERY
-ALTER TABLE "RestaurantBranch"
+-- 1. ADD COUNTY & SERVES_ONLINE TO BRAND BRANCH FOR ONLINE DISCOVERY
+ALTER TABLE "BrandBranch"
 ADD COLUMN IF NOT EXISTS "county" TEXT,
 ADD COLUMN IF NOT EXISTS "servesOnline" BOOLEAN NOT NULL DEFAULT TRUE;
 
 
-CREATE INDEX IF NOT EXISTS idx_branch_online_discovery ON "RestaurantBranch" (
+CREATE INDEX IF NOT EXISTS idx_branch_online_discovery ON "BrandBranch" (
   "servesOnline",
   "operationalStatus",
   "cityKey",

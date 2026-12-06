@@ -83,8 +83,8 @@ export const adminBrandRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
 
-adminBrandRoutes.use('/brands', guard(AuthPolicy.permission('platform:restaurants:manage')));
-adminBrandRoutes.use('/brands/*', guard(AuthPolicy.permission('platform:restaurants:manage')));
+adminBrandRoutes.use('/brands', guard(AuthPolicy.permission('platform:brands:manage')));
+adminBrandRoutes.use('/brands/*', guard(AuthPolicy.permission('platform:brands:manage')));
 
 adminBrandRoutes.openapi(listAdminBrandsRoute, (c) =>
   c.var.di.get('brandController').listBrandsByAdmin(c, c.req.valid('query')),

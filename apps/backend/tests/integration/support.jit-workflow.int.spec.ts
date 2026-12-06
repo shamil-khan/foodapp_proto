@@ -5,7 +5,7 @@ import { rootContainer } from '@/container';
 import { AppLogger } from '@/logger';
 
 describe('support.jit-workflow — Brand-Authorized JIT Support Ticket & Audit Trail', () => {
-  const restaurantId = 'a0000000-0000-4000-8000-000000000001';
+  const brandId = 'a0000000-0000-4000-8000-000000000001';
   const branchId = 'b0000000-0000-4000-8000-000000000001';
   const ownerStaffId = 'c0000000-0000-4000-8000-000000000001';
   const platformAdminId = '00000000-0000-4000-8000-000000000001';
@@ -24,7 +24,7 @@ describe('support.jit-workflow — Brand-Authorized JIT Support Ticket & Audit T
         requestId: randomUUID(),
         actorId: ownerStaffId,
         actorSource: 'POS_STAFF',
-        restaurantId,
+        brandId,
         branchId,
         permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
       },
@@ -42,7 +42,7 @@ describe('support.jit-workflow — Brand-Authorized JIT Support Ticket & Audit T
           status: string;
         };
       }>('CreateApprovedSupportTicket', {
-        restaurantId,
+        brandId,
         branchId,
         assignedPlatformUserId: platformAdminId,
         scopePermission: 'platform:support:catalog-override',
@@ -60,10 +60,10 @@ describe('support.jit-workflow — Brand-Authorized JIT Support Ticket & Audit T
         ticketId,
         platformUserId: platformAdminId,
         requiredScope: 'platform:support:catalog-override',
-        expectedRestaurantId: restaurantId,
+        expectedBrandId: brandId,
         expectedBranchId: branchId,
         httpMethod: 'POST',
-        httpPath: '/api/brands/pos/items',
+        httpPath: '/api/pos/catalog/items',
         targetResourceId: 'item-new-1',
       });
       expect(grantRes.ok).toBe(true);
@@ -86,10 +86,10 @@ describe('support.jit-workflow — Brand-Authorized JIT Support Ticket & Audit T
         ticketId,
         platformUserId: platformAdminId,
         requiredScope: 'platform:support:catalog-override',
-        expectedRestaurantId: restaurantId,
+        expectedBrandId: brandId,
         expectedBranchId: branchId,
         httpMethod: 'POST',
-        httpPath: '/api/brands/pos/items',
+        httpPath: '/api/pos/catalog/items',
       });
       expect(afterRevoke.ok).toBe(false);
     } finally {

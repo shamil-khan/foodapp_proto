@@ -3,7 +3,7 @@
   "info": {
     "title": "FoodApp Multi-Branch POS, Storefront, Billing & Loyalty API",
     "version": "1.0.0",
-    "description": "Multi-branch restaurants, home/cloud kitchens, pricing workflows, per-branch PBAC, JIT Support Tickets, Event-sourced DDD/CQRS modular monolith for storefronts, offline-capable POS terminals, double-entry GBP billing, and multi-scope loyalty."
+    "description": "Multi-branch restaurant brands, home/cloud kitchens, pricing workflows, per-branch PBAC, JIT Support Tickets, Event-sourced DDD/CQRS modular monolith for storefronts, offline-capable POS terminals, double-entry multi-currency billing, and multi-scope loyalty."
   },
   "components": {
     "securitySchemes": {
@@ -124,7 +124,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "restaurantId": {
+          "brandId": {
             "type": "string",
             "format": "uuid"
           },
@@ -140,9 +140,8 @@
           "roleId": {
             "type": "string"
           },
-          "role": {
-            "type": "string",
-            "enum": ["OWNER", "ADMIN", "MANAGER", "ORDER_TAKER"]
+          "roleName": {
+            "type": "string"
           },
           "name": {
             "type": "string"
@@ -203,12 +202,12 @@
         },
         "required": [
           "staffId",
-          "restaurantId",
+          "brandId",
           "brandHandle",
           "activeBranchId",
           "activeBranchKey",
           "roleId",
-          "role",
+          "roleName",
           "name",
           "email",
           "permissions",
@@ -240,7 +239,7 @@
           "storefront:orders:read",
           "loyalty:read",
           "loyalty:redeem",
-          "platform:restaurants:manage",
+          "platform:brands:manage",
           "platform:loyalty:audit",
           "platform:support:branch-override",
           "platform:support:catalog-override",
@@ -308,10 +307,10 @@
             "type": "string",
             "format": "email"
           },
-          "role": {
+          "roleName": {
             "type": "string"
           },
-          "restaurantId": {
+          "brandId": {
             "type": "string",
             "format": "uuid"
           },
@@ -328,7 +327,7 @@
             }
           }
         },
-        "required": ["id", "source", "name", "email", "role", "permissions"]
+        "required": ["id", "source", "name", "email", "roleName", "permissions"]
       },
       "TenantPermission": {
         "type": "string",
@@ -360,7 +359,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "restaurantId": {
+          "brandId": {
             "type": "string",
             "format": "uuid"
           },
@@ -380,12 +379,12 @@
             }
           }
         },
-        "required": ["id", "restaurantId", "name", "description", "isSystemRole", "permissions"]
+        "required": ["id", "brandId", "name", "description", "isSystemRole", "permissions"]
       },
       "CreateStaffRoleBody": {
         "type": "object",
         "properties": {
-          "restaurantId": {
+          "brandId": {
             "type": "string",
             "format": "uuid"
           },
@@ -434,7 +433,7 @@
       "CreatePosStaffBody": {
         "type": "object",
         "properties": {
-          "restaurantId": {
+          "brandId": {
             "type": "string",
             "format": "uuid"
           },
@@ -523,7 +522,7 @@
       "CreateSupportTicketBody": {
         "type": "object",
         "properties": {
-          "restaurantId": {
+          "brandId": {
             "type": "string",
             "format": "uuid"
           },
@@ -640,7 +639,7 @@
           },
           "kitchenType": {
             "type": "string",
-            "enum": ["RESTAURANT_BRANCH", "HOME_KITCHEN", "CLOUD_KITCHEN"]
+            "enum": ["BRAND_BRANCH", "HOME_KITCHEN", "CLOUD_KITCHEN"]
           },
           "isMultiBranchEnterprise": {
             "type": "boolean"
@@ -769,7 +768,7 @@
       "CreateBranchBody": {
         "type": "object",
         "properties": {
-          "restaurantId": {
+          "brandId": {
             "type": "string",
             "format": "uuid"
           },
@@ -798,8 +797,8 @@
           },
           "kitchenType": {
             "type": "string",
-            "enum": ["RESTAURANT_BRANCH", "HOME_KITCHEN", "CLOUD_KITCHEN"],
-            "default": "RESTAURANT_BRANCH"
+            "enum": ["BRAND_BRANCH", "HOME_KITCHEN", "CLOUD_KITCHEN"],
+            "default": "BRAND_BRANCH"
           },
           "postcodeSector": {
             "type": "string",
@@ -1052,7 +1051,7 @@
             "enum": ["DINE_IN", "TAKEAWAY", "ONLINE_DELIVERY", "POS"],
             "default": "ONLINE_DELIVERY"
           },
-          "paymentMode": {
+          "paymentMethod": {
             "type": "string",
             "enum": ["CASH", "COD", "CARD_TERMINAL", "ONLINE_GATEWAY", "LOYALTY_POINTS"]
           },
@@ -1079,7 +1078,7 @@
             }
           }
         },
-        "required": ["branchId", "paymentMode"]
+        "required": ["branchId", "paymentMethod"]
       },
       "TransitionOrderBody": {
         "type": "object",
@@ -1115,10 +1114,6 @@
         "properties": {
           "clientOrderId": {
             "type": "string"
-          },
-          "restaurantId": {
-            "type": "string",
-            "format": "uuid"
           },
           "diningTableId": {
             "type": "string",
@@ -1206,7 +1201,7 @@
                   "type": "string",
                   "format": "uuid"
                 },
-                "tipAmountGbp": {
+                "tipAmount": {
                   "type": "number",
                   "minimum": 0
                 },
@@ -1415,10 +1410,10 @@
     "/api/geo/ip": {
       "get": {
         "tags": ["Customer Preferences"],
-        "summary": "Resolve approximate UK city/county/postcode sector from IP headers with UK fallback",
+        "summary": "Resolve approximate city/county/postcode sector from IP headers with fallback",
         "responses": {
           "200": {
-            "description": "Approximate UK location",
+            "description": "Approximate location",
             "content": {
               "application/json": {
                 "schema": {
@@ -1434,12 +1429,11 @@
                       "type": "string"
                     },
                     "country": {
-                      "type": "string",
-                      "enum": ["United Kingdom"]
+                      "type": "string"
                     },
                     "source": {
                       "type": "string",
-                      "enum": ["IP_HEADER", "UK_DEFAULT"]
+                      "enum": ["IP_HEADER", "DEFAULT_FALLBACK"]
                     }
                   },
                   "required": ["city", "county", "postcodeSector", "country", "source"]
@@ -1534,7 +1528,7 @@
     "/api/customer/addresses": {
       "post": {
         "tags": ["Customer Preferences"],
-        "summary": "Save a UK delivery address for the authenticated customer",
+        "summary": "Save a delivery address for the authenticated customer",
         "security": [
           {
             "bearerAuth": []
@@ -2576,7 +2570,7 @@
               "format": "uuid"
             },
             "required": false,
-            "name": "restaurantId",
+            "name": "brandId",
             "in": "query"
           }
         ],
@@ -2970,7 +2964,7 @@
               "format": "uuid"
             },
             "required": false,
-            "name": "restaurantId",
+            "name": "brandId",
             "in": "query"
           }
         ],
@@ -3365,7 +3359,7 @@
               "format": "uuid"
             },
             "required": false,
-            "name": "restaurantId",
+            "name": "brandId",
             "in": "query"
           }
         ],
@@ -3544,7 +3538,7 @@
     "/api/brands": {
       "get": {
         "tags": ["Brands"],
-        "summary": "List active storefront brands filtered by UK city, county, postcode, or search",
+        "summary": "List active storefront brands filtered by city, county, postcode, or search",
         "parameters": [
           {
             "schema": {
@@ -3635,7 +3629,7 @@
     "/api/brands/register": {
       "post": {
         "tags": ["Brands"],
-        "summary": "Self-service seller registration for home kitchen, cloud kitchen, or restaurant brand",
+        "summary": "Self-service seller registration for home kitchen, cloud kitchen, or multi-branch brand",
         "requestBody": {
           "required": true,
           "content": {
@@ -3721,7 +3715,7 @@
     "/api/brands/{brand}": {
       "get": {
         "tags": ["Brands"],
-        "summary": "Resolve single-location kitchen/restaurant or multi-branch city tree by brand handle",
+        "summary": "Resolve single-location kitchen/brand or multi-branch city tree by brand handle",
         "parameters": [
           {
             "schema": {
@@ -3840,7 +3834,7 @@
               "format": "uuid"
             },
             "required": false,
-            "name": "restaurantId",
+            "name": "brandId",
             "in": "query"
           }
         ],
@@ -4518,7 +4512,7 @@
         }
       }
     },
-    "/api/admin/brands/{restaurantId}/status": {
+    "/api/admin/brands/{brandId}/status": {
       "patch": {
         "tags": ["Platform Admin"],
         "summary": "Activate or suspend a brand tenant (PLATFORM_ADMIN only)",
@@ -4534,7 +4528,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "restaurantId",
+            "name": "brandId",
             "in": "path"
           }
         ],
@@ -4628,7 +4622,7 @@
     "/api/catalog/discovery/items": {
       "get": {
         "tags": ["Catalog"],
-        "summary": "Discover online-serving UK dishes across brands with skip/take pagination, location filters, #tags, and branch lock",
+        "summary": "Discover online-serving dishes across brands with skip/take pagination, location filters, #tags, and branch lock",
         "parameters": [
           {
             "schema": {
@@ -4703,7 +4697,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Paginated cross-brand UK dish feed",
+            "description": "Paginated cross-brand dish feed",
             "content": {
               "application/json": {
                 "schema": {
@@ -4800,7 +4794,7 @@
               "format": "uuid"
             },
             "required": false,
-            "name": "restaurantId",
+            "name": "brandId",
             "in": "query"
           }
         ],
@@ -4864,7 +4858,7 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "restaurantId": {
+                  "brandId": {
                     "type": "string",
                     "format": "uuid"
                   },
@@ -5249,7 +5243,7 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "restaurantId": {
+                  "brandId": {
                     "type": "string",
                     "format": "uuid"
                   },
@@ -5507,7 +5501,7 @@
     "/api/orders/preview": {
       "post": {
         "tags": ["Storefront Orders"],
-        "summary": "Authoritatively price items, promos, delivery fee, and UK VAT in GBP",
+        "summary": "Authoritatively price items, promos, delivery fee, and sample territorial VAT",
         "requestBody": {
           "required": true,
           "content": {
@@ -5520,7 +5514,7 @@
         },
         "responses": {
           "200": {
-            "description": "Authoritative GBP order quote",
+            "description": "Authoritative order quote",
             "content": {
               "application/json": {
                 "schema": {
@@ -5944,7 +5938,7 @@
               "format": "uuid"
             },
             "required": false,
-            "name": "restaurantId",
+            "name": "branchId",
             "in": "query"
           }
         ],
@@ -6291,7 +6285,7 @@
     "/api/webhooks/delivery/{provider}": {
       "post": {
         "tags": ["Delivery Webhooks"],
-        "summary": "Inbound normalized UK 3PL courier status webhook (Stuart, Uber Direct, Gophr)",
+        "summary": "Inbound normalized 3PL courier status webhook (Stuart, Uber Direct, Gophr)",
         "parameters": [
           {
             "schema": {
@@ -6380,7 +6374,7 @@
         }
       }
     },
-    "/api/billing/restaurant": {
+    "/api/billing/merchant": {
       "get": {
         "tags": ["Billing & Accounting"],
         "summary": "Get double-entry ledger balances, journal lines, and B2B settlements",
@@ -6396,13 +6390,13 @@
               "format": "uuid"
             },
             "required": false,
-            "name": "restaurantId",
+            "name": "brandId",
             "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "Restaurant billing summary",
+            "description": "Brand billing summary",
             "content": {
               "application/json": {
                 "schema": {
@@ -6475,7 +6469,7 @@
     "/api/billing/refunds": {
       "post": {
         "tags": ["Billing & Accounting"],
-        "summary": "Issue full or partial GBP refund via gateway and post reversing journal lines",
+        "summary": "Issue full or partial refund via gateway and post reversing journal lines",
         "security": [
           {
             "bearerAuth": []
@@ -6492,7 +6486,7 @@
                     "type": "string",
                     "format": "uuid"
                   },
-                  "amountGbp": {
+                  "amount": {
                     "type": "string",
                     "pattern": "^\\d+(\\.\\d{1,2})?$"
                   },
@@ -6502,7 +6496,7 @@
                     "maxLength": 255
                   }
                 },
-                "required": ["orderId", "amountGbp", "reason"]
+                "required": ["orderId", "amount", "reason"]
               }
             }
           }
@@ -6584,7 +6578,7 @@
         }
       }
     },
-    "/api/billing/merchants/{restaurantId}/settle": {
+    "/api/billing/merchants/{brandId}/settle": {
       "post": {
         "tags": ["Billing & Accounting"],
         "summary": "Net online payable against cash/COD commission receivable and B2B loyalty offsets",
@@ -6600,7 +6594,7 @@
               "format": "uuid"
             },
             "required": true,
-            "name": "restaurantId",
+            "name": "brandId",
             "in": "path"
           }
         ],
@@ -6634,11 +6628,11 @@
                     "settlementId": {
                       "type": "string"
                     },
-                    "netPayoutGbp": {
+                    "netPayout": {
                       "type": "string"
                     }
                   },
-                  "required": ["settlementId", "netPayoutGbp"]
+                  "required": ["settlementId", "netPayout"]
                 }
               }
             }
@@ -6728,7 +6722,7 @@
               "format": "uuid"
             },
             "required": false,
-            "name": "merchantId",
+            "name": "brandId",
             "in": "query"
           }
         ],
@@ -6814,7 +6808,7 @@
                     "type": "string",
                     "enum": ["PLATFORM", "MERCHANT"]
                   },
-                  "restaurantId": {
+                  "brandId": {
                     "type": ["string", "null"],
                     "format": "uuid"
                   },

@@ -5,7 +5,7 @@ import {
   RefundOrderHandler,
   SettleMerchantHandler,
 } from '@/billing/application/commands';
-import { GetRestaurantBillingHandler } from '@/billing/application/queries';
+import { GetBrandBillingHandler } from '@/billing/application/queries';
 import { BillingRepository } from '@/billing/infrastructure/billing-repository';
 import { DeterministicMockGateway } from '@/billing/infrastructure/mocks/deterministic-mock-gateway';
 import { MockCardTerminalAdapter } from '@/billing/infrastructure/mocks/mock-card-terminal';
@@ -22,7 +22,7 @@ const BILLING_TOKENS = {
   SETTLEMENT_SERVICE: 'billingSettlementService',
   SETTLEMENT_SERVICE_FACTORY: 'billingSettlementServiceFactory',
   EVENT_HANDLER: 'billingSettlementEventHandler',
-  GET_RESTAURANT_BILLING_HANDLER: 'getRestaurantBillingHandler',
+  GET_BRAND_BILLING_HANDLER: 'getBrandBillingHandler',
   REFUND_ORDER_HANDLER: 'refundOrderHandler',
   SETTLE_MERCHANT_HANDLER: 'settleMerchantHandler',
   CONTROLLER: 'billingController',
@@ -35,17 +35,14 @@ export type BillingProvides = {
   billingSettlementService: WithRequirements<Spec<BillingSettlementService, 'scoped'>, 'request'>;
   billingSettlementServiceFactory: Spec<ScopedFactory<BillingSettlementService>, 'singleton'>;
   billingSettlementEventHandler: Spec<BillingSettlementEventHandler, 'singleton'>;
-  getRestaurantBillingHandler: WithRequirements<
-    Spec<GetRestaurantBillingHandler, 'scoped'>,
-    'request'
-  >;
+  getBrandBillingHandler: WithRequirements<Spec<GetBrandBillingHandler, 'scoped'>, 'request'>;
   refundOrderHandler: WithRequirements<Spec<RefundOrderHandler, 'scoped'>, 'request'>;
   settleMerchantHandler: WithRequirements<Spec<SettleMerchantHandler, 'scoped'>, 'request'>;
   billingController: WithRequirements<Spec<BillingController, 'scoped'>, 'log' | 'request'>;
 };
 
 export type BillingResolved = {
-  getRestaurantBillingHandler: GetRestaurantBillingHandler;
+  getBrandBillingHandler: GetBrandBillingHandler;
   refundOrderHandler: RefundOrderHandler;
   settleMerchantHandler: SettleMerchantHandler;
 };
@@ -57,7 +54,7 @@ export const billingModule = defineBoundedContext<BillingProvides, BillingResolv
     BILLING_TOKENS.SETTLE_MERCHANT_HANDLER,
   ],
   queryDeps: [
-    BILLING_TOKENS.GET_RESTAURANT_BILLING_HANDLER,
+    BILLING_TOKENS.GET_BRAND_BILLING_HANDLER,
   ],
   module: (container) =>
     container
@@ -112,8 +109,8 @@ export const billingModule = defineBoundedContext<BillingProvides, BillingResolv
         'scoped',
       )
       .registerClass(
-        BILLING_TOKENS.GET_RESTAURANT_BILLING_HANDLER,
-        GetRestaurantBillingHandler,
+        BILLING_TOKENS.GET_BRAND_BILLING_HANDLER,
+        GetBrandBillingHandler,
         [
           CORE_TOKENS.READ_REPO,
           BILLING_TOKENS.REPO,
@@ -162,13 +159,9 @@ export const billingModule = defineBoundedContext<BillingProvides, BillingResolv
     commandBus.register('SettleMerchant', c.get(BILLING_TOKENS.SETTLE_MERCHANT_HANDLER));
   },
   queries: (c, queryBus) => {
-    queryBus.register(
-      'GetRestaurantBilling',
-      c.get(BILLING_TOKENS.GET_RESTAURANT_BILLING_HANDLER),
-      {
-        requiredPermission: 'ledger:read',
-      },
-    );
+    queryBus.register('GetBrandBilling', c.get(BILLING_TOKENS.GET_BRAND_BILLING_HANDLER), {
+      requiredPermission: 'ledger:read',
+    });
   },
   subscribers: (scope, bus) => {
     scope.get<BillingSettlementEventHandler>(BILLING_TOKENS.EVENT_HANDLER).register(bus);

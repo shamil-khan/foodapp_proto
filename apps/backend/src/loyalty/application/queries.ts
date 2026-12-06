@@ -28,7 +28,7 @@ export interface CustomerLoyaltySummaryDto {
 export interface GetCustomerLoyaltyQuery extends Query<CustomerLoyaltySummaryDto> {
   readonly userId: string;
   readonly issuerScope?: LoyaltyIssuerScope;
-  readonly merchantId?: string;
+  readonly brandId?: string;
 }
 
 export class GetCustomerLoyaltyHandler
@@ -55,7 +55,7 @@ export class GetCustomerLoyaltyHandler
       holderType: 'CUSTOMER',
       holderId: query.userId,
       issuerScope: scope,
-      issuerMerchantId: scope === 'MERCHANT' ? (query.merchantId ?? null) : null,
+      issuerBrandId: scope === 'MERCHANT' ? (query.brandId ?? null) : null,
     });
 
     const lCols = LoyaltyLedgerTable.cols;
@@ -76,10 +76,10 @@ export class GetCustomerLoyaltyHandler
       .whereEq(lCols.issuerScope, scope)
       .activeOnly();
 
-    if (scope === 'MERCHANT' && query.merchantId) {
-      builder.whereEq(lCols.issuerMerchantId, query.merchantId);
+    if (scope === 'MERCHANT' && query.brandId) {
+      builder.whereEq(lCols.issuerBrandId, query.brandId);
     } else {
-      builder.whereNull(lCols.issuerMerchantId);
+      builder.whereNull(lCols.issuerBrandId);
     }
 
     const q = builder.orderBy(lCols.createdAt, 'DESC').take(50).compile();

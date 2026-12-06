@@ -89,7 +89,7 @@ export const auth = betterAuth({
         bootstrapLog.info`[SMS OTP Showcase] Sending code ${code} to ${mobile}`;
       },
       signUpOnVerification: {
-        getTempEmail: (mobile) => `${mobile.replace(/[^0-9]/g, '')}@phone.ukfoodpos.co.uk`,
+        getTempEmail: (mobile) => `${mobile.replace(/[^0-9]/g, '')}@phone.fapp.local`,
         getTempName: (mobile) => `User ${mobile.slice(-4)}`,
       },
     }),

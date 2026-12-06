@@ -21,13 +21,13 @@ import type {
 export interface LoyaltyPolicyRecord {
   readonly id: string;
   readonly issuerScope: LoyaltyIssuerScope;
-  readonly restaurantId: string | null;
+  readonly brandId: string | null;
   readonly status: LoyaltyProgramStatus;
   readonly maturationDays: number;
   readonly expiryDays: number;
   readonly freezeExpiry: boolean;
-  readonly pointsPerGbp: Decimal;
-  readonly gbpPerPoint: Decimal;
+  readonly pointsPerCurrencyUnit: Decimal;
+  readonly currencyPerPoint: Decimal;
 }
 
 export class LoyaltyRepository extends ScopedRepository {
@@ -40,17 +40,17 @@ export class LoyaltyRepository extends ScopedRepository {
 
   async getProgramPolicy(
     issuerScope: LoyaltyIssuerScope,
-    restaurantId: string | null,
+    brandId: string | null,
   ): Promise<LoyaltyPolicyRecord> {
     const pCols = LoyaltyProgramPolicyTable.cols;
     const builder = sqlSelect(LoyaltyProgramPolicyTable)
       .whereEq(pCols.issuerScope, issuerScope)
       .activeOnly();
 
-    if (issuerScope === 'MERCHANT' && restaurantId) {
-      builder.whereEq(pCols.restaurantId, restaurantId);
+    if (issuerScope === 'MERCHANT' && brandId) {
+      builder.whereEq(pCols.brandId, brandId);
     } else {
-      builder.whereNull(pCols.restaurantId);
+      builder.whereNull(pCols.brandId);
     }
 
     const q = builder.take(1).compile();
@@ -60,26 +60,26 @@ export class LoyaltyRepository extends ScopedRepository {
       return {
         id: 'default-policy',
         issuerScope,
-        restaurantId,
+        brandId,
         status: 'ACTIVE',
         maturationDays: 14,
         expiryDays: 365,
         freezeExpiry: false,
-        pointsPerGbp: new Decimal(10),
-        gbpPerPoint: new Decimal('0.01'),
+        pointsPerCurrencyUnit: new Decimal(10),
+        currencyPerPoint: new Decimal('0.01'),
       };
     }
 
     return {
       id: row.id,
       issuerScope: row.issuerScope as LoyaltyIssuerScope,
-      restaurantId: row.restaurantId,
+      brandId: row.brandId,
       status: row.status as LoyaltyProgramStatus,
       maturationDays: row.maturationDays,
       expiryDays: row.expiryDays,
       freezeExpiry: row.freezeExpiry,
-      pointsPerGbp: new Decimal(row.pointsPerGbp),
-      gbpPerPoint: new Decimal(row.gbpPerPoint),
+      pointsPerCurrencyUnit: new Decimal(row.pointsPerCurrencyUnit),
+      currencyPerPoint: new Decimal(row.currencyPerPoint),
     };
   }
 
@@ -88,14 +88,14 @@ export class LoyaltyRepository extends ScopedRepository {
       holderType: LoyaltyHolderType;
       holderId: string;
       issuerScope: LoyaltyIssuerScope;
-      issuerMerchantId: string | null;
+      issuerBrandId: string | null;
     },
     tx: DbExecutor = this.uow,
   ): Promise<LoyaltyWalletState> {
     if (params.holderType === 'CUSTOMER') {
       this.resolveUserScope(params.holderId);
     } else {
-      this.resolveRestaurantScope(params.holderId);
+      this.resolveBrandScope(params.holderId);
     }
 
     const lCols = LoyaltyLedgerTable.cols;
@@ -109,10 +109,10 @@ export class LoyaltyRepository extends ScopedRepository {
       .whereEq(lCols.issuerScope, params.issuerScope)
       .activeOnly();
 
-    if (params.issuerScope === 'MERCHANT' && params.issuerMerchantId) {
-      builder.whereEq(lCols.issuerMerchantId, params.issuerMerchantId);
+    if (params.issuerScope === 'MERCHANT' && params.issuerBrandId) {
+      builder.whereEq(lCols.issuerBrandId, params.issuerBrandId);
     } else {
-      builder.whereNull(lCols.issuerMerchantId);
+      builder.whereNull(lCols.issuerBrandId);
     }
 
     const q = builder.compile();
@@ -142,7 +142,7 @@ export class LoyaltyRepository extends ScopedRepository {
       holderType: params.holderType,
       holderId: params.holderId,
       issuerScope: params.issuerScope,
-      issuerMerchantId: params.issuerMerchantId,
+      issuerBrandId: params.issuerBrandId,
       availablePoints,
       heldPoints,
       pendingMaturationPoints,
@@ -157,7 +157,7 @@ export class LoyaltyRepository extends ScopedRepository {
       branchId?: string | null;
       orderId?: string | null;
       issuerScope: LoyaltyIssuerScope;
-      issuerMerchantId?: string | null;
+      issuerBrandId?: string | null;
       txType: string;
       sourceType: string;
       status: LoyaltyEntryStatus;
@@ -179,7 +179,7 @@ export class LoyaltyRepository extends ScopedRepository {
         branchId: entry.branchId ?? null,
         orderId: entry.orderId ?? null,
         issuerScope: entry.issuerScope,
-        issuerMerchantId: entry.issuerMerchantId ?? null,
+        issuerBrandId: entry.issuerBrandId ?? null,
         txType: entry.txType,
         sourceType: entry.sourceType,
         status: entry.status,

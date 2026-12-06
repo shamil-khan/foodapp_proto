@@ -51,7 +51,7 @@ function RegisterBrandSuccessCard({
 function RegisterBrandPage() {
   const [brandName, setBrandName] = useState('');
   const [handle, setHandle] = useState('');
-  const [kitchenType, setKitchenType] = useState<KitchenTypeOption>('RESTAURANT_BRANCH');
+  const [kitchenType, setKitchenType] = useState<KitchenTypeOption>('BRAND_BRANCH');
   const [branchName, setBranchName] = useState('Main Branch');
   const [city, setCity] = useState('London');
   const [postcodeSector, setPostcodeSector] = useState('W1D 3QU');
@@ -63,6 +63,7 @@ function RegisterBrandPage() {
   const [ownerEmail, setOwnerEmail] = useState('');
   const [ownerPassword, setOwnerPassword] = useState('Password123!');
   const [createdHandle, setCreatedHandle] = useState<string | null>(null);
+
   const registerMutation = useMutation({
     mutationFn: async (body: RegisterBrandBody) => {
       const { data } = await api.POST('/api/brands/register', {
@@ -103,7 +104,7 @@ function RegisterBrandPage() {
       ownerName: resolvedOwner,
       ownerEmail: ownerEmail.trim(),
       ownerPassword,
-      supportsDineIn: kitchenType === 'RESTAURANT_BRANCH',
+      supportsDineIn: kitchenType === 'BRAND_BRANCH',
       supportsTakeaway: true,
       supportsPlatformDelivery: true,
       dropPointConfig:
@@ -115,6 +116,7 @@ function RegisterBrandPage() {
           : undefined,
     });
   };
+
   if (createdHandle) {
     return (
       <RegisterBrandSuccessCard
@@ -132,7 +134,6 @@ function RegisterBrandPage() {
     ownerName.trim().length >= 2 &&
     ownerEmail.trim().includes('@') &&
     (contactTrimmed.length === 0 || contactTrimmed.length >= 2);
-
   return (
     <CustomerShell>
       <div className='mx-auto max-w-2xl space-y-6'>
@@ -183,7 +184,7 @@ function RegisterBrandPage() {
               <div className='flex flex-wrap gap-2'>
                 {(
                   [
-                    'RESTAURANT_BRANCH',
+                    'BRAND_BRANCH',
                     'CLOUD_KITCHEN',
                     'HOME_KITCHEN',
                   ] as const
@@ -218,7 +219,7 @@ function RegisterBrandPage() {
               </div>
               <div className='space-y-1.5'>
                 <label className='font-medium text-xs' htmlFor='reg-postcode'>
-                  UK Postcode Sector
+                  Postcode Sector
                 </label>
                 <Input
                   id='reg-postcode'

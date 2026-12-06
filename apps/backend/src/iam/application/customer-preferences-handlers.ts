@@ -18,8 +18,8 @@ export interface IpGeoLocationDto {
   readonly city: string;
   readonly county: string | null;
   readonly postcodeSector: string;
-  readonly country: 'United Kingdom';
-  readonly source: 'IP_HEADER' | 'UK_DEFAULT';
+  readonly country: string;
+  readonly source: 'IP_HEADER' | 'DEFAULT_FALLBACK';
 }
 
 export interface ResolveIpGeoLocationQuery extends Query<IpGeoLocationDto> {
@@ -30,7 +30,7 @@ export interface ResolveIpGeoLocationQuery extends Query<IpGeoLocationDto> {
 export class ResolveIpGeoLocationHandler
   implements QueryHandler<ResolveIpGeoLocationQuery, IpGeoLocationDto>
 {
-  private static readonly UK_CITY_DEFAULTS: Record<
+  private static readonly DEFAULT_CITY_PRESETS: Record<
     string,
     {
       city: string;
@@ -67,14 +67,14 @@ export class ResolveIpGeoLocationHandler
 
   async execute(query: ResolveIpGeoLocationQuery): Promise<IpGeoLocationDto> {
     const rawCity = query.forwardedCity?.trim().toLowerCase() ?? '';
-    const isUk = !query.forwardedCountry || query.forwardedCountry.toUpperCase() === 'GB';
-    if (isUk && rawCity && ResolveIpGeoLocationHandler.UK_CITY_DEFAULTS[rawCity]) {
-      const matched = ResolveIpGeoLocationHandler.UK_CITY_DEFAULTS[rawCity];
+    const resolvedCountry = query.forwardedCountry?.trim() || 'United Kingdom';
+    if (rawCity && ResolveIpGeoLocationHandler.DEFAULT_CITY_PRESETS[rawCity]) {
+      const matched = ResolveIpGeoLocationHandler.DEFAULT_CITY_PRESETS[rawCity];
       return {
         city: matched.city,
         county: matched.county,
         postcodeSector: matched.postcodeSector,
-        country: 'United Kingdom',
+        country: resolvedCountry,
         source: 'IP_HEADER',
       };
     }
@@ -83,8 +83,8 @@ export class ResolveIpGeoLocationHandler
       city: 'London',
       county: 'Greater London',
       postcodeSector: 'SW1A',
-      country: 'United Kingdom',
-      source: 'UK_DEFAULT',
+      country: resolvedCountry,
+      source: 'DEFAULT_FALLBACK',
     };
   }
 }

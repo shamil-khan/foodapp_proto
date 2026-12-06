@@ -8,8 +8,8 @@ import { AppLogger } from '@/logger';
 async function insertStubOrder(
   orderId: string,
   branchId: string,
-  subtotalGbp: string,
-  totalGbp: string,
+  subtotal: string,
+  total: string,
   actorId: string,
 ): Promise<void> {
   await pgPool.query(
@@ -18,15 +18,15 @@ async function insertStubOrder(
     [
       orderId,
       branchId,
-      subtotalGbp,
-      totalGbp,
+      subtotal,
+      total,
       actorId,
     ],
   );
 }
 
 describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting & Payout', () => {
-  const restaurantId = 'a0000000-0000-4000-8000-000000000005';
+  const brandId = 'a0000000-0000-4000-8000-000000000005';
   const branchId = 'b0000000-0000-4000-8000-000000000006';
   const tomStaffId = 'c0000000-0000-4000-8000-000000000007';
   const biteInOwnerId = 'c0000000-0000-4000-8000-000000000002';
@@ -45,7 +45,7 @@ describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting &
         requestId: randomUUID(),
         actorId: tomStaffId,
         actorSource: 'POS_STAFF',
-        restaurantId,
+        brandId,
         branchId,
         permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
       },
@@ -62,12 +62,12 @@ describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting &
       const onlineRec = await billingService.recordOrderFinancials({
         orderId: onlineOrderId,
         branchId,
-        restaurantId,
-        paymentMode: 'ONLINE_GATEWAY',
-        subtotalGbp: new Decimal('40.00'),
-        vatGbp: new Decimal('8.00'),
-        deliveryFeeGbp: new Decimal('0.00'),
-        loyaltyDiscountGbp: new Decimal('0.00'),
+        brandId,
+        paymentMethod: 'ONLINE_GATEWAY',
+        subtotal: new Decimal('40.00'),
+        vat: new Decimal('8.00'),
+        deliveryFee: new Decimal('0.00'),
+        loyaltyDiscount: new Decimal('0.00'),
         allowLoyaltyEarn: true,
         actorId: tomStaffId,
       });
@@ -76,12 +76,12 @@ describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting &
       const cashRec = await billingService.recordOrderFinancials({
         orderId: cashOrderId,
         branchId,
-        restaurantId,
-        paymentMode: 'CASH',
-        subtotalGbp: new Decimal('20.00'),
-        vatGbp: new Decimal('4.00'),
-        deliveryFeeGbp: new Decimal('0.00'),
-        loyaltyDiscountGbp: new Decimal('0.00'),
+        brandId,
+        paymentMethod: 'CASH',
+        subtotal: new Decimal('20.00'),
+        vat: new Decimal('4.00'),
+        deliveryFee: new Decimal('0.00'),
+        loyaltyDiscount: new Decimal('0.00'),
         allowLoyaltyEarn: false,
         actorId: tomStaffId,
       });
@@ -91,16 +91,16 @@ describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting &
         ok: boolean;
         value?: {
           settlementId: string;
-          netPayoutGbp: string;
+          netPayout: string;
         };
       }>('SettleMerchant', {
-        restaurantId,
+        brandId,
         markPaidReference: `FPS-${randomUUID().slice(0, 8)}`,
       });
       expect(settle.ok).toBe(true);
       if (settle.ok && settle.value) {
         expect(settle.value.settlementId).toBeTruthy();
-        expect(Number(settle.value.netPayoutGbp)).toBeGreaterThan(0);
+        expect(Number(settle.value.netPayout)).toBeGreaterThan(0);
       }
     } finally {
       await scope.dispose();
@@ -116,7 +116,7 @@ describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting &
         requestId: randomUUID(),
         actorId: biteInOwnerId,
         actorSource: 'POS_STAFF',
-        restaurantId: cashOnlyBrandId,
+        brandId: cashOnlyBrandId,
         branchId: cashOnlyBranchId,
         permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
       },
@@ -131,12 +131,12 @@ describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting &
       const cashRec = await billingService.recordOrderFinancials({
         orderId: cashOrderId,
         branchId: cashOnlyBranchId,
-        restaurantId: cashOnlyBrandId,
-        paymentMode: 'CASH',
-        subtotalGbp: new Decimal('50.00'),
-        vatGbp: new Decimal('10.00'),
-        deliveryFeeGbp: new Decimal('0.00'),
-        loyaltyDiscountGbp: new Decimal('0.00'),
+        brandId: cashOnlyBrandId,
+        paymentMethod: 'CASH',
+        subtotal: new Decimal('50.00'),
+        vat: new Decimal('10.00'),
+        deliveryFee: new Decimal('0.00'),
+        loyaltyDiscount: new Decimal('0.00'),
         allowLoyaltyEarn: false,
         actorId: biteInOwnerId,
       });

@@ -15,14 +15,14 @@ const SPECS: Record<string, BundleSpec> = {
     sourceDir: path.resolve(import.meta.dirname, '../seeds'),
     workspacePrefix: 'packages/db/seeds',
     outputFilename: 'seed.bundle.sql',
-    regenerateCmd: 'pnpm --filter @foodapp/db db:seed:bundle',
+    regenerateCmd: 'pnpm --filter @foodapp/db db:bundle',
   },
   '--migrations': {
     label: 'migrations',
     sourceDir: path.resolve(import.meta.dirname, '../migrations'),
     workspacePrefix: 'packages/db/migrations',
     outputFilename: 'migrations.bundle.sql',
-    regenerateCmd: 'pnpm --filter @foodapp/db db:migrations:bundle',
+    regenerateCmd: 'pnpm --filter @foodapp/db db:bundle',
   },
 };
 

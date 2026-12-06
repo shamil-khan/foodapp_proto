@@ -1,4 +1,4 @@
-import { type KitchenType, RestaurantTable, sqlUpdate, type UnitOfWork } from '@foodapp/db';
+import { BrandTable, type KitchenType, sqlUpdate, type UnitOfWork } from '@foodapp/db';
 import {
   type RegisterBrandCommand,
   RegisterBrandHandler,
@@ -8,22 +8,22 @@ import type { Command, CommandHandler } from '@/core/application/cqrs';
 import type { EventBus } from '@/core/application/event-bus';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 
-export interface CreateRestaurantByAdminCommand
+export interface CreateBrandByAdminCommand
   extends Command<
     Result<{
-      restaurantId: string;
+      brandId: string;
       brandHandle: string;
       branchId: string;
       ownerStaffId: string;
     }>
   > {
-  readonly name: string;
+  readonly brandName: string;
+  readonly postcodeSector: string;
   readonly handle: string;
   readonly kitchenType?: KitchenType;
   readonly isMultiBranchEnterprise?: boolean;
   readonly branchName?: string;
   readonly city: string;
-  readonly postcodeSector: string;
   readonly streetAddress: string;
   readonly contactPersonName: string;
   readonly contactPersonPhone: string;
@@ -32,12 +32,16 @@ export interface CreateRestaurantByAdminCommand
   readonly ownerPassword: string;
 }
 
-export class CreateRestaurantByAdminHandler
+/**
+ * Platform Administrator command to provision a brand directly on behalf of a merchant.
+ * Delegates to RegisterBrandHandler so the all-or-nothing onboarding saga executes identically.
+ */
+export class CreateBrandByAdminHandler
   implements
     CommandHandler<
-      CreateRestaurantByAdminCommand,
+      CreateBrandByAdminCommand,
       Result<{
-        restaurantId: string;
+        brandId: string;
         brandHandle: string;
         branchId: string;
         ownerStaffId: string;
@@ -61,25 +65,24 @@ export class CreateRestaurantByAdminHandler
     this.request = request;
   }
 
-  async execute(cmd: CreateRestaurantByAdminCommand): Promise<
+  async execute(cmd: CreateBrandByAdminCommand): Promise<
     Result<{
-      restaurantId: string;
+      brandId: string;
       brandHandle: string;
       branchId: string;
       ownerStaffId: string;
     }>
   > {
-    const permCheck = this.authz.assertPermission('platform:restaurants:manage');
+    const permCheck = this.authz.assertPermission('platform:brands:manage');
     if (!permCheck.ok) return permCheck;
 
-    // Delegate tenant bootstrap to RegisterBrandHandler so admin & self-serve share identical UnitOfWork + Saga flow
     const registerHandler = new RegisterBrandHandler(this.uow, this.eventBus, this.request);
     const registerCmd: RegisterBrandCommand = {
-      brandName: cmd.name,
+      brandName: cmd.brandName,
       handle: cmd.handle,
-      kitchenType: cmd.kitchenType ?? 'RESTAURANT_BRANCH',
+      kitchenType: cmd.kitchenType ?? 'BRAND_BRANCH',
       isMultiBranchEnterprise: cmd.isMultiBranchEnterprise,
-      branchName: cmd.branchName ?? `${cmd.name} (${cmd.city})`,
+      branchName: cmd.branchName ?? `${cmd.brandName} (${cmd.city})`,
       city: cmd.city,
       postcodeSector: cmd.postcodeSector,
       streetAddress: cmd.streetAddress,
@@ -94,7 +97,7 @@ export class CreateRestaurantByAdminHandler
     if (!result.ok) return result;
 
     return ok({
-      restaurantId: result.value.restaurantId,
+      brandId: result.value.brandId,
       brandHandle: result.value.brandHandle,
       branchId: result.value.branchId,
       ownerStaffId: result.value.ownerStaffId,
@@ -102,13 +105,16 @@ export class CreateRestaurantByAdminHandler
   }
 }
 
-export interface UpdateRestaurantStatusByAdminCommand extends Command<Result<void>> {
-  readonly restaurantId: string;
+export interface UpdateBrandStatusByAdminCommand extends Command<Result<void>> {
+  readonly brandId: string;
   readonly isActive: boolean;
 }
 
-export class UpdateRestaurantStatusByAdminHandler
-  implements CommandHandler<UpdateRestaurantStatusByAdminCommand, Result<void>>
+/**
+ * Platform Administrator command to suspend or reactivate an existing brand.
+ */
+export class UpdateBrandStatusByAdminHandler
+  implements CommandHandler<UpdateBrandStatusByAdminCommand, Result<void>>
 {
   private readonly uow: UnitOfWork;
   private readonly authz: AuthorizationPolicy;
@@ -120,24 +126,24 @@ export class UpdateRestaurantStatusByAdminHandler
     this.request = request;
   }
 
-  async execute(cmd: UpdateRestaurantStatusByAdminCommand): Promise<Result<void>> {
-    const permCheck = this.authz.assertPermission('platform:restaurants:manage');
+  async execute(cmd: UpdateBrandStatusByAdminCommand): Promise<Result<void>> {
+    const permCheck = this.authz.assertPermission('platform:brands:manage');
     if (!permCheck.ok) return permCheck;
 
-    const rCols = RestaurantTable.cols;
-    const updateCmd = sqlUpdate(RestaurantTable)
+    // Single-statement UoW write; PostgreSQL statement atomicity guarantees consistency.
+    const rCols = BrandTable.cols;
+    const updateCmd = sqlUpdate(BrandTable)
       .set({
         isActiveOverride: cmd.isActive,
       })
       .withAuditBump(this.request.actorId)
-      .whereEq(rCols.id, cmd.restaurantId)
+      .whereEq(rCols.id, cmd.brandId)
       .whereNull(rCols.deletedAt)
       .compile();
 
-    // Single-statement write executes directly via UnitOfWork without extra transaction ceremony
     const rowCount = await this.uow.execute(updateCmd);
     if (rowCount === 0) {
-      return err(new DomainError('RESTAURANT_NOT_FOUND', 'Restaurant brand not found.', 404));
+      return err(new DomainError('BRAND_NOT_FOUND', 'Brand not found.', 404));
     }
 
     return ok(undefined);

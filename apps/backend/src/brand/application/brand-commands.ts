@@ -1,14 +1,14 @@
 import * as crypto from 'node:crypto';
 import {
+  BrandBranchTable,
+  BrandLayoutTable,
+  BrandTable,
   type DbExecutor,
   type HomePickupPrivacyMode,
   type KitchenType,
   type MenuSelectionMode,
   type OperationalStatus,
   PaymentConfigTable,
-  RestaurantBranchTable,
-  RestaurantLayoutTable,
-  RestaurantTable,
   sqlInsert,
   sqlSelect,
   sqlUpdate,
@@ -51,7 +51,7 @@ export const RESERVED_BRAND_HANDLES = new Set([
 export interface RegisterBrandCommand
   extends Command<
     Result<{
-      restaurantId: string;
+      brandId: string;
       brandHandle: string;
       branchId: string;
       branchKey: string;
@@ -93,7 +93,7 @@ export class RegisterBrandHandler
     CommandHandler<
       RegisterBrandCommand,
       Result<{
-        restaurantId: string;
+        brandId: string;
         brandHandle: string;
         branchId: string;
         branchKey: string;
@@ -120,17 +120,16 @@ export class RegisterBrandHandler
     branchKey: string,
     plan: ReturnType<typeof resolveTenantBootstrapPlan>,
   ): Promise<{
-    restaurantId: string;
+    brandId: string;
     branchId: string;
   }> {
-    const rCols = RestaurantTable.cols;
-    const restIns = sqlInsert(RestaurantTable)
+    const rCols = BrandTable.cols;
+    const brandIns = sqlInsert(BrandTable)
       .values({
         name: cmd.brandName.trim(),
         handle: cleanHandle,
         logoUrl: cmd.logoUrl ?? null,
         description: cmd.description ?? null,
-        postcodeSector: cmd.postcodeSector.trim().toUpperCase(),
         isActiveOverride: true,
         createdBy: this.request.actorId,
         updatedBy: this.request.actorId,
@@ -139,18 +138,18 @@ export class RegisterBrandHandler
         rCols.id,
       ])
       .compile();
-    const restaurantRow = await tx.queryOne(restIns);
-    const restaurantId = restaurantRow?.id;
-    if (!restaurantId) throw new Error('Failed to insert Restaurant');
+    const brandRow = await tx.queryOne(brandIns);
+    const brandId = brandRow?.id;
+    if (!brandId) throw new Error('Failed to insert Brand');
 
     const supportsTakeaway = cmd.supportsTakeaway ?? plan.fulfillmentDefaults.supportsTakeaway;
     const supportsPlatformDelivery =
       cmd.supportsPlatformDelivery ?? plan.fulfillmentDefaults.supportsPlatformDelivery;
 
-    const bCols = RestaurantBranchTable.cols;
-    const branchIns = sqlInsert(RestaurantBranchTable)
+    const bCols = BrandBranchTable.cols;
+    const branchIns = sqlInsert(BrandBranchTable)
       .values({
-        restaurantId,
+        brandId,
         name: cmd.branchName.trim(),
         branchKey,
         city: cmd.city.trim(),
@@ -179,16 +178,16 @@ export class RegisterBrandHandler
       .compile();
     const branchRow = await tx.queryOne(branchIns);
     const branchId = branchRow?.id;
-    if (!branchId) throw new Error('Failed to insert RestaurantBranch');
+    if (!branchId) throw new Error('Failed to insert BrandBranch');
     return {
-      restaurantId,
+      brandId,
       branchId,
     };
   }
 
   async execute(cmd: RegisterBrandCommand): Promise<
     Result<{
-      restaurantId: string;
+      brandId: string;
       brandHandle: string;
       branchId: string;
       branchKey: string;
@@ -209,8 +208,8 @@ export class RegisterBrandHandler
     const cityKey = slugifyKey(cmd.city);
     const branchKey = slugifyKey(cmd.branchKey ?? cmd.branchName);
 
-    const rCols = RestaurantTable.cols;
-    const dupQ = sqlSelect(RestaurantTable)
+    const rCols = BrandTable.cols;
+    const dupQ = sqlSelect(BrandTable)
       .select([
         rCols.id,
       ])
@@ -231,8 +230,9 @@ export class RegisterBrandHandler
       isMultiBranchEnterprise: cmd.isMultiBranchEnterprise,
     });
 
-    // Atomically persist brand, initial branch, layout, and payment config inside a short-lived UnitOfWork
-    const { restaurantId, branchId } = await this.uow.transaction(async (tx) => {
+    // Atomic UoW transaction: Brand, initial BrandBranch, BrandLayout, and PaymentConfig
+    // commit together before BrandRegistered is published to downstream bounded contexts.
+    const { brandId, branchId } = await this.uow.transaction(async (tx) => {
       const created = await this.insertBrandAndBranch(
         tx,
         cmd,
@@ -241,12 +241,10 @@ export class RegisterBrandHandler
         branchKey,
         plan,
       );
-
-      const layoutQ = sqlInsert(RestaurantLayoutTable)
+      const layoutQ = sqlInsert(BrandLayoutTable)
         .values({
-          restaurantId: created.restaurantId,
-          templateId:
-            cmd.kitchenType === 'HOME_KITCHEN' ? 'home_creator_warm_v1' : 'uk_pos_modern_v1',
+          brandId: created.brandId,
+          templateId: cmd.kitchenType === 'HOME_KITCHEN' ? 'home_creator_warm_v1' : 'pos_modern_v1',
           primaryColor: '#1E293B',
           createdBy: this.request.actorId,
           updatedBy: this.request.actorId,
@@ -256,7 +254,7 @@ export class RegisterBrandHandler
 
       const payQ = sqlInsert(PaymentConfigTable)
         .values({
-          restaurantId: created.restaurantId,
+          brandId: created.brandId,
           routingPolicy: 'CENTRAL_ESCROW',
           createdBy: this.request.actorId,
           updatedBy: this.request.actorId,
@@ -272,13 +270,13 @@ export class RegisterBrandHandler
     await this.eventBus.publish([
       {
         eventId: crypto.randomUUID(),
-        aggregateId: restaurantId,
+        aggregateId: brandId,
         aggregateType: 'BrandAggregate',
         eventType: 'BrandRegistered',
         version: 1,
         occurredAt: new Date(),
         payload: {
-          restaurantId,
+          brandId,
           brandName: cmd.brandName.trim(),
           brandHandle: cleanHandle,
           branchId,
@@ -295,13 +293,13 @@ export class RegisterBrandHandler
         metadata: {
           requestId: this.request.requestId,
           actorId: this.request.actorId,
-          restaurantId,
+          brandId,
         },
       },
     ]);
 
     return ok({
-      restaurantId,
+      brandId,
       brandHandle: cleanHandle,
       branchId,
       branchKey,
@@ -319,7 +317,7 @@ export interface CreateBrandBranchCommand
       branchKey: string;
     }>
   > {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly name: string;
   readonly branchKey?: string;
   readonly city: string;
@@ -378,14 +376,14 @@ export class CreateBrandBranchHandler
     const plan = resolveTenantBootstrapPlan({
       kitchenType: cmd.kitchenType,
     });
-    const bCols = RestaurantBranchTable.cols;
+    const bCols = BrandBranchTable.cols;
     const supportsTakeaway = cmd.supportsTakeaway ?? plan.fulfillmentDefaults.supportsTakeaway;
     const supportsPlatformDelivery =
       cmd.supportsPlatformDelivery ?? plan.fulfillmentDefaults.supportsPlatformDelivery;
 
-    const ins = sqlInsert(RestaurantBranchTable)
+    const ins = sqlInsert(BrandBranchTable)
       .values({
-        restaurantId: cmd.restaurantId,
+        brandId: cmd.brandId,
         name: cmd.name.trim(),
         branchKey,
         city: cmd.city.trim(),
@@ -424,28 +422,28 @@ export class CreateBrandBranchHandler
       branchKey: string;
     }>
   > {
-    const access = this.authz.assertRestaurantAccess(cmd.restaurantId, 'brand:branches:create');
+    const access = this.authz.assertBrandAccess(cmd.brandId, 'brand:branches:create');
     if (!access.ok) return access;
 
-    const rCols = RestaurantTable.cols;
+    const rCols = BrandTable.cols;
     const brandRow = await this.uow.queryOne(
-      sqlSelect(RestaurantTable)
+      sqlSelect(BrandTable)
         .select([
           rCols.name,
         ])
-        .whereEq(rCols.id, cmd.restaurantId)
+        .whereEq(rCols.id, cmd.brandId)
         .activeOnly()
         .compile(),
     );
 
     const cityKey = slugifyKey(cmd.city);
     const branchKey = slugifyKey(cmd.branchKey ?? cmd.name);
-    const bCols = RestaurantBranchTable.cols;
-    const dup = sqlSelect(RestaurantBranchTable)
+    const bCols = BrandBranchTable.cols;
+    const dup = sqlSelect(BrandBranchTable)
       .select([
         bCols.id,
       ])
-      .whereEq(bCols.restaurantId, cmd.restaurantId)
+      .whereEq(bCols.brandId, cmd.brandId)
       .whereEq(bCols.cityKey, cityKey)
       .whereEq(bCols.branchKey, branchKey)
       .activeOnly()
@@ -479,7 +477,7 @@ export class CreateBrandBranchHandler
         version: 1,
         occurredAt: new Date(),
         payload: {
-          restaurantId: cmd.restaurantId,
+          brandId: cmd.brandId,
           brandName: brandRow?.name ?? cmd.name.trim(),
           branchId,
           branchName: cmd.name.trim(),
@@ -489,7 +487,7 @@ export class CreateBrandBranchHandler
         metadata: {
           requestId: this.request.requestId,
           actorId: this.request.actorId,
-          restaurantId: cmd.restaurantId,
+          brandId: cmd.brandId,
         },
       },
     ]);
@@ -554,8 +552,8 @@ export class UpdateBranchOperationalStatusHandler
     );
     if (!access.ok) return access;
 
-    const bCols = RestaurantBranchTable.cols;
-    const lookup = sqlSelect(RestaurantBranchTable)
+    const bCols = BrandBranchTable.cols;
+    const lookup = sqlSelect(BrandBranchTable)
       .select([
         bCols.id,
         bCols.operationalStatus,
@@ -570,7 +568,8 @@ export class UpdateBranchOperationalStatusHandler
     }
 
     const now = new Date();
-    // Enforce 60-minute BUSY_PAUSED cooldown for branch managers; platform support admins bypass lock
+
+    // Enforce 60-minute BUSY_PAUSED cooldown lock unless overridden by a PLATFORM_STAFF admin.
     if (
       !this.authz.isPlatformAdmin() &&
       branch.operationalStatus === 'BUSY_PAUSED' &&
@@ -588,7 +587,7 @@ export class UpdateBranchOperationalStatusHandler
 
     const lockedUntil =
       cmd.operationalStatus === 'BUSY_PAUSED' ? new Date(now.getTime() + 60 * 60 * 1000) : null;
-    const upd = sqlUpdate(RestaurantBranchTable)
+    const upd = sqlUpdate(BrandBranchTable)
       .set({
         operationalStatus: cmd.operationalStatus,
         statusLockedUntil: lockedUntil,
@@ -654,11 +653,10 @@ export class UpdateBranchSettingsHandler
   async execute(cmd: UpdateBranchSettingsCommand): Promise<Result<void>> {
     const access = this.authz.assertBranchAccess(cmd.branchId, 'branch:settings:manage');
     if (!access.ok) return access;
-
-    const bCols = RestaurantBranchTable.cols;
-    const sel = sqlSelect(RestaurantBranchTable)
+    const bCols = BrandBranchTable.cols;
+    const sel = sqlSelect(BrandBranchTable)
       .select([
-        bCols.restaurantId,
+        bCols.brandId,
       ])
       .whereEq(bCols.id, cmd.branchId)
       .activeOnly()
@@ -668,7 +666,7 @@ export class UpdateBranchSettingsHandler
       return err(new DomainError('BRANCH_NOT_FOUND', 'Branch not found.', 404));
     }
 
-    const upd = sqlUpdate(RestaurantBranchTable)
+    const upd = sqlUpdate(BrandBranchTable)
       .set({
         county: cmd.county !== undefined ? (cmd.county?.trim() ?? null) : undefined,
         servesOnline: cmd.servesOnline,
@@ -703,14 +701,14 @@ export class UpdateBranchSettingsHandler
           version: 1,
           occurredAt: new Date(),
           payload: {
-            restaurantId: branch.restaurantId,
+            brandId: branch.brandId,
             branchId: cmd.branchId,
             menuSelectionMode: cmd.menuSelectionMode,
           } satisfies BranchSettingsUpdatedPayload,
           metadata: {
             requestId: this.request.requestId,
             actorId: this.request.actorId,
-            restaurantId: branch.restaurantId,
+            brandId: branch.brandId,
           },
         },
       ]);
@@ -741,9 +739,8 @@ export class ReviewTakeawayWhitelistHandler
   async execute(cmd: ReviewTakeawayWhitelistCommand): Promise<Result<void>> {
     const access = this.authz.assertBranchAccess(cmd.branchId, 'branch:whitelist:manage');
     if (!access.ok) return access;
-
-    const bCols = RestaurantBranchTable.cols;
-    const sel = sqlSelect(RestaurantBranchTable)
+    const bCols = BrandBranchTable.cols;
+    const sel = sqlSelect(BrandBranchTable)
       .select([
         bCols.id,
         bCols.approvedTakeawayUserIds,
@@ -764,8 +761,7 @@ export class ReviewTakeawayWhitelistHandler
       userId: cmd.customerUserId,
       status: cmd.decision,
     });
-
-    const upd = sqlUpdate(RestaurantBranchTable)
+    const upd = sqlUpdate(BrandBranchTable)
       .set({
         approvedTakeawayUserIds: JSON.stringify(filtered) as unknown as Record<string, unknown>,
       })

@@ -5,7 +5,7 @@ import type { SupportTicketRecord } from '@/support/domain/support-ticket';
 import type { SupportTicketRepository } from '@/support/infrastructure/support-ticket-repository';
 
 export interface ListBrandSupportTicketsQuery extends Query<readonly SupportTicketRecord[]> {
-  readonly restaurantId: string;
+  readonly brandId: string;
 }
 
 export class ListBrandSupportTicketsHandler
@@ -20,11 +20,11 @@ export class ListBrandSupportTicketsHandler
   }
 
   async execute(query: ListBrandSupportTicketsQuery): Promise<readonly SupportTicketRecord[]> {
-    const access = this.authz.assertRestaurantAccess(query.restaurantId, 'brand:support:authorize');
+    const access = this.authz.assertBrandAccess(query.brandId, 'brand:support:authorize');
     if (!access.ok) {
       throw new DomainError(access.error.code, access.error.message, 403);
     }
 
-    return this.repo.listTicketsForRestaurant(query.restaurantId);
+    return this.repo.listTicketsForBrand(query.brandId);
   }
 }

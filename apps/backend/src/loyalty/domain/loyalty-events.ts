@@ -21,7 +21,7 @@ export interface PointsHeldPayload {
   readonly holderType: LoyaltyHolderType;
   readonly holderId: string;
   readonly issuerScope: LoyaltyIssuerScope;
-  readonly issuerMerchantId: string | null;
+  readonly issuerBrandId: string | null;
   readonly orderId: string;
   readonly pointsHeld: number;
 }
@@ -37,7 +37,7 @@ export interface PointsRedeemedPayload {
   readonly holderType: LoyaltyHolderType;
   readonly holderId: string;
   readonly issuerScope: LoyaltyIssuerScope;
-  readonly issuerMerchantId: string | null;
+  readonly issuerBrandId: string | null;
   readonly orderId: string | null;
   readonly pointsRedeemed: number;
 }
@@ -46,7 +46,7 @@ export interface PointsAccruedPendingPayload {
   readonly holderType: LoyaltyHolderType;
   readonly holderId: string;
   readonly issuerScope: LoyaltyIssuerScope;
-  readonly issuerMerchantId: string | null;
+  readonly issuerBrandId: string | null;
   readonly orderId: string | null;
   readonly sourceType: string;
   readonly pointsEarned: number;
@@ -65,7 +65,7 @@ export interface LoyaltyHoldConfirmedPayload {
   readonly orderId: string;
   readonly userId: string;
   readonly pointsHeld: number;
-  readonly discountGbp: string;
+  readonly discount: string;
   readonly issuerScope: LoyaltyIssuerScope;
 }
 
@@ -78,9 +78,9 @@ export interface LoyaltyHoldFailedPayload {
 
 export interface MerchantLoyaltyOffsetAppliedPayload {
   readonly settlementId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly pointsRedeemed: number;
-  readonly offsetGbp: string;
+  readonly offset: string;
   readonly markPaidReference?: string;
 }
 

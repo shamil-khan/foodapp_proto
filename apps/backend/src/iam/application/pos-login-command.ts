@@ -1,12 +1,11 @@
 import * as crypto from 'node:crypto';
 import {
-  RestaurantBranchTable,
-  RestaurantStaffTable,
-  RestaurantTable,
+  BrandBranchTable,
+  BrandStaffTable,
+  BrandTable,
   StaffBranchAssignmentTable,
   StaffRoleTable,
   sqlSelect,
-  type TenantRole,
   type UnitOfWork,
 } from '@foodapp/db';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
@@ -49,22 +48,21 @@ export class LoginPosStaffHandler
   }
 
   private async resolveAuthenticatedStaff(
-    restaurantId: string,
+    brandId: string,
     rawIdentifier: string,
     password: string,
   ) {
-    const sCols = RestaurantStaffTable.cols;
-    const staffBuilder = sqlSelect(RestaurantStaffTable)
+    const sCols = BrandStaffTable.cols;
+    const staffBuilder = sqlSelect(BrandStaffTable)
       .select([
         sCols.id,
-        sCols.restaurantId,
+        sCols.brandId,
         sCols.email,
         sCols.username,
         sCols.name,
-        sCols.role,
         sCols.passwordHash,
       ])
-      .whereEq(sCols.restaurantId, restaurantId)
+      .whereEq(sCols.brandId, brandId)
       .activeOnly();
     if (rawIdentifier.includes('@')) {
       staffBuilder.whereEq(sCols.email, rawIdentifier);
@@ -85,9 +83,9 @@ export class LoginPosStaffHandler
       return err(new DomainError('INVALID_CREDENTIALS', 'Invalid POS staff credentials.', 401));
     }
 
-    const rCols = RestaurantTable.cols;
+    const rCols = BrandTable.cols;
     const brand = await this.uow.queryOne(
-      sqlSelect(RestaurantTable)
+      sqlSelect(BrandTable)
         .select([
           rCols.id,
           rCols.handle,
@@ -136,9 +134,9 @@ export class LoginPosStaffHandler
       );
     }
 
-    const bCols = RestaurantBranchTable.cols;
+    const bCols = BrandBranchTable.cols;
     const branches = await this.uow.queryMany(
-      sqlSelect(RestaurantBranchTable)
+      sqlSelect(BrandBranchTable)
         .select([
           bCols.id,
           bCols.name,
@@ -192,7 +190,7 @@ export class LoginPosStaffHandler
           city: br.city,
           cityKey: br.cityKey,
           roleId: a.staffRoleId,
-          roleName: roleNameMap.get(a.staffRoleId) ?? staff.role,
+          roleName: roleNameMap.get(a.staffRoleId) ?? '',
           isPrimary: a.isPrimary,
         };
       })
@@ -218,12 +216,12 @@ export class LoginPosStaffHandler
 
     return ok({
       staffId: staff.id,
-      restaurantId: staff.restaurantId,
+      brandId: staff.brandId,
       brandHandle: brand.handle,
       activeBranchId: activeBranch.id,
       activeBranchKey: activeBranch.branchKey,
       roleId: activeAssignment.staffRoleId,
-      role: staff.role as TenantRole,
+      roleName: roleNameMap.get(activeAssignment.staffRoleId) ?? '',
       name: staff.name,
       email: displayEmail,
       permissions: effectivePermissions,

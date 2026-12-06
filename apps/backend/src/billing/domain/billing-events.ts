@@ -12,24 +12,24 @@ export type AccountSide = 'DEBIT' | 'CREDIT';
 export interface JournalLineSpec {
   readonly accountCode: string;
   readonly side: AccountSide;
-  readonly amountGbp: string;
+  readonly amount: string;
   readonly description: string;
 }
 
 export interface BillingSettlementRecordedPayload {
   readonly orderId: string;
   readonly branchId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly customerId?: string;
-  readonly paymentMode: PaymentChannelMode;
+  readonly paymentMethod: PaymentChannelMode;
   readonly gatewayReference?: string;
-  readonly subtotalGbp: string;
-  readonly vatGbp: string;
-  readonly deliveryFeeGbp: string;
-  readonly loyaltyDiscountGbp: string;
-  readonly commissionFeeGbp: string;
-  readonly commissionVatGbp: string;
-  readonly grossTotalGbp: string;
+  readonly subtotal: string;
+  readonly vat: string;
+  readonly deliveryFee: string;
+  readonly loyaltyDiscount: string;
+  readonly commissionFee: string;
+  readonly commissionVat: string;
+  readonly grossTotal: string;
   readonly allowLoyaltyEarn: boolean;
   readonly journalLines: readonly JournalLineSpec[];
 }
@@ -37,8 +37,8 @@ export interface BillingSettlementRecordedPayload {
 export interface BillingRefundRecordedPayload {
   readonly orderId: string;
   readonly branchId: string;
-  readonly restaurantId: string;
-  readonly refundAmountGbp: string;
+  readonly brandId: string;
+  readonly refundAmount: string;
   readonly gatewayRefundReference?: string;
   readonly reason: string;
   readonly journalLines: readonly JournalLineSpec[];
@@ -46,18 +46,18 @@ export interface BillingRefundRecordedPayload {
 
 export interface MerchantSettlementCreatedPayload {
   readonly settlementId: string;
-  readonly restaurantId: string;
-  readonly grossOnlinePayableGbp: string;
-  readonly cashCommissionReceivableGbp: string;
-  readonly loyaltyFeeOffsetGbp: string;
-  readonly commissionVatGbp: string;
-  readonly netPayoutGbp: string;
+  readonly brandId: string;
+  readonly grossOnlinePayable: string;
+  readonly cashCommissionReceivable: string;
+  readonly loyaltyFeeOffset: string;
+  readonly commissionVat: string;
+  readonly netPayout: string;
 }
 
 export interface MerchantLoyaltyOffsetRequestedPayload {
   readonly settlementId: string;
-  readonly restaurantId: string;
-  readonly maxOffsetGbp: string;
+  readonly brandId: string;
+  readonly maxOffset: string;
   readonly markPaidReference?: string;
 }
 

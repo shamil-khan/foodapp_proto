@@ -5,10 +5,10 @@ import type { Query, QueryHandler } from '@/core/application/cqrs';
 import { DomainError } from '@/core/domain/result';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
 
-export interface RestaurantBillingSummaryDto {
-  readonly restaurantId: string;
-  readonly unsettledOnlinePayableGbp: string;
-  readonly unsettledCashReceivableGbp: string;
+export interface BrandBillingSummaryDto {
+  readonly brandId: string;
+  readonly unsettledOnlinePayable: string;
+  readonly unsettledCashReceivable: string;
   readonly recentJournalLines: {
     readonly id: string;
     readonly orderId: string | null;
@@ -20,21 +20,21 @@ export interface RestaurantBillingSummaryDto {
   }[];
   readonly settlements: {
     readonly id: string;
-    readonly grossOnlinePayableGbp: string;
-    readonly cashCommissionReceivableGbp: string;
-    readonly loyaltyFeeOffsetGbp: string;
-    readonly netPayoutGbp: string;
+    readonly grossOnlinePayable: string;
+    readonly cashCommissionReceivable: string;
+    readonly loyaltyFeeOffset: string;
+    readonly netPayout: string;
     readonly status: string;
     readonly payoutReference: string | null;
   }[];
 }
 
-export interface GetRestaurantBillingQuery extends Query<RestaurantBillingSummaryDto> {
-  readonly restaurantId: string;
+export interface GetBrandBillingQuery extends Query<BrandBillingSummaryDto> {
+  readonly brandId: string;
 }
 
-export class GetRestaurantBillingHandler
-  implements QueryHandler<GetRestaurantBillingQuery, RestaurantBillingSummaryDto>
+export class GetBrandBillingHandler
+  implements QueryHandler<GetBrandBillingQuery, BrandBillingSummaryDto>
 {
   private readonly readRepo: ReadRepository;
   private readonly repo: BillingRepository;
@@ -46,15 +46,15 @@ export class GetRestaurantBillingHandler
     this.authz = authz;
   }
 
-  async execute(query: GetRestaurantBillingQuery): Promise<RestaurantBillingSummaryDto> {
+  async execute(query: GetBrandBillingQuery): Promise<BrandBillingSummaryDto> {
     if (!this.authz.isPlatformAdmin()) {
-      const access = this.authz.assertRestaurantAccess(query.restaurantId, 'ledger:read');
+      const access = this.authz.assertBrandAccess(query.brandId, 'ledger:read');
       if (!access.ok) {
         throw new DomainError(access.error.code, access.error.message, 403);
       }
     }
 
-    const state = await this.repo.loadRestaurantLedgerState(query.restaurantId);
+    const state = await this.repo.loadBrandLedgerState(query.brandId);
     const fCols = FinancialLedgerTable.cols;
     const jQ = sqlSelect(FinancialLedgerTable)
       .select([
@@ -66,7 +66,7 @@ export class GetRestaurantBillingHandler
         fCols.description,
         fCols.createdAt,
       ])
-      .whereEq(fCols.restaurantId, query.restaurantId)
+      .whereEq(fCols.brandId, query.brandId)
       .activeOnly()
       .orderBy(fCols.createdAt, 'DESC')
       .take(50)
@@ -74,7 +74,7 @@ export class GetRestaurantBillingHandler
 
     const mCols = MerchantSettlementTable.cols;
     const sQ = sqlSelect(MerchantSettlementTable)
-      .whereEq(mCols.restaurantId, query.restaurantId)
+      .whereEq(mCols.brandId, query.brandId)
       .activeOnly()
       .orderBy(mCols.createdAt, 'DESC')
       .take(20)
@@ -86,9 +86,9 @@ export class GetRestaurantBillingHandler
     ]);
 
     return {
-      restaurantId: query.restaurantId,
-      unsettledOnlinePayableGbp: state.merchantPayableGbp,
-      unsettledCashReceivableGbp: state.cashCommissionReceivableGbp,
+      brandId: query.brandId,
+      unsettledOnlinePayable: state.merchantPayable,
+      unsettledCashReceivable: state.cashCommissionReceivable,
       recentJournalLines: jRows.map((r) => {
         const isDebit = Number.parseFloat(r.debitAmount) > 0;
         return {
@@ -103,10 +103,10 @@ export class GetRestaurantBillingHandler
       }),
       settlements: sRows.map((s) => ({
         id: s.id,
-        grossOnlinePayableGbp: s.grossOnlinePayableGbp,
-        cashCommissionReceivableGbp: s.cashCommissionReceivableGbp,
-        loyaltyFeeOffsetGbp: s.loyaltyFeeOffsetGbp,
-        netPayoutGbp: s.netPayoutGbp,
+        grossOnlinePayable: s.grossOnlinePayable,
+        cashCommissionReceivable: s.cashCommissionReceivable,
+        loyaltyFeeOffset: s.loyaltyFeeOffset,
+        netPayout: s.netPayout,
         status: s.status,
         payoutReference: s.payoutReference,
       })),

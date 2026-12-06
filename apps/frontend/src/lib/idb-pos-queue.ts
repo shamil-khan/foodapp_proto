@@ -4,14 +4,14 @@ import type { OrderLineInput } from '@/api/models.generated';
 export interface OfflinePosOrderRecord {
   clientOrderId: string;
   branchId: string;
-  restaurantId: string;
+  brandId: string;
   posTerminalId: string;
   posReceiptNumber: string;
   occurredAt: string;
   orderSource: 'DINE_IN' | 'TAKEAWAY' | 'ONLINE_DELIVERY' | 'POS';
   paymentMethod: 'CASH' | 'COD' | 'CARD_TERMINAL' | 'ONLINE_GATEWAY' | 'LOYALTY_POINTS';
-  tipAmountGbp: number;
-  totalEstimateGbp: number;
+  tipAmount: number;
+  totalEstimate: number;
   items: OrderLineInput[];
   syncStatus: 'PENDING' | 'SYNCED' | 'FAILED';
   lastError?: string;
@@ -103,6 +103,7 @@ export const posOfflineStore = {
     }
     await tx.done;
   },
+
   async markOrderFailed(clientOrderId: string, errorMessage: string): Promise<void> {
     const db = await getPosDb();
     const existing = await db.get('offline_pos_orders', clientOrderId);

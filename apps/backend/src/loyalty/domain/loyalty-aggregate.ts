@@ -16,7 +16,7 @@ export interface LoyaltyWalletState {
   holderType: LoyaltyHolderType;
   holderId: string;
   issuerScope: LoyaltyIssuerScope;
-  issuerMerchantId: string | null;
+  issuerBrandId: string | null;
   availablePoints: number;
   heldPoints: number;
   pendingMaturationPoints: number;
@@ -26,7 +26,7 @@ const INITIAL_WALLET_STATE: LoyaltyWalletState = {
   holderType: 'CUSTOMER',
   holderId: '',
   issuerScope: 'PLATFORM',
-  issuerMerchantId: null,
+  issuerBrandId: null,
   availablePoints: 0,
   heldPoints: 0,
   pendingMaturationPoints: 0,
@@ -92,7 +92,7 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
         holderType: this.state.holderType,
         holderId: this.state.holderId,
         issuerScope: this.state.issuerScope,
-        issuerMerchantId: this.state.issuerMerchantId,
+        issuerBrandId: this.state.issuerBrandId,
         orderId: params.orderId,
         pointsHeld: params.pointsToHold,
       },
@@ -113,7 +113,7 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
         holderType: this.state.holderType,
         holderId: this.state.holderId,
         issuerScope: this.state.issuerScope,
-        issuerMerchantId: this.state.issuerMerchantId,
+        issuerBrandId: this.state.issuerBrandId,
         orderId,
         pointsRedeemed: pointsHeld,
       },
@@ -159,7 +159,7 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
         holderType: this.state.holderType,
         holderId: this.state.holderId,
         issuerScope: this.state.issuerScope,
-        issuerMerchantId: this.state.issuerMerchantId,
+        issuerBrandId: this.state.issuerBrandId,
         orderId: params.orderId,
         sourceType: params.sourceType,
         pointsEarned: params.pointsEarned,

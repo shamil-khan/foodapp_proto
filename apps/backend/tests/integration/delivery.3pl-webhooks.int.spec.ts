@@ -5,7 +5,7 @@ import { rootContainer } from '@/container';
 import { AppLogger } from '@/logger';
 
 describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot Audit', () => {
-  const restaurantId = 'a0000000-0000-4000-8000-000000000003';
+  const brandId = 'a0000000-0000-4000-8000-000000000003';
   const branchId = 'b0000000-0000-4000-8000-000000000003';
   const menuItemId = 'e0000000-0000-4000-8000-000000000003';
   const customerId = '11111111-1111-4111-8111-111111111111';
@@ -35,7 +35,7 @@ describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot A
         requestId: randomUUID(),
         actorId: leoStaffId,
         actorSource: 'POS_STAFF',
-        restaurantId,
+        brandId,
         branchId,
         permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
       },
@@ -51,7 +51,7 @@ describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot A
       }>('CheckoutOrder', {
         branchId,
         orderSource: 'ONLINE_DELIVERY',
-        paymentMode: 'ONLINE_GATEWAY',
+        paymentMethod: 'ONLINE_GATEWAY',
         paymentToken: 'tok_visa_approved',
         items: [
           {

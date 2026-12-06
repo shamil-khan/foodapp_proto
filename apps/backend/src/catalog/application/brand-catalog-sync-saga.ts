@@ -112,7 +112,7 @@ export class BranchCatalogSyncSaga {
   public register(eventBus: EventBus): void {
     eventBus.subscribe('BranchCreated', async (event) => {
       const p = event.payload as {
-        readonly restaurantId: string;
+        readonly brandId: string;
         readonly brandName: string;
         readonly branchId: string;
         readonly branchName: string;
@@ -137,7 +137,7 @@ export class BranchCatalogSyncSaga {
             const ins = sqlInsert(CatalogBranchProjectionTable)
               .values({
                 branchId: p.branchId,
-                restaurantId: p.restaurantId,
+                brandId: p.brandId,
                 brandName: p.brandName,
                 branchName: p.branchName,
                 postcodeSector: p.postcodeSector,

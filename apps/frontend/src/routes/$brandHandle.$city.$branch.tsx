@@ -17,7 +17,7 @@ import { customerPreferencesStore } from '@/lib/idb-customer-store';
 
 interface BranchMenuSnapshot {
   branchId: string;
-  restaurantName: string;
+  brandName: string;
   branchName: string;
   categories: Array<{
     id: string;
@@ -145,6 +145,7 @@ function BranchStorefrontMenuPage() {
       });
     },
   });
+
   const updateItemQty = async (
     item: {
       id: string;
@@ -171,7 +172,6 @@ function BranchStorefrontMenuPage() {
     });
     syncCartMutation.mutate();
   };
-
   return (
     <CustomerShell>
       <div className='space-y-6 pb-20'>

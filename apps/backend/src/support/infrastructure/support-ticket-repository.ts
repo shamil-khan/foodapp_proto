@@ -26,7 +26,7 @@ function mapRowToTicketRecord(
 ): SupportTicketRecord {
   return {
     id: String(row.id),
-    restaurantId: String(row.restaurantId),
+    brandId: String(row.brandId),
     branchId: row.branchId ? String(row.branchId) : null,
     requestedByStaffId: String(row.requestedByStaffId),
     approvedByStaffId: row.approvedByStaffId ? String(row.approvedByStaffId) : null,
@@ -50,7 +50,7 @@ export class SupportTicketRepository extends ScopedRepository implements Support
   }
 
   async createApprovedTicket(params: {
-    readonly restaurantId: string;
+    readonly brandId: string;
     readonly branchId: string | null;
     readonly requestedByStaffId: string;
     readonly approvedByStaffId: string;
@@ -65,12 +65,12 @@ export class SupportTicketRepository extends ScopedRepository implements Support
   }): Promise<{
     readonly id: string;
   }> {
-    this.resolveRestaurantScope(params.restaurantId);
+    this.resolveBrandScope(params.brandId);
 
     const tCols = SupportTicketTable.cols;
     const ins = sqlInsert(SupportTicketTable)
       .values({
-        restaurantId: params.restaurantId,
+        brandId: params.brandId,
         branchId: params.branchId,
         requestedByStaffId: params.requestedByStaffId,
         approvedByStaffId: params.approvedByStaffId,
@@ -111,12 +111,12 @@ export class SupportTicketRepository extends ScopedRepository implements Support
       : null;
   }
 
-  async listTicketsForRestaurant(restaurantId: string): Promise<readonly SupportTicketRecord[]> {
-    this.resolveRestaurantScope(restaurantId);
+  async listTicketsForBrand(brandId: string): Promise<readonly SupportTicketRecord[]> {
+    this.resolveBrandScope(brandId);
 
     const tCols = SupportTicketTable.cols;
     const q = sqlSelect(SupportTicketTable)
-      .whereEq(tCols.restaurantId, restaurantId)
+      .whereEq(tCols.brandId, brandId)
       .activeOnly()
       .orderBy(tCols.createdAt, 'DESC')
       .take(50)
@@ -166,7 +166,7 @@ export class SupportTicketRepository extends ScopedRepository implements Support
       ticket,
       platformUserId: input.platformUserId,
       requiredScope: input.requiredScope,
-      expectedRestaurantId: input.expectedRestaurantId,
+      expectedBrandId: input.expectedBrandId,
       expectedBranchId: input.expectedBranchId,
     });
     if (!decision.ok) {
@@ -176,7 +176,7 @@ export class SupportTicketRepository extends ScopedRepository implements Support
     const auditIns = sqlInsert(SupportTicketAuditLogTable)
       .values({
         ticketId: ticket.id,
-        restaurantId: ticket.restaurantId,
+        brandId: ticket.brandId,
         branchId: ticket.branchId,
         platformUserId: input.platformUserId,
         scopePermission: ticket.scopePermission,

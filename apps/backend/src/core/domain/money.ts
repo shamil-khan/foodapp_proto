@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 
-// Configure global arbitrary-precision financial standard for UK GBP (£)
+// Configure global decimal.js precision & accounting ROUND_HALF_UP standard
 Decimal.set({
   precision: 20,
   rounding: Decimal.ROUND_HALF_UP,
@@ -12,12 +12,12 @@ export function money(value: MoneyInput): Decimal {
   return new Decimal(value);
 }
 
-export function roundGbp(value: MoneyInput): Decimal {
+export function roundMoney(value: MoneyInput): Decimal {
   return new Decimal(value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
 }
 
-export function formatGbp(value: MoneyInput): string {
-  return roundGbp(value).toFixed(2);
+export function formatMoney(value: MoneyInput): string {
+  return roundMoney(value).toFixed(2);
 }
 
 export interface LineVatInput {
@@ -34,8 +34,8 @@ export interface LineVatAllocation {
 }
 
 /**
- * Calculates exact UK VAT per line using ROUND_HALF_UP and deterministically allocates
- * any £0.01 rounding remainder to the largest net line item.
+ * Computes line-by-line VAT and deterministically allocates any minor-unit (0.01)
+ * rounding remainder to the largest net line item so sum(lineVat) === round(sum(unroundedVat)).
  */
 export function allocateLineVatWithRemainder(lines: readonly LineVatInput[]): {
   readonly lines: LineVatAllocation[];
@@ -44,7 +44,7 @@ export function allocateLineVatWithRemainder(lines: readonly LineVatInput[]): {
   readonly totalGross: Decimal;
 } {
   if (lines.length === 0) {
-    const zero = roundGbp(0);
+    const zero = roundMoney(0);
     return {
       lines: [],
       totalNet: zero,
@@ -58,14 +58,14 @@ export function allocateLineVatWithRemainder(lines: readonly LineVatInput[]): {
   let largestIdx = 0;
 
   const computed = lines.map((line, idx) => {
-    const net = roundGbp(line.netAmount);
-    const largestNet = roundGbp(lines[largestIdx]?.netAmount ?? 0);
+    const net = roundMoney(line.netAmount);
+    const largestNet = roundMoney(lines[largestIdx]?.netAmount ?? 0);
     if (net.gt(largestNet)) {
       largestIdx = idx;
     }
     const rate = new Decimal(line.vatRatePercent).div(100);
     const rawVat = net.mul(rate);
-    const roundedVat = roundGbp(rawVat);
+    const roundedVat = roundMoney(rawVat);
 
     unroundedVatSum = unroundedVatSum.plus(rawVat);
     roundedVatSum = roundedVatSum.plus(roundedVat);
@@ -78,12 +78,12 @@ export function allocateLineVatWithRemainder(lines: readonly LineVatInput[]): {
     };
   });
 
-  const targetVat = roundGbp(unroundedVatSum);
+  const targetVat = roundMoney(unroundedVatSum);
   const pennyDiff = targetVat.minus(roundedVatSum);
 
   if (!pennyDiff.isZero() && computed[largestIdx]) {
     const target = computed[largestIdx];
-    const adjustedVat = roundGbp(target.vatAmount.plus(pennyDiff));
+    const adjustedVat = roundMoney(target.vatAmount.plus(pennyDiff));
     computed[largestIdx] = {
       ...target,
       vatAmount: adjustedVat,
@@ -91,9 +91,9 @@ export function allocateLineVatWithRemainder(lines: readonly LineVatInput[]): {
     };
   }
 
-  const totalNet = roundGbp(computed.reduce((acc, l) => acc.plus(l.netAmount), new Decimal(0)));
-  const totalVat = roundGbp(computed.reduce((acc, l) => acc.plus(l.vatAmount), new Decimal(0)));
-  const totalGross = roundGbp(totalNet.plus(totalVat));
+  const totalNet = roundMoney(computed.reduce((acc, l) => acc.plus(l.netAmount), new Decimal(0)));
+  const totalVat = roundMoney(computed.reduce((acc, l) => acc.plus(l.vatAmount), new Decimal(0)));
+  const totalGross = roundMoney(totalNet.plus(totalVat));
 
   return {
     lines: computed,

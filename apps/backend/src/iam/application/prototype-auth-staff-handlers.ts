@@ -1,15 +1,14 @@
 import * as crypto from 'node:crypto';
 import {
   AccountTable,
+  BrandBranchTable,
+  BrandStaffTable,
   CUSTOMER_PERMISSIONS,
   PLATFORM_ADMIN_PERMISSIONS,
-  RestaurantBranchTable,
-  RestaurantStaffTable,
   StaffBranchAssignmentTable,
   StaffRoleTable,
   sqlInsert,
   sqlSelect,
-  type TenantRole,
   type UnitOfWork,
   UserTable,
 } from '@foodapp/db';
@@ -36,13 +35,6 @@ function verifyPassword(plainPassword: string, storedHash: string | null): boole
     return keyBuffer.length === derivedKey.length && crypto.timingSafeEqual(keyBuffer, derivedKey);
   }
   return false;
-}
-
-function mapRoleNameToLegacyEnum(roleName: string): TenantRole {
-  if (roleName === 'OWNER' || roleName === 'BRAND_OWNER') return 'OWNER';
-  if (roleName === 'OPERATIONAL_MANAGER') return 'ADMIN';
-  if (roleName === 'BRANCH_MANAGER') return 'MANAGER';
-  return 'ORDER_TAKER';
 }
 
 export interface LoginCustomerPhoneCommand extends Command<Result<CustomerSessionClaims>> {
@@ -205,7 +197,7 @@ export interface CreatePosStaffCommand
       readonly username: string;
     }>
   > {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly name: string;
   readonly username: string;
   readonly password: string;
@@ -246,16 +238,16 @@ export class CreatePosStaffHandler
       readonly username: string;
     }>
   > {
-    const access = this.authz.assertRestaurantAccess(cmd.restaurantId, 'staff:manage');
+    const access = this.authz.assertBrandAccess(cmd.brandId, 'staff:manage');
     if (!access.ok) return access;
 
     const cleanUsername = cmd.username.trim().toLowerCase();
-    const sCols = RestaurantStaffTable.cols;
-    const dupQ = sqlSelect(RestaurantStaffTable)
+    const sCols = BrandStaffTable.cols;
+    const dupQ = sqlSelect(BrandStaffTable)
       .select([
         sCols.id,
       ])
-      .whereEq(sCols.restaurantId, cmd.restaurantId)
+      .whereEq(sCols.brandId, cmd.brandId)
       .whereEq(sCols.username, cleanUsername)
       .activeOnly()
       .compile();
@@ -265,13 +257,13 @@ export class CreatePosStaffHandler
       );
     }
 
-    const bCols = RestaurantBranchTable.cols;
-    const bQ = sqlSelect(RestaurantBranchTable)
+    const bCols = BrandBranchTable.cols;
+    const bQ = sqlSelect(BrandBranchTable)
       .select([
         bCols.id,
       ])
       .whereEq(bCols.id, cmd.branchId)
-      .whereEq(bCols.restaurantId, cmd.restaurantId)
+      .whereEq(bCols.brandId, cmd.brandId)
       .activeOnly()
       .compile();
     if (!(await this.uow.exists(bQ))) {
@@ -284,14 +276,14 @@ export class CreatePosStaffHandler
     const rQ = sqlSelect(StaffRoleTable)
       .select([
         rCols.id,
-        rCols.restaurantId,
+        rCols.brandId,
         rCols.name,
       ])
       .whereEq(rCols.id, cmd.roleId)
       .activeOnly()
       .compile();
     const targetRole = await this.uow.queryOne(rQ);
-    if (targetRole?.restaurantId !== cmd.restaurantId) {
+    if (targetRole?.brandId !== cmd.brandId) {
       return err(new DomainError('ROLE_NOT_FOUND', 'Role not found in this brand.', 404));
     }
 
@@ -300,14 +292,13 @@ export class CreatePosStaffHandler
     if (!delegateCheck.ok) return delegateCheck;
 
     const staffId = await this.uow.transaction(async (tx) => {
-      const insStaff = sqlInsert(RestaurantStaffTable)
+      const insStaff = sqlInsert(BrandStaffTable)
         .values({
-          restaurantId: cmd.restaurantId,
+          brandId: cmd.brandId,
           email: null,
           username: cleanUsername,
           passwordHash: hashPassword(cmd.password),
           name: cmd.name.trim(),
-          role: mapRoleNameToLegacyEnum(targetRole.name),
           roleId: targetRole.id,
           createdBy: this.request.actorId,
           updatedBy: this.request.actorId,
@@ -318,7 +309,7 @@ export class CreatePosStaffHandler
         .compile();
       const row = await tx.queryOne(insStaff);
       const newStaffId = row?.id;
-      if (!newStaffId) throw new Error('Failed to insert RestaurantStaff');
+      if (!newStaffId) throw new Error('Failed to insert BrandStaff');
 
       const insAssign = sqlInsert(StaffBranchAssignmentTable)
         .values({
@@ -347,7 +338,6 @@ export interface BrandStaffItemDto {
   username: string | null;
   email: string | null;
   phoneNumber: string | null;
-  role: string;
   roleId: string | null;
   assignments: Array<{
     branchId: string;
@@ -357,7 +347,7 @@ export interface BrandStaffItemDto {
 }
 
 export interface ListPosStaffQuery extends Query<BrandStaffItemDto[]> {
-  readonly restaurantId: string;
+  readonly brandId: string;
 }
 
 export class ListPosStaffHandler implements QueryHandler<ListPosStaffQuery, BrandStaffItemDto[]> {
@@ -370,23 +360,22 @@ export class ListPosStaffHandler implements QueryHandler<ListPosStaffQuery, Bran
   }
 
   async execute(query: ListPosStaffQuery): Promise<BrandStaffItemDto[]> {
-    const access = this.authz.assertRestaurantAccess(query.restaurantId, 'staff:manage');
+    const access = this.authz.assertBrandAccess(query.brandId, 'staff:manage');
     if (!access.ok) {
       throw new DomainError(access.error.code, access.error.message, 403);
     }
 
-    const sCols = RestaurantStaffTable.cols;
-    const sQ = sqlSelect(RestaurantStaffTable)
+    const sCols = BrandStaffTable.cols;
+    const sQ = sqlSelect(BrandStaffTable)
       .select([
         sCols.id,
         sCols.name,
         sCols.username,
         sCols.email,
         sCols.phoneNumber,
-        sCols.role,
         sCols.roleId,
       ])
-      .whereEq(sCols.restaurantId, query.restaurantId)
+      .whereEq(sCols.brandId, query.brandId)
       .activeOnly()
       .orderBy(sCols.name, 'ASC')
       .compile();
@@ -432,7 +421,6 @@ export class ListPosStaffHandler implements QueryHandler<ListPosStaffQuery, Bran
       username: s.username,
       email: s.email,
       phoneNumber: s.phoneNumber,
-      role: s.role,
       roleId: s.roleId,
       assignments: assignByStaff.get(s.id) ?? [],
     }));

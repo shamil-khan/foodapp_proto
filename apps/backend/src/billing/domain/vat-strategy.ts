@@ -3,42 +3,42 @@ import {
   allocateLineVatWithRemainder,
   type LineVatAllocation,
   type LineVatInput,
-  roundGbp,
+  roundMoney,
 } from '@/core/domain/money';
 
-export interface UkVatBreakdown {
+export interface TaxBreakdown {
   readonly lines: readonly LineVatAllocation[];
-  readonly totalNetGbp: Decimal;
-  readonly totalVatGbp: Decimal;
-  readonly totalGrossGbp: Decimal;
+  readonly totalNet: Decimal;
+  readonly totalVat: Decimal;
+  readonly totalGross: Decimal;
 }
 
 export interface VatCalculationStrategy {
   readonly code: string;
-  calculateOrderVat(lines: readonly LineVatInput[]): UkVatBreakdown;
-  calculateCommissionVat(commissionNetGbp: Decimal): Decimal;
+  calculateOrderVat(lines: readonly LineVatInput[]): TaxBreakdown;
+  calculateCommissionVat(commissionNet: Decimal): Decimal;
 }
 
 /**
- * UK Disclosed Agent VAT Strategy:
- * - Food lines use per-item UK VAT rate (20% standard hot/dine-in vs 0% zero-rated cold takeaway).
- * - Platform commission attracts 20% UK Standard Rate VAT.
+ * Sample Disclosed Agent VAT Strategy (e.g., 20% standard / 0% zero-rated):
+ * - Food lines carry item-specific VAT rates (rates vary per country/jurisdiction).
+ * - Platform commission invoices carry standard commission VAT.
  */
-export class UkStandardVatStrategy implements VatCalculationStrategy {
-  public readonly code = 'UK_STANDARD_20';
+export class StandardVatStrategy implements VatCalculationStrategy {
+  public readonly code = 'STANDARD_VAT_20';
   private static readonly COMMISSION_VAT_RATE = new Decimal('0.20');
 
-  calculateOrderVat(lines: readonly LineVatInput[]): UkVatBreakdown {
+  calculateOrderVat(lines: readonly LineVatInput[]): TaxBreakdown {
     const allocated = allocateLineVatWithRemainder(lines);
     return {
       lines: allocated.lines,
-      totalNetGbp: allocated.totalNet,
-      totalVatGbp: allocated.totalVat,
-      totalGrossGbp: allocated.totalGross,
+      totalNet: allocated.totalNet,
+      totalVat: allocated.totalVat,
+      totalGross: allocated.totalGross,
     };
   }
 
-  calculateCommissionVat(commissionNetGbp: Decimal): Decimal {
-    return roundGbp(commissionNetGbp.mul(UkStandardVatStrategy.COMMISSION_VAT_RATE));
+  calculateCommissionVat(commissionNet: Decimal): Decimal {
+    return roundMoney(commissionNet.mul(StandardVatStrategy.COMMISSION_VAT_RATE));
   }
 }

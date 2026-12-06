@@ -19,7 +19,6 @@ export interface PlacePosOrderCommand
       readonly kdsTickets: KdsTicketOutput;
     }>
   > {
-  readonly restaurantId?: string;
   readonly diningTableId?: string;
   readonly customerId?: string;
   readonly orderSource: OrderChannel;
@@ -77,19 +76,19 @@ export class PlacePosOrderHandler
       orderId,
       {
         branchId: branch.id,
-        restaurantId: branch.restaurantId,
+        brandId: branch.brandId,
         customerId: cmd.customerId,
         diningTableId: cmd.diningTableId,
         orderSource: cmd.orderSource,
         stateMachineCode: branch.stateMachineCode,
-        paymentMode: 'CARD_TERMINAL',
+        paymentMethod: 'CARD_TERMINAL',
         requiresOnlineCapture: false,
         lines: hydrated.value,
       },
       {
         requestId: this.request.requestId,
         actorId: this.request.actorId,
-        restaurantId: branch.restaurantId,
+        brandId: branch.brandId,
       },
     );
     if (!aggRes.ok) return aggRes;
@@ -198,7 +197,7 @@ export class TransitionOrderStatusHandler
       branchId: branch.id,
       branchPostcodeSector: branch.postcodeSector,
       dropoffPostcodeSector: branch.postcodeSector,
-      dropoffAddress: 'Customer Verified Address, UK',
+      dropoffAddress: 'Customer Verified Address',
       customerName: 'Storefront Customer',
       customerPhone: '+447700900001',
     });
@@ -236,7 +235,7 @@ export class TransitionOrderStatusHandler
       {
         requestId: this.request.requestId,
         actorId: this.request.actorId,
-        restaurantId: order.snapshot.restaurantId,
+        brandId: order.snapshot.brandId,
       },
     );
     if (!res.ok) return res;
@@ -280,14 +279,14 @@ export class SettlePosOrderHandler implements CommandHandler<SettlePosOrderComma
 
     const settleRes = order.settleBill(
       {
-        paymentMode: cmd.paymentMethod,
-        tipAmountGbp: new Decimal(cmd.tipAmount ?? 0),
+        paymentMethod: cmd.paymentMethod,
+        tipAmount: new Decimal(cmd.tipAmount ?? 0),
         expectedRowVersion: cmd.expectedRowVersion,
       },
       {
         requestId: this.request.requestId,
         actorId: this.request.actorId,
-        restaurantId: order.snapshot.restaurantId,
+        brandId: order.snapshot.brandId,
       },
     );
     if (!settleRes.ok) return settleRes;

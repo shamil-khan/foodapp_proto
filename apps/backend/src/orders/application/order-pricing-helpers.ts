@@ -1,17 +1,17 @@
 import * as crypto from 'node:crypto';
 import {
   BranchMenuOverrideTable,
+  BrandBranchTable,
   CategoryTable,
   type DbReader,
   ItemModifierTable,
   type KdsRoutingTarget,
   MenuItemTable,
   PromotionTable,
-  RestaurantBranchTable,
   sqlSelect,
 } from '@foodapp/db';
 import Decimal from 'decimal.js';
-import { formatGbp, roundGbp } from '@/core/domain/money';
+import { formatMoney, roundMoney } from '@/core/domain/money';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 import type { CartLineInput } from '@/orders/application/cart-service';
 import type { HydratedCartLineInput } from '@/orders/domain/order-aggregate';
@@ -23,7 +23,7 @@ import type {
 
 export interface BranchRuntimePolicy {
   readonly id: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly operationalStatus: string;
   readonly isActive: boolean;
   readonly supportsDineIn: boolean;
@@ -34,21 +34,21 @@ export interface BranchRuntimePolicy {
   readonly deliveryProviderCode: string | null;
   readonly postcodeSector: string;
   readonly paymentCapabilities: Record<string, string[]>;
-  readonly maxReceivableCreditLimitGbp: Decimal;
+  readonly maxReceivableCreditLimit: Decimal;
 }
 
 export async function loadBranchPolicy(
   db: DbReader,
   branchId: string,
 ): Promise<BranchRuntimePolicy | null> {
-  const bCols = RestaurantBranchTable.cols;
-  const q = sqlSelect(RestaurantBranchTable).whereEq(bCols.id, branchId).activeOnly().compile();
+  const bCols = BrandBranchTable.cols;
+  const q = sqlSelect(BrandBranchTable).whereEq(bCols.id, branchId).activeOnly().compile();
   const row = await db.queryOne(q);
   if (!row) return null;
 
   return {
     id: row.id,
-    restaurantId: row.restaurantId,
+    brandId: row.brandId,
     operationalStatus: row.operationalStatus,
     isActive: row.isActive,
     supportsDineIn: row.supportsDineIn,
@@ -59,14 +59,14 @@ export async function loadBranchPolicy(
     deliveryProviderCode: row.deliveryProviderCode,
     postcodeSector: row.postcodeSector,
     paymentCapabilities: (row.paymentCapabilities ?? {}) as Record<string, string[]>,
-    maxReceivableCreditLimitGbp: new Decimal(row.maxReceivableCreditLimitGbp ?? '500.00'),
+    maxReceivableCreditLimit: new Decimal(row.maxReceivableCreditLimit ?? '500.00'),
   };
 }
 
 export function validateChannelCapability(
   branch: BranchRuntimePolicy,
   orderSource: OrderChannel,
-  paymentMode: OrderPaymentMode,
+  paymentMethod: OrderPaymentMode,
 ): Result<void> {
   if (!branch.isActive || branch.operationalStatus !== 'OPEN') {
     return err(
@@ -94,11 +94,11 @@ export function validateChannelCapability(
 
   const capKey = orderSource === 'ONLINE_DELIVERY' ? 'DELIVERY' : orderSource;
   const allowedModes = branch.paymentCapabilities[capKey] ?? [];
-  if (allowedModes.length > 0 && !allowedModes.includes(paymentMode)) {
+  if (allowedModes.length > 0 && !allowedModes.includes(paymentMethod)) {
     return err(
       new DomainError(
         'PAYMENT_MODE_UNSUPPORTED',
-        `Payment mode ${paymentMode} is not enabled for ${orderSource} on this branch.`,
+        `Payment mode ${paymentMethod} is not enabled for ${orderSource} on this branch.`,
         400,
       ),
     );
@@ -115,7 +115,7 @@ async function resolveItemModifiers(
   {
     modifierId: string;
     name: string;
-    extraPriceGbp: Decimal;
+    extraPrice: Decimal;
   }[]
 > {
   if (!modifierIds || modifierIds.length === 0) return [];
@@ -134,7 +134,7 @@ async function resolveItemModifiers(
   return modRows.map((m) => ({
     modifierId: m.id,
     name: m.name,
-    extraPriceGbp: new Decimal(m.extraPrice),
+    extraPrice: new Decimal(m.extraPrice),
   }));
 }
 
@@ -168,13 +168,13 @@ async function hydrateSingleOrderLine(
   }
   const catQ = sqlSelect(CategoryTable)
     .select([
-      cCols.restaurantId,
+      cCols.brandId,
     ])
     .whereEq(cCols.id, menuRow.categoryId)
     .activeOnly()
     .compile();
   const catRow = await db.queryOne(catQ);
-  if (catRow?.restaurantId !== branch.restaurantId) {
+  if (catRow?.brandId !== branch.brandId) {
     return err(
       new DomainError(
         'TENANT_FORBIDDEN',
@@ -183,7 +183,6 @@ async function hydrateSingleOrderLine(
       ),
     );
   }
-
   if (menuRow.branchId !== null && menuRow.branchId !== branch.id) {
     return err(
       new DomainError(
@@ -213,7 +212,7 @@ async function hydrateSingleOrderLine(
     menuItemId: menuRow.id,
     itemName: menuRow.name,
     quantity: item.quantity,
-    unitPriceGbp: effectivePrice,
+    unitPrice: effectivePrice,
     vatRatePercent: new Decimal(menuRow.vatRate),
     allergenFlags: menuRow.allergenFlags ?? [],
     kdsTarget: menuRow.kdsTarget as KdsRoutingTarget,
@@ -256,20 +255,20 @@ export async function hydrateOrderLines(
 
 export async function evaluatePromoCode(params: {
   readonly db: DbReader;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly promoCode?: string;
   readonly grossSubtotal: Decimal;
   readonly now: Date;
 }): Promise<
   Result<{
-    readonly promoDiscountGbp: Decimal;
+    readonly promoDiscount: Decimal;
     readonly allowLoyaltyEarn: boolean;
     readonly allowLoyaltyRedeem: boolean;
   }>
 > {
   if (!params.promoCode?.trim()) {
     return ok({
-      promoDiscountGbp: new Decimal(0),
+      promoDiscount: new Decimal(0),
       allowLoyaltyEarn: true,
       allowLoyaltyRedeem: true,
     });
@@ -284,7 +283,7 @@ export async function evaluatePromoCode(params: {
   if (!promo) {
     return err(new DomainError('INVALID_PROMO', 'Promotion code not found.', 404));
   }
-  if (promo.restaurantId && promo.restaurantId !== params.restaurantId) {
+  if (promo.brandId && promo.brandId !== params.brandId) {
     return err(new DomainError('INVALID_PROMO', 'Promotion does not apply to this brand.', 403));
   }
   if (params.now < new Date(promo.startDate) || params.now > new Date(promo.endDate)) {
@@ -299,7 +298,7 @@ export async function evaluatePromoCode(params: {
     return err(
       new DomainError(
         'PROMO_MIN_SUBTOTAL',
-        `Minimum order subtotal of £${formatGbp(minSub)} required.`,
+        `Minimum order subtotal of ${formatMoney(minSub)} required.`,
         400,
       ),
     );
@@ -307,13 +306,13 @@ export async function evaluatePromoCode(params: {
 
   const val = new Decimal(promo.discountValue);
   let discount =
-    promo.discountType === 'PERCENTAGE' ? roundGbp(params.grossSubtotal.mul(val).div(100)) : val;
+    promo.discountType === 'PERCENTAGE' ? roundMoney(params.grossSubtotal.mul(val).div(100)) : val;
   if (promo.maxDiscount !== null) {
     discount = Decimal.min(discount, new Decimal(promo.maxDiscount));
   }
 
   return ok({
-    promoDiscountGbp: roundGbp(discount),
+    promoDiscount: roundMoney(discount),
     allowLoyaltyEarn: promo.allowLoyaltyEarn,
     allowLoyaltyRedeem: promo.allowLoyaltyRedeem,
   });

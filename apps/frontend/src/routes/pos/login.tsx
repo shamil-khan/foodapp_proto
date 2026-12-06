@@ -41,9 +41,9 @@ function PosLoginPage() {
         actorId: s.staffId,
         name: s.name,
         email: s.email,
-        role: s.role,
+        role: s.roleName,
         permissions: s.permissions,
-        restaurantId: s.restaurantId,
+        brandId: s.brandId,
         brandHandle: s.brandHandle,
         activeBranchId: s.activeBranchId,
         activeBranchKey: s.activeBranchKey,
@@ -52,7 +52,7 @@ function PosLoginPage() {
       });
 
       await authStore.lockTerminal({
-        restaurantId: s.restaurantId,
+        brandId: s.brandId,
         branchId: s.activeBranchId,
         brandHandle: s.brandHandle,
         mode,
@@ -69,6 +69,7 @@ function PosLoginPage() {
       });
     },
   });
+
   const handleLogin = () => {
     const cleanId = identifier.trim();
     loginMutation.mutate({

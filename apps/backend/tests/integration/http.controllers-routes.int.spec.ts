@@ -234,7 +234,6 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
     const ticketBody = (await createdTicket.json()) as {
       ticketId: string;
     };
-
     const revokedTicket = await app.request(
       `/api/pos/support-tickets/${ticketBody.ticketId}/revoke`,
       {
@@ -294,7 +293,7 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
     });
     expect(settled.status).toBe(200);
 
-    const billing = await app.request('/api/billing/restaurant', {
+    const billing = await app.request('/api/billing/merchant', {
       headers: {
         authorization: `Bearer ${ownerToken}`,
       },
@@ -309,7 +308,7 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
       },
       body: JSON.stringify({
         orderId: orderBody.orderId,
-        amountGbp: '5.00',
+        amount: '5.00',
         reason: 'Partial goodwill refund',
       }),
     });

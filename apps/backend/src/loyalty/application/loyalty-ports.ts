@@ -15,7 +15,7 @@ export class SystemClock implements ClockPort {
 
 export interface HoldCheckoutPointsInput {
   readonly userId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly orderId: string;
   readonly issuerScope: LoyaltyIssuerScope;
   readonly pointsToHold: number;
@@ -24,7 +24,7 @@ export interface HoldCheckoutPointsInput {
 
 export interface HeldPointsQuote {
   readonly pointsHeld: number;
-  readonly discountGbp: Decimal;
+  readonly discount: Decimal;
   readonly issuerScope: LoyaltyIssuerScope;
 }
 
@@ -49,20 +49,20 @@ export interface LoyaltySettlementPort {
   settleOrderLoyalty(params: {
     readonly orderId: string;
     readonly userId: string;
-    readonly restaurantId: string;
-    readonly netFoodSubtotalGbp: Decimal;
+    readonly brandId: string;
+    readonly netFoodSubtotal: Decimal;
     readonly allowLoyaltyEarn: boolean;
     readonly actorId: string;
     readonly tx?: DbExecutor;
   }): Promise<void>;
   redeemMerchantPointsForFeeOffset(params: {
-    readonly restaurantId: string;
+    readonly brandId: string;
     readonly settlementId: string;
-    readonly maxOffsetGbp: Decimal;
+    readonly maxOffset: Decimal;
     readonly actorId: string;
     readonly tx?: DbExecutor;
   }): Promise<{
     readonly pointsRedeemed: number;
-    readonly offsetGbp: Decimal;
+    readonly offset: Decimal;
   }>;
 }

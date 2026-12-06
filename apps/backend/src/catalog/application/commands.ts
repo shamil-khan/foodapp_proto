@@ -37,8 +37,8 @@ export class UpdateMenuItemPriceHandler
       return err(new DomainError('INVALID_PRICE', 'Menu item price cannot be negative.'));
     }
 
-    const ownerRestaurantId = await this.catalogRepo.getMenuItemRestaurantId(cmd.menuItemId);
-    if (!ownerRestaurantId) {
+    const ownerBrandId = await this.catalogRepo.getMenuItemBrandId(cmd.menuItemId);
+    if (!ownerBrandId) {
       return err(new DomainError('ITEM_NOT_FOUND', 'Menu item does not exist.', 404));
     }
 
@@ -80,7 +80,7 @@ export class UpdateMenuItemPriceHandler
         metadata: {
           requestId: this.request.requestId,
           actorId: this.request.actorId,
-          restaurantId: ownerRestaurantId,
+          brandId: ownerBrandId,
         },
       },
     ]);

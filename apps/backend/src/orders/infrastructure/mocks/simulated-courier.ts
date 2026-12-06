@@ -14,7 +14,7 @@ const COURIER_EVENT_MAP: Record<string, OrderStatus> = {
   DELIVERY_FAILED: 'CANCELLED',
 };
 
-export class SimulatedUkCourierAdapter implements DeliveryProviderPort {
+export class SimulatedCourierAdapter implements DeliveryProviderPort {
   public readonly providerCode: string;
 
   constructor(providerCode = 'stuart') {
@@ -36,7 +36,7 @@ export class SimulatedUkCourierAdapter implements DeliveryProviderPort {
     return {
       providerCode: this.providerCode,
       externalDeliveryId: jobId,
-      trackingUrl: `https://foodapp.co.uk{this.providerCode}/${jobId}`,
+      trackingUrl: `https://fapp.local.${this.providerCode}/${jobId}`,
       estimatedPickupMinutes: 12,
       rawResponse,
     };

@@ -1,9 +1,9 @@
--- 1. ADD UNIQUE SUBDOMAIN TO RESTAURANT (e.g., ://fapp.com, ://fapp.com)
-ALTER TABLE "Restaurant"
+-- 1. ADD UNIQUE SUBDOMAIN TO BRAND
+ALTER TABLE "Brand"
 ADD COLUMN IF NOT EXISTS "subdomain" TEXT;
 
 
-UPDATE "Restaurant"
+UPDATE "Brand"
 SET
   "subdomain" = lower(
     regexp_replace(trim("name"), '[^a-zA-Z0-9]+', '-', 'g')
@@ -12,20 +12,20 @@ WHERE
   "subdomain" IS NULL;
 
 
-ALTER TABLE "Restaurant"
+ALTER TABLE "Brand"
 ALTER COLUMN "subdomain"
 SET NOT NULL;
 
 
-ALTER TABLE "Restaurant"
-DROP CONSTRAINT IF EXISTS uq_restaurant_subdomain;
+ALTER TABLE "Brand"
+DROP CONSTRAINT IF EXISTS uq_brand_subdomain;
 
 
-ALTER TABLE "Restaurant"
-ADD CONSTRAINT uq_restaurant_subdomain UNIQUE ("subdomain");
+ALTER TABLE "Brand"
+ADD CONSTRAINT uq_brand_subdomain UNIQUE ("subdomain");
 
 
-CREATE INDEX IF NOT EXISTS idx_restaurant_subdomain_active ON "Restaurant" ("subdomain")
+CREATE INDEX IF NOT EXISTS idx_brand_subdomain_active ON "Brand" ("subdomain")
 WHERE
   "deletedAt" IS NULL;
 
@@ -33,7 +33,7 @@ WHERE
 -- 2. CREATE NORMALIZED STAFF ROLES & RIGHTS (PBAC) TABLES
 CREATE TABLE IF NOT EXISTS "StaffRole" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
-  "restaurantId" UUID NOT NULL,
+  "brandId" UUID NOT NULL,
   "name" TEXT NOT NULL,
   "description" TEXT,
   "isSystemRole" BOOLEAN NOT NULL DEFAULT FALSE,
@@ -48,17 +48,17 @@ CREATE TABLE IF NOT EXISTS "StaffRole" (
 
 
 ALTER TABLE "StaffRole"
-DROP CONSTRAINT IF EXISTS fk_staffrole_restaurant;
+DROP CONSTRAINT IF EXISTS fk_staffrole_brand;
 
 
 ALTER TABLE "StaffRole"
-ADD CONSTRAINT fk_staffrole_restaurant FOREIGN KEY ("restaurantId") REFERENCES "Restaurant" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_staffrole_brand FOREIGN KEY ("brandId") REFERENCES "Brand" ("id") ON DELETE CASCADE NOT VALID;
 
 
-ALTER TABLE "StaffRole" VALIDATE CONSTRAINT fk_staffrole_restaurant;
+ALTER TABLE "StaffRole" VALIDATE CONSTRAINT fk_staffrole_brand;
 
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_staffrole_restaurant_name_active ON "StaffRole" ("restaurantId", "name")
+CREATE UNIQUE INDEX IF NOT EXISTS uq_staffrole_brand_name_active ON "StaffRole" ("brandId", "name")
 WHERE
   "deletedAt" IS NULL;
 
@@ -103,22 +103,22 @@ WHERE
   "deletedAt" IS NULL;
 
 
--- 3. LINK RESTAURANT STAFF TO DYNAMIC STAFF ROLE ID
-ALTER TABLE "RestaurantStaff"
+-- 3. LINK BRAND STAFF TO DYNAMIC STAFF ROLE ID
+ALTER TABLE "BrandStaff"
 ADD COLUMN IF NOT EXISTS "roleId" UUID;
 
 
-ALTER TABLE "RestaurantStaff"
+ALTER TABLE "BrandStaff"
 DROP CONSTRAINT IF EXISTS fk_staff_staffrole;
 
 
-ALTER TABLE "RestaurantStaff"
+ALTER TABLE "BrandStaff"
 ADD CONSTRAINT fk_staff_staffrole FOREIGN KEY ("roleId") REFERENCES "StaffRole" ("id") ON DELETE RESTRICT NOT VALID;
 
 
-ALTER TABLE "RestaurantStaff" VALIDATE CONSTRAINT fk_staff_staffrole;
+ALTER TABLE "BrandStaff" VALIDATE CONSTRAINT fk_staff_staffrole;
 
 
-CREATE INDEX IF NOT EXISTS idx_restaurantstaff_roleid ON "RestaurantStaff" ("roleId")
+CREATE INDEX IF NOT EXISTS idx_brandstaff_roleid ON "BrandStaff" ("roleId")
 WHERE
   "deletedAt" IS NULL;

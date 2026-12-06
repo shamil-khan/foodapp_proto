@@ -5,7 +5,7 @@ import { rootContainer } from '@/container';
 import { AppLogger } from '@/logger';
 
 describe('mobile.sse-reconnect — Mobile SSE Stream & Last-Event-ID Replay', () => {
-  const restaurantId = 'a0000000-0000-4000-8000-000000000005';
+  const brandId = 'a0000000-0000-4000-8000-000000000005';
   const branchId = 'b0000000-0000-4000-8000-000000000007';
   const menuItemId = 'e0000000-0000-4000-8000-000000000006';
   const customerId = '11111111-1111-4111-8111-111111111111';
@@ -35,7 +35,7 @@ describe('mobile.sse-reconnect — Mobile SSE Stream & Last-Event-ID Replay', ()
         requestId: randomUUID(),
         actorId: tomStaffId,
         actorSource: 'POS_STAFF',
-        restaurantId,
+        brandId,
         branchId,
         permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
       },
@@ -51,7 +51,7 @@ describe('mobile.sse-reconnect — Mobile SSE Stream & Last-Event-ID Replay', ()
       }>('CheckoutOrder', {
         branchId,
         orderSource: 'ONLINE_DELIVERY',
-        paymentMode: 'ONLINE_GATEWAY',
+        paymentMethod: 'ONLINE_GATEWAY',
         paymentToken: 'tok_visa_approved',
         items: [
           {

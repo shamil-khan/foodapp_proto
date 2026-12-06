@@ -37,7 +37,7 @@ export interface CustomerShellProps {
 
 async function submitBasketCheckout(params: {
   readonly basket: CustomerBasketState;
-  readonly paymentMode: CheckoutOrderBody['paymentMode'];
+  readonly paymentMethod: CheckoutOrderBody['paymentMethod'];
   readonly promoCode: string;
 }): Promise<{
   orderId: string;
@@ -48,7 +48,7 @@ async function submitBasketCheckout(params: {
   const requestBody: CheckoutOrderBody = {
     branchId: params.basket.branchId,
     orderSource: params.basket.orderSource,
-    paymentMode: params.paymentMode,
+    paymentMethod: params.paymentMethod,
     promoCode: params.promoCode.trim() || undefined,
     loyaltyWalletScope: 'PLATFORM',
     items: params.basket.lines.map((l) => ({
@@ -61,7 +61,7 @@ async function submitBasketCheckout(params: {
   logger.info('Submitting storefront checkout', {
     branchId: requestBody.branchId,
     orderSource: requestBody.orderSource,
-    paymentMode: requestBody.paymentMode,
+    paymentMethod: requestBody.paymentMethod,
     itemCount: requestBody.items?.length ?? 0,
   });
 
@@ -143,8 +143,8 @@ interface BasketDrawerBodyProps {
   readonly basket: CustomerBasketState;
   readonly promoCode: string;
   readonly onPromoCodeChange: (val: string) => void;
-  readonly paymentMode: CheckoutOrderBody['paymentMode'];
-  readonly onPaymentModeChange: (pm: CheckoutOrderBody['paymentMode']) => void;
+  readonly paymentMethod: CheckoutOrderBody['paymentMethod'];
+  readonly onPaymentMethodChange: (pm: CheckoutOrderBody['paymentMethod']) => void;
   readonly localSubtotal: number;
   readonly previewData?: Record<string, unknown> | null;
   readonly errorText?: string;
@@ -154,8 +154,8 @@ function BasketDrawerBody({
   basket,
   promoCode,
   onPromoCodeChange,
-  paymentMode,
-  onPaymentModeChange,
+  paymentMethod,
+  onPaymentMethodChange,
   localSubtotal,
   previewData,
   errorText,
@@ -215,8 +215,8 @@ function BasketDrawerBody({
           <Button
             key={pm}
             size='xs'
-            variant={paymentMode === pm ? 'default' : 'outline'}
-            onPress={() => onPaymentModeChange(pm)}>
+            variant={paymentMethod === pm ? 'default' : 'outline'}
+            onPress={() => onPaymentMethodChange(pm)}>
             {pm}
           </Button>
         ))}
@@ -230,7 +230,7 @@ function BasketDrawerBody({
         {previewData && (
           <>
             <div className='flex justify-between'>
-              <span>UK VAT</span>
+              <span>VAT</span>
               <span>{formatPrice(previewData.vatTotal)}</span>
             </div>
             <div className='flex justify-between font-bold'>
@@ -256,8 +256,8 @@ function GlobalBasketButton() {
     customerBasketStore.getSnapshot,
   );
   const [promoCode, setPromoCode] = useState('');
-  const [paymentMode, setPaymentMode] =
-    useState<CheckoutOrderBody['paymentMode']>('ONLINE_GATEWAY');
+  const [paymentMethod, setPaymentMethod] =
+    useState<CheckoutOrderBody['paymentMethod']>('ONLINE_GATEWAY');
 
   const lineCount = basket.lines.reduce((sum, l) => sum + l.quantity, 0);
   const localSubtotal = basket.lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
@@ -293,7 +293,7 @@ function GlobalBasketButton() {
     mutationFn: () =>
       submitBasketCheckout({
         basket,
-        paymentMode,
+        paymentMethod,
         promoCode,
       }),
     onSuccess: async (res) => {
@@ -329,8 +329,8 @@ function GlobalBasketButton() {
             basket={basket}
             promoCode={promoCode}
             onPromoCodeChange={setPromoCode}
-            paymentMode={paymentMode}
-            onPaymentModeChange={setPaymentMode}
+            paymentMethod={paymentMethod}
+            onPaymentMethodChange={setPaymentMethod}
             localSubtotal={localSubtotal}
             previewData={previewQuery.data}
             errorText={errorText}
@@ -365,7 +365,7 @@ function MobileNavDrawer({ isCustomer }: { readonly isCustomer: boolean }) {
       </Button>
       <SheetContent side='left' className='w-72'>
         <SheetHeader>
-          <SheetTitle>FoodApp UK</SheetTitle>
+          <SheetTitle>FoodApp</SheetTitle>
           <SheetDescription>Explore kitchens &amp; manage orders</SheetDescription>
         </SheetHeader>
         <div className='flex flex-col gap-2 px-6 text-sm'>
@@ -414,7 +414,7 @@ export function CustomerShell({ children }: CustomerShellProps) {
               to='/'
               className='flex items-center gap-2 rounded-full bg-primary/10 px-3.5 py-1.5 font-semibold text-primary text-sm'>
               <Store className='size-4' />
-              <span>FoodApp UK</span>
+              <span>FoodApp</span>
             </Link>
             <LocationPickerSheet />
           </div>

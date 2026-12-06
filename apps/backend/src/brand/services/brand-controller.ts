@@ -124,21 +124,21 @@ export class BrandController {
   async listBrandBranches(
     c: Context<AppEnv>,
     query: {
-      restaurantId?: string;
+      brandId?: string;
     },
   ) {
-    const restaurantId = query.restaurantId ?? this.request.restaurantId;
-    if (!restaurantId) {
+    const brandId = query.brandId ?? this.request.brandId;
+    if (!brandId) {
       return c.json(
         {
           code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
+          error: 'brandId is required',
         },
         403,
       );
     }
     const branches = await this.queryBus.ask<BrandBranchSummaryDto[]>('ListBrandBranches', {
-      restaurantId,
+      brandId,
     });
     return c.json(
       {
@@ -149,12 +149,12 @@ export class BrandController {
   }
 
   async createBrandBranch(c: Context<AppEnv>, body: Record<string, unknown>) {
-    const restaurantId = (body.restaurantId as string | undefined) ?? this.request.restaurantId;
-    if (!restaurantId)
+    const brandId = (body.brandId as string | undefined) ?? this.request.brandId;
+    if (!brandId)
       return c.json(
         {
           code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
+          error: 'brandId is required',
         },
         403,
       );
@@ -162,7 +162,7 @@ export class BrandController {
       'CreateBrandBranch',
       {
         ...body,
-        restaurantId,
+        brandId,
       },
     );
     if (!result.ok) return mapBrandError(c, result.error);
@@ -250,11 +250,8 @@ export class BrandController {
 
   async createBrandByAdmin(c: Context<AppEnv>, body: Record<string, unknown>) {
     const result = await this.commandBus.dispatch<Result<Record<string, unknown>, DomainError>>(
-      'CreateRestaurantByAdmin',
-      {
-        name: body.brandName,
-        ...body,
-      },
+      'CreateBrandByAdmin',
+      body,
     );
     if (!result.ok) return mapBrandError(c, result.error);
     return c.json(result.value, 201);
@@ -263,16 +260,16 @@ export class BrandController {
   async updateBrandStatusByAdmin(
     c: Context<AppEnv>,
     params: {
-      restaurantId: string;
+      brandId: string;
     },
     body: {
       isActive: boolean;
     },
   ) {
     const result = await this.commandBus.dispatch<Result<void, DomainError>>(
-      'UpdateRestaurantStatusByAdmin',
+      'UpdateBrandStatusByAdmin',
       {
-        restaurantId: params.restaurantId,
+        brandId: params.brandId,
         isActive: body.isActive,
       },
     );

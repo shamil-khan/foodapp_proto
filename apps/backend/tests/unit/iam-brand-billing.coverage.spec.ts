@@ -2,7 +2,7 @@ import type { UnitOfWork } from '@foodapp/db';
 import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
 import { BillingSettlementEventHandler } from '@/billing/application/billing-event-handler';
-import { UkStandardVatStrategy } from '@/billing/domain/vat-strategy';
+import { StandardVatStrategy } from '@/billing/domain/vat-strategy';
 import {
   CreateBrandBranchHandler,
   UpdateBranchOperationalStatusHandler,
@@ -24,13 +24,13 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     const executedSql: string[] = [];
     const fakeUow = {
       queryOne: async (compiled: { text: string }) => {
-        if (compiled.text.includes('"RestaurantStaff"')) {
+        if (compiled.text.includes('"BrandStaff"')) {
           return {
             id: 'staff-1',
-            restaurantId: 'rest-1',
+            brandId: 'brand-1',
           };
         }
-        if (compiled.text.includes('"RestaurantBranch"')) {
+        if (compiled.text.includes('"BrandBranch"')) {
           return {
             id: 'branch-1',
           };
@@ -38,7 +38,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         if (compiled.text.includes('"StaffRole"')) {
           return {
             id: 'role-1',
-            restaurantId: 'rest-1',
+            brandId: 'brand-1',
             name: 'BRANCH_MANAGER',
           };
         }
@@ -81,7 +81,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       requestId: 'req-assign-1',
       actorId: 'owner-1',
       actorSource: 'POS_STAFF' as const,
-      restaurantId: 'rest-1',
+      brandId: 'brand-1',
       branchId: 'branch-1',
       permissions: [
         'staff:manage',
@@ -132,12 +132,12 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
 
     const fakeUow = {
       queryOne: async (compiled: { text: string }) => {
-        if (compiled.text.includes('"Restaurant"')) {
+        if (compiled.text.includes('"Brand"')) {
           return {
             name: 'Pizza Hut UK',
           };
         }
-        if (compiled.text.includes('INSERT INTO "RestaurantBranch"')) {
+        if (compiled.text.includes('INSERT INTO "BrandBranch"')) {
           return {
             id: 'branch-new-1',
           };
@@ -156,7 +156,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       requestId: 'req-br-1',
       actorId: 'owner-1',
       actorSource: 'POS_STAFF' as const,
-      restaurantId: 'rest-1',
+      brandId: 'brand-1',
       branchId: 'branch-new-1',
       permissions: [
         'brand:branches:create',
@@ -171,10 +171,10 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       req,
     );
     const created = await createHandler.execute({
-      restaurantId: 'rest-1',
+      brandId: 'brand-1',
       name: 'Leeds Central',
       city: 'Leeds',
-      kitchenType: 'RESTAURANT_BRANCH',
+      kitchenType: 'BRAND_BRANCH',
       postcodeSector: 'LS1',
       streetAddress: '10 Briggate, Leeds LS1 6HD',
       contactPersonName: 'Tom',
@@ -197,7 +197,6 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     });
     expect(blocked.ok).toBe(false);
   });
-
   it('exercises BillingSettlementEventHandler MerchantLoyaltyOffsetApplied & supportElevationMiddleware', async () => {
     const bus = new InMemoryEventBus();
     let updatedSettlement = false;
@@ -212,8 +211,8 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
             }
             return {
               id: 'settle-1',
-              grossOnlinePayableGbp: '100.00',
-              cashCommissionReceivableGbp: '20.00',
+              grossOnlinePayable: '100.00',
+              cashCommissionReceivable: '20.00',
             };
           },
           execute: async () => {
@@ -238,8 +237,8 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         occurredAt: new Date(),
         payload: {
           settlementId: 'settle-1',
-          restaurantId: 'rest-1',
-          offsetGbp: '5.00',
+          brandId: 'brand-1',
+          offset: '5.00',
           markPaidReference: 'FPS-999',
         },
         metadata: {
@@ -266,7 +265,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
               validateAndAuditTicket: async () =>
                 ok({
                   ticketId: 't-1',
-                  restaurantId: 'rest-1',
+                  brandId: 'brand-1',
                   scopePermission: 'platform:support:billing-settle' as const,
                   expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
                 }),
@@ -364,7 +363,7 @@ describe('Cache, VatStrategy, ActorQuery & CORS — Statement Coverage', () => {
     expect(await statusCache.getStatus('branch-1')).toBeNull();
   });
 
-  it('exercises GetCurrentActorHandler (GLOBAL_USER), UkStandardVatStrategy & getAllowedOrigins', async () => {
+  it('exercises GetCurrentActorHandler (GLOBAL_USER), StandardVatStrategy & getAllowedOrigins', async () => {
     const actorHandler = new GetCurrentActorHandler(
       {
         findOne: async () => ({
@@ -384,14 +383,14 @@ describe('Cache, VatStrategy, ActorQuery & CORS — Statement Coverage', () => {
     const profile = await actorHandler.execute();
     expect(profile?.email).toBe('alice@example.com');
 
-    const vat = new UkStandardVatStrategy().calculateOrderVat([
+    const vat = new StandardVatStrategy().calculateOrderVat([
       {
         lineId: 'l-1',
         netAmount: '10.00',
         vatRatePercent: '20.00',
       },
     ]);
-    expect(vat.totalGrossGbp.toFixed(2)).toBe('12.00');
+    expect(vat.totalGross.toFixed(2)).toBe('12.00');
     expect(getAllowedOrigins().length).toBeGreaterThan(0);
   });
 
@@ -415,7 +414,7 @@ describe('Cache, VatStrategy, ActorQuery & CORS — Statement Coverage', () => {
       (
         await gw.captureCharge({
           orderId: 'o-1',
-          amountGbp: new Decimal('10.00'),
+          amount: new Decimal('10.00'),
           currency: 'GBP',
           paymentToken: 'tok_timeout',
           idempotencyKey: 'k-1',
@@ -426,7 +425,7 @@ describe('Cache, VatStrategy, ActorQuery & CORS — Statement Coverage', () => {
       (
         await gw.refundCharge({
           providerReference: 'fail_refund_1',
-          amountGbp: new Decimal('5.00'),
+          amount: new Decimal('5.00'),
           reason: 'test',
         })
       ).status,
@@ -438,7 +437,7 @@ describe('Cache, VatStrategy, ActorQuery & CORS — Statement Coverage', () => {
         await term.recordTerminalTap({
           terminalId: 'PDQ-1',
           orderId: 'o-1',
-          amountGbp: new Decimal('10.00'),
+          amount: new Decimal('10.00'),
         })
       ).approved,
     ).toBe(true);
@@ -447,7 +446,7 @@ describe('Cache, VatStrategy, ActorQuery & CORS — Statement Coverage', () => {
         await term.recordTerminalTap({
           terminalId: 'PDQ-1',
           orderId: 'o-1',
-          amountGbp: new Decimal('10.00'),
+          amount: new Decimal('10.00'),
           authCode: 'DECLINE',
         })
       ).approved,
@@ -458,7 +457,7 @@ describe('Cache, VatStrategy, ActorQuery & CORS — Statement Coverage', () => {
       (
         await orderGw.captureCharge({
           orderId: 'o-2',
-          amountGbp: new Decimal('12.00'),
+          amount: new Decimal('12.00'),
           currency: 'GBP',
           paymentToken: 'tok_timeout',
           idempotencyKey: 'k-2',

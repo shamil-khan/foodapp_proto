@@ -13,7 +13,7 @@ import type {
 interface OrderSettlementSagaState extends Record<string, unknown> {
   orderId: string;
   branchId: string;
-  restaurantId: string;
+  brandId: string;
   billingRequested: boolean;
 }
 
@@ -57,7 +57,7 @@ export class OrderSettlementSaga {
         {
           orderId: event.payload.orderId,
           branchId: event.payload.branchId,
-          restaurantId: event.payload.restaurantId,
+          brandId: event.payload.brandId,
           billingRequested: false,
         },
         actorId,
@@ -80,14 +80,14 @@ export class OrderSettlementSaga {
           payload: {
             orderId: event.payload.orderId,
             branchId: event.payload.branchId,
-            restaurantId: event.payload.restaurantId,
+            brandId: event.payload.brandId,
             customerId: event.payload.customerId,
-            paymentMode: event.payload.paymentMode,
+            paymentMethod: event.payload.paymentMethod,
             gatewayReference: event.payload.gatewayReference,
-            subtotalGbp: event.payload.subtotalGbp,
-            vatGbp: event.payload.vatTotalGbp,
-            deliveryFeeGbp: event.payload.deliveryFeeGbp,
-            loyaltyDiscountGbp: event.payload.loyaltyDiscountGbp,
+            subtotal: event.payload.subtotal,
+            vat: event.payload.vatTotal,
+            deliveryFee: event.payload.deliveryFee,
+            loyaltyDiscount: event.payload.loyaltyDiscount,
             allowLoyaltyEarn: event.payload.allowLoyaltyEarn,
           } satisfies OrderSettlementFinancialsRequestedPayload,
           metadata: event.metadata,

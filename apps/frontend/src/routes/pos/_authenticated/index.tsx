@@ -45,7 +45,7 @@ function PosRoleAdaptiveHomePage() {
 
   const ordersQuery = useQuery(apiQueries.getApiPosOrders());
   const billingQuery = useQuery({
-    ...apiQueries.getApiBillingRestaurant(),
+    ...apiQueries.getApiBillingMerchant(),
     enabled: canReadLedger,
   });
 
@@ -65,8 +65,8 @@ function PosRoleAdaptiveHomePage() {
   ).length;
   const billing = billingQuery.data?.data as
     | {
-        unsettledOnlinePayableGbp?: string;
-        unsettledCashReceivableGbp?: string;
+        unsettledOnlinePayable?: string;
+        unsettledCashReceivable?: string;
       }
     | undefined;
 
@@ -120,20 +120,20 @@ function PosRoleAdaptiveHomePage() {
         {canReadLedger && (
           <Card size='sm'>
             <CardHeader>
-              <CardTitle>Unsettled GBP Balance</CardTitle>
+              <CardTitle>Unsettled Balance</CardTitle>
               <CardDescription>Platform payable / cash commission receivable</CardDescription>
             </CardHeader>
             <CardContent className='space-y-1 text-xs'>
               <div className='flex justify-between'>
                 <span>Online Payable</span>
                 <Badge variant='outline'>
-                  {formatPrice(billing?.unsettledOnlinePayableGbp ?? '0.00')}
+                  {formatPrice(billing?.unsettledOnlinePayable ?? '0.00')}
                 </Badge>
               </div>
               <div className='flex justify-between'>
                 <span>Cash Receivable</span>
                 <Badge variant='secondary'>
-                  {formatPrice(billing?.unsettledCashReceivableGbp ?? '0.00')}
+                  {formatPrice(billing?.unsettledCashReceivable ?? '0.00')}
                 </Badge>
               </div>
             </CardContent>

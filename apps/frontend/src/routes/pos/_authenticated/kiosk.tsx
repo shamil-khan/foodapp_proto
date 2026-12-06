@@ -91,6 +91,7 @@ function SelfOrderKioskPage() {
       });
     },
   });
+
   const addKioskItem = (item: { id: string; name: string; price: number }) => {
     setCompletedOrderNumber(null);
     setBasket((prev) => {
@@ -117,7 +118,7 @@ function SelfOrderKioskPage() {
     });
   };
 
-  const totalGbp = basket.reduce((acc, i) => acc + i.price * i.quantity, 0);
+  const totalAmount = basket.reduce((acc, i) => acc + i.price * i.quantity, 0);
 
   return (
     <div className='mx-auto max-w-5xl space-y-6 py-4'>
@@ -203,7 +204,7 @@ function SelfOrderKioskPage() {
                 ))}
                 <div className='flex justify-between border-t border-border pt-2 text-sm font-bold'>
                   <span>Total</span>
-                  <span>{formatPrice(totalGbp)}</span>
+                  <span>{formatPrice(totalAmount)}</span>
                 </div>
               </div>
             )}

@@ -48,10 +48,10 @@ async function resolveBaseActorContext(
       requestId,
       actorId: posClaims.staffId,
       actorSource: 'POS_STAFF',
-      restaurantId: posClaims.restaurantId,
+      brandId: posClaims.brandId,
       branchId: posClaims.activeBranchId,
       roleId: posClaims.roleId,
-      tenantRole: posClaims.role,
+      roleName: posClaims.roleName,
       permissions: resolveDefaultPermissionsForActor({
         actorSource: 'POS_STAFF',
         resolvedTenantPermissions: livePermissions,

@@ -71,12 +71,12 @@ export class PosTokenService {
 
       return {
         staffId: String(payload.staffId),
-        restaurantId: String(payload.restaurantId),
+        brandId: String(payload.brandId),
         brandHandle: String(payload.brandHandle ?? ''),
         activeBranchId: String(payload.activeBranchId ?? ''),
         activeBranchKey: String(payload.activeBranchKey ?? ''),
         roleId: String(payload.roleId ?? ''),
-        role: payload.role as PosStaffSessionClaims['role'],
+        roleName: String(payload.roleName ?? ''),
         name: String(payload.name),
         email: String(payload.email),
         permissions,

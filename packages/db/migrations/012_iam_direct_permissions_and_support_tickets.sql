@@ -45,7 +45,7 @@ DROP CONSTRAINT IF EXISTS fk_sdp_staff;
 
 
 ALTER TABLE "StaffDirectPermission"
-ADD CONSTRAINT fk_sdp_staff FOREIGN KEY ("staffId") REFERENCES "RestaurantStaff" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_sdp_staff FOREIGN KEY ("staffId") REFERENCES "BrandStaff" ("id") ON DELETE CASCADE NOT VALID;
 
 
 ALTER TABLE "StaffDirectPermission" VALIDATE CONSTRAINT fk_sdp_staff;
@@ -56,7 +56,7 @@ DROP CONSTRAINT IF EXISTS fk_sdp_branch;
 
 
 ALTER TABLE "StaffDirectPermission"
-ADD CONSTRAINT fk_sdp_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_sdp_branch FOREIGN KEY ("branchId") REFERENCES "BrandBranch" ("id") ON DELETE CASCADE NOT VALID;
 
 
 ALTER TABLE "StaffDirectPermission" VALIDATE CONSTRAINT fk_sdp_branch;
@@ -75,7 +75,7 @@ WHERE
 -- 3. BRAND-AUTHORIZED JIT SUPPORT TICKETS & IMMUTABLE AUDIT LOGS
 CREATE TABLE IF NOT EXISTS "SupportTicket" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
-  "restaurantId" UUID NOT NULL,
+  "brandId" UUID NOT NULL,
   "branchId" UUID,
   "requestedByStaffId" UUID NOT NULL,
   "approvedByStaffId" UUID,
@@ -100,14 +100,14 @@ CREATE TABLE IF NOT EXISTS "SupportTicket" (
 
 
 ALTER TABLE "SupportTicket"
-DROP CONSTRAINT IF EXISTS fk_st_restaurant;
+DROP CONSTRAINT IF EXISTS fk_st_brand;
 
 
 ALTER TABLE "SupportTicket"
-ADD CONSTRAINT fk_st_restaurant FOREIGN KEY ("restaurantId") REFERENCES "Restaurant" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_st_brand FOREIGN KEY ("brandId") REFERENCES "Brand" ("id") ON DELETE CASCADE NOT VALID;
 
 
-ALTER TABLE "SupportTicket" VALIDATE CONSTRAINT fk_st_restaurant;
+ALTER TABLE "SupportTicket" VALIDATE CONSTRAINT fk_st_brand;
 
 
 ALTER TABLE "SupportTicket"
@@ -115,13 +115,13 @@ DROP CONSTRAINT IF EXISTS fk_st_branch;
 
 
 ALTER TABLE "SupportTicket"
-ADD CONSTRAINT fk_st_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_st_branch FOREIGN KEY ("branchId") REFERENCES "BrandBranch" ("id") ON DELETE CASCADE NOT VALID;
 
 
 ALTER TABLE "SupportTicket" VALIDATE CONSTRAINT fk_st_branch;
 
 
-CREATE INDEX IF NOT EXISTS idx_support_ticket_restaurant_status ON "SupportTicket" ("restaurantId", "status", "expiresAt")
+CREATE INDEX IF NOT EXISTS idx_support_ticket_brand_status ON "SupportTicket" ("brandId", "status", "expiresAt")
 WHERE
   "deletedAt" IS NULL;
 
@@ -129,7 +129,7 @@ WHERE
 CREATE TABLE IF NOT EXISTS "SupportTicketAuditLog" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
   "ticketId" UUID NOT NULL,
-  "restaurantId" UUID NOT NULL,
+  "brandId" UUID NOT NULL,
   "branchId" UUID,
   "platformUserId" UUID NOT NULL,
   "scopePermission" TEXT NOT NULL,

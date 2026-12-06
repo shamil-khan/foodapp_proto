@@ -26,7 +26,7 @@ export class CatalogRepository {
     this.uow = uow;
   }
 
-  async getMenuItemRestaurantId(menuItemId: string): Promise<string | null> {
+  async getMenuItemBrandId(menuItemId: string): Promise<string | null> {
     const mCols = MenuItemTable.cols;
     const itemLookup = sqlSelect(MenuItemTable)
       .select([
@@ -42,14 +42,14 @@ export class CatalogRepository {
     const cCols = CategoryTable.cols;
     const catLookup = sqlSelect(CategoryTable)
       .select([
-        cCols.restaurantId,
+        cCols.brandId,
       ])
       .whereEq(cCols.id, itemRow.categoryId)
       .activeOnly()
       .compile();
 
     const catRow = await this.uow.queryOne(catLookup);
-    return catRow?.restaurantId ?? null;
+    return catRow?.brandId ?? null;
   }
 
   async updateItemPrice(params: {
@@ -59,10 +59,10 @@ export class CatalogRepository {
     actorId: string;
   }): Promise<{
     updated: boolean;
-    restaurantId?: string;
+    brandId?: string;
   }> {
-    const restaurantId = await this.getMenuItemRestaurantId(params.menuItemId);
-    if (!restaurantId) {
+    const brandId = await this.getMenuItemBrandId(params.menuItemId);
+    if (!brandId) {
       return {
         updated: false,
       };
@@ -82,7 +82,7 @@ export class CatalogRepository {
     const rowCount = await this.uow.execute(updateCmd);
     return {
       updated: rowCount === 1,
-      restaurantId,
+      brandId,
     };
   }
 
@@ -122,7 +122,7 @@ export class CatalogRepository {
 
   private async populateBranchMenuGraph(params: {
     builder: MenuSnapshotBuilder;
-    restaurantId: string;
+    brandId: string;
     branchId: string;
     menuSelectionMode: MenuSelectionMode;
     tx?: DbExecutor;
@@ -136,7 +136,7 @@ export class CatalogRepository {
         cCols.name,
         cCols.sortWeight,
       ])
-      .whereEq(cCols.restaurantId, params.restaurantId)
+      .whereEq(cCols.brandId, params.brandId)
       .activeOnly()
       .orderBy(cCols.sortWeight, 'ASC')
       .compile();
@@ -274,11 +274,8 @@ export class CatalogRepository {
 
   /**
    * Compiles the branch menu snapshot strictly from `CatalogBranchProjectionTable`
-   * without querying `Restaurant` or `RestaurantBranch` tables in `brand`.
+   * without querying `Brand` or `BrandBranch` tables in `brand`.
    */
-  // In `apps/backend/src/catalog/infrastructure/catalog-repository.ts`:
-  // 1. Add `type DbExecutor` to `@foodapp/db` import.
-  // 2. Pass `tx: DbExecutor = this.uow` to `fetchModifiersByItem`, `populateBranchMenuGraph`, `persistCompiledSnapshot`, and `rebuildAndPersistSnapshot`:
   async rebuildAndPersistSnapshot(
     branchId: string,
     actorId: string,
@@ -288,7 +285,7 @@ export class CatalogRepository {
     const projQuery = sqlSelect(CatalogBranchProjectionTable)
       .select([
         pCols.branchId,
-        pCols.restaurantId,
+        pCols.brandId,
         pCols.brandName,
         pCols.branchName,
         pCols.postcodeSector,
@@ -302,7 +299,7 @@ export class CatalogRepository {
     if (!branch) return null;
 
     const builder = new MenuSnapshotBuilder().setBranchContext({
-      restaurantId: branch.restaurantId,
+      brandId: branch.brandId,
       branchId: branch.branchId,
       brandName: branch.brandName,
       branchName: branch.branchName,
@@ -311,7 +308,7 @@ export class CatalogRepository {
 
     await this.populateBranchMenuGraph({
       builder,
-      restaurantId: branch.restaurantId,
+      brandId: branch.brandId,
       branchId: branch.branchId,
       menuSelectionMode: branch.menuSelectionMode as MenuSelectionMode,
       tx,

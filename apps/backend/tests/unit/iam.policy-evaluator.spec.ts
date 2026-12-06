@@ -56,7 +56,7 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
       permissions: adminPerms,
     });
 
-    expect(policy.hasPermission('platform:restaurants:manage')).toBe(true);
+    expect(policy.hasPermission('platform:brands:manage')).toBe(true);
     expect(policy.hasPermission('storefront:orders:place')).toBe(false);
     expect(policy.hasPermission('orders:place')).toBe(false);
     expect(policy.assertBranchAccess('branch-1', 'branch:status:manage').ok).toBe(false);
@@ -79,7 +79,7 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
     const forgedJwt = await sign(
       {
         staffId: 'staff-1',
-        restaurantId: 'rest-1',
+        brandId: 'brand-1',
         brandHandle: 'pizza-hut',
         activeBranchId: 'branch-1',
         activeBranchKey: 'clifton',
@@ -89,7 +89,7 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
         email: 'tom@pizza-hut.com',
         permissions: [
           'orders:read',
-          'platform:restaurants:manage',
+          'platform:brands:manage',
           'storefront:orders:place',
           '*',
         ],
@@ -121,7 +121,7 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
     expect(body.permissions).toEqual([
       'orders:read',
     ]);
-    expect(body.permissions).not.toContain('platform:restaurants:manage');
+    expect(body.permissions).not.toContain('platform:brands:manage');
     expect(body.permissions).not.toContain('storefront:orders:place');
   });
 });

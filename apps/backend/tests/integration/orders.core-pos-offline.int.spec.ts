@@ -62,7 +62,7 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
             orderSource: 'POS',
             paymentMethod: 'CARD_TERMINAL',
             customerId,
-            tipAmountGbp: 2.5,
+            tipAmount: 2.5,
             items: [
               {
                 menuItemId,
@@ -117,9 +117,10 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
     });
     expect(missingItemSync.status).toBe(404);
   });
+
   it('enforces order lifecycle transitions, optimistic rowVersion lock (409), and EXTERNAL_3PL courier dispatch', async () => {
     await pgPool.query(
-      `UPDATE "RestaurantBranch" SET "deliveryMode" = 'EXTERNAL_3PL', "deliveryProviderCode" = 'stuart' WHERE "id" = $1`,
+      `UPDATE "BrandBranch" SET "deliveryMode" = 'EXTERNAL_3PL', "deliveryProviderCode" = 'stuart' WHERE "id" = $1`,
       [
         cliftonBranchId,
       ],
@@ -225,11 +226,11 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
     });
     expect(takeawayPreview.status).toBe(200);
     const body = (await takeawayPreview.json()) as {
-      deliveryFeeGbp: string;
-      promoDiscountGbp: string;
+      deliveryFee: string;
+      promoDiscount: string;
     };
-    expect(body.deliveryFeeGbp).toBe('0.00');
-    expect(Number(body.promoDiscountGbp)).toBeGreaterThan(0);
+    expect(body.deliveryFee).toBe('0.00');
+    expect(Number(body.promoDiscount)).toBeGreaterThan(0);
 
     const badPromo = await app.request('/api/orders/preview', {
       method: 'POST',

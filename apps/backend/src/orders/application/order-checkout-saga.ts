@@ -155,7 +155,7 @@ export class OrderCheckoutSaga {
         payload: {
           orderId: event.payload.orderId,
           userId: event.payload.customerId,
-          restaurantId: event.payload.restaurantId,
+          brandId: event.payload.brandId,
           issuerScope: event.payload.loyaltyWalletScope ?? 'PLATFORM',
           pointsToHold: event.payload.loyaltyPointsHeld,
           allowLoyaltyRedeem: event.payload.allowLoyaltyRedeem,

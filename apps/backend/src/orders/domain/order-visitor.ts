@@ -7,9 +7,9 @@ export interface OrderVisitor<TResult> {
     readonly branchId: string;
     readonly diningTableId?: string;
     readonly items: readonly OrderLineSnapshot[];
-    readonly subtotalGbp: string;
-    readonly vatTotalGbp: string;
-    readonly totalAmountGbp: string;
+    readonly subtotal: string;
+    readonly vatTotal: string;
+    readonly totalAmount: string;
   }): TResult;
 }
 

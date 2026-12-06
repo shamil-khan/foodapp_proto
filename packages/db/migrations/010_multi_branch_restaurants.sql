@@ -3,7 +3,7 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'KitchenType') THEN
     CREATE TYPE "KitchenType" AS ENUM (
-      'RESTAURANT_BRANCH',
+      'BRAND_BRANCH',
       'HOME_KITCHEN',
       'CLOUD_KITCHEN'
     );
@@ -52,25 +52,25 @@ BEGIN
 END $$;
 
 
--- 2. EVOLVE "Restaurant" INTO BRAND / CREATOR ENTITY (REMOVE subdomain COMPLETELY)
-ALTER TABLE "Restaurant"
-DROP CONSTRAINT IF EXISTS uq_restaurant_subdomain;
+-- 2. EVOLVE "Brand" INTO BRAND / CREATOR ENTITY (REMOVE subdomain COMPLETELY)
+ALTER TABLE "Brand"
+DROP CONSTRAINT IF EXISTS uq_brand_subdomain;
 
 
-DROP INDEX IF EXISTS idx_restaurant_subdomain_active;
+DROP INDEX IF EXISTS idx_brand_subdomain_active;
 
 
-ALTER TABLE "Restaurant"
+ALTER TABLE "Brand"
 DROP COLUMN IF EXISTS "subdomain";
 
 
-ALTER TABLE "Restaurant"
+ALTER TABLE "Brand"
 ADD COLUMN IF NOT EXISTS "handle" TEXT,
 ADD COLUMN IF NOT EXISTS "logoUrl" TEXT,
 ADD COLUMN IF NOT EXISTS "description" TEXT;
 
 
-UPDATE "Restaurant"
+UPDATE "Brand"
 SET
   "handle" = lower(
     regexp_replace(trim("name"), '[^a-zA-Z0-9]+', '-', 'g')
@@ -79,38 +79,38 @@ WHERE
   "handle" IS NULL;
 
 
-ALTER TABLE "Restaurant"
+ALTER TABLE "Brand"
 ALTER COLUMN "handle"
 SET NOT NULL;
 
 
-ALTER TABLE "Restaurant"
-DROP CONSTRAINT IF EXISTS uq_restaurant_handle;
+ALTER TABLE "Brand"
+DROP CONSTRAINT IF EXISTS uq_brand_handle;
 
 
-ALTER TABLE "Restaurant"
-ADD CONSTRAINT uq_restaurant_handle UNIQUE ("handle");
+ALTER TABLE "Brand"
+ADD CONSTRAINT uq_brand_handle UNIQUE ("handle");
 
 
-CREATE INDEX IF NOT EXISTS idx_restaurant_handle_active ON "Restaurant" ("handle")
+CREATE INDEX IF NOT EXISTS idx_brand_handle_active ON "Brand" ("handle")
 WHERE
   "deletedAt" IS NULL;
 
 
--- 3. EVOLVE "RestaurantLayout" TO SUPPORT GALLERY IMAGES WITHOUT DUPLICATION
-ALTER TABLE "RestaurantLayout"
+-- 3. EVOLVE "BrandLayout" TO SUPPORT GALLERY IMAGES WITHOUT DUPLICATION
+ALTER TABLE "BrandLayout"
 ADD COLUMN IF NOT EXISTS "galleryImages" JSONB NOT NULL DEFAULT '[]';
 
 
--- 4. CREATE "RestaurantBranch" (PHYSICAL LOCATION: RESTAURANT, HOME KITCHEN, OR CLOUD KITCHEN)
-CREATE TABLE IF NOT EXISTS "RestaurantBranch" (
+-- 4. CREATE "BrandBranch" (PHYSICAL LOCATION: BRAND BRANCH, HOME KITCHEN, OR CLOUD KITCHEN)
+CREATE TABLE IF NOT EXISTS "BrandBranch" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
-  "restaurantId" UUID NOT NULL,
+  "brandId" UUID NOT NULL,
   "name" TEXT NOT NULL,
   "branchKey" TEXT NOT NULL,
   "city" TEXT NOT NULL,
   "cityKey" TEXT NOT NULL,
-  "kitchenType" "KitchenType" NOT NULL DEFAULT 'RESTAURANT_BRANCH',
+  "kitchenType" "KitchenType" NOT NULL DEFAULT 'BRAND_BRANCH',
   "postcodeSector" TEXT NOT NULL DEFAULT 'SW1A',
   "streetAddress" TEXT NOT NULL,
   "areaLocality" TEXT,
@@ -142,28 +142,28 @@ CREATE TABLE IF NOT EXISTS "RestaurantBranch" (
 );
 
 
-ALTER TABLE "RestaurantBranch"
-DROP CONSTRAINT IF EXISTS fk_branch_restaurant;
+ALTER TABLE "BrandBranch"
+DROP CONSTRAINT IF EXISTS fk_branch_brand;
 
 
-ALTER TABLE "RestaurantBranch"
-ADD CONSTRAINT fk_branch_restaurant FOREIGN KEY ("restaurantId") REFERENCES "Restaurant" ("id") ON DELETE CASCADE NOT VALID;
+ALTER TABLE "BrandBranch"
+ADD CONSTRAINT fk_branch_brand FOREIGN KEY ("brandId") REFERENCES "Brand" ("id") ON DELETE CASCADE NOT VALID;
 
 
-ALTER TABLE "RestaurantBranch" VALIDATE CONSTRAINT fk_branch_restaurant;
+ALTER TABLE "BrandBranch" VALIDATE CONSTRAINT fk_branch_brand;
 
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_branch_restaurant_city_branch_active ON "RestaurantBranch" ("restaurantId", "cityKey", "branchKey")
+CREATE UNIQUE INDEX IF NOT EXISTS uq_branch_brand_city_branch_active ON "BrandBranch" ("brandId", "cityKey", "branchKey")
 WHERE
   "deletedAt" IS NULL;
 
 
-CREATE INDEX IF NOT EXISTS idx_branch_restaurant_city_active ON "RestaurantBranch" ("restaurantId", "cityKey")
+CREATE INDEX IF NOT EXISTS idx_branch_brand_city_active ON "BrandBranch" ("brandId", "cityKey")
 WHERE
   "deletedAt" IS NULL;
 
 
-CREATE INDEX IF NOT EXISTS idx_branch_postcode_active ON "RestaurantBranch" ("postcodeSector")
+CREATE INDEX IF NOT EXISTS idx_branch_postcode_active ON "BrandBranch" ("postcodeSector")
 WHERE
   "deletedAt" IS NULL;
 
@@ -171,7 +171,7 @@ WHERE
 -- 5. DEDICATED "PricingPolicy" TABLE (BRAND DEFAULT + OPTIONAL BRANCH OVERRIDE)
 CREATE TABLE IF NOT EXISTS "PricingPolicy" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
-  "restaurantId" UUID NOT NULL,
+  "brandId" UUID NOT NULL,
   "branchId" UUID,
   "menuPricingMode" "MenuPricingPolicyMode" NOT NULL DEFAULT 'CENTRAL_LOCKED',
   "maxDirectPriceDeltaPercent" NUMERIC(5, 2) NOT NULL DEFAULT 0.00,
@@ -191,14 +191,14 @@ CREATE TABLE IF NOT EXISTS "PricingPolicy" (
 
 
 ALTER TABLE "PricingPolicy"
-DROP CONSTRAINT IF EXISTS fk_pricing_restaurant;
+DROP CONSTRAINT IF EXISTS fk_pricing_brand;
 
 
 ALTER TABLE "PricingPolicy"
-ADD CONSTRAINT fk_pricing_restaurant FOREIGN KEY ("restaurantId") REFERENCES "Restaurant" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_pricing_brand FOREIGN KEY ("brandId") REFERENCES "Brand" ("id") ON DELETE CASCADE NOT VALID;
 
 
-ALTER TABLE "PricingPolicy" VALIDATE CONSTRAINT fk_pricing_restaurant;
+ALTER TABLE "PricingPolicy" VALIDATE CONSTRAINT fk_pricing_brand;
 
 
 ALTER TABLE "PricingPolicy"
@@ -206,13 +206,13 @@ DROP CONSTRAINT IF EXISTS fk_pricing_branch;
 
 
 ALTER TABLE "PricingPolicy"
-ADD CONSTRAINT fk_pricing_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_pricing_branch FOREIGN KEY ("branchId") REFERENCES "BrandBranch" ("id") ON DELETE CASCADE NOT VALID;
 
 
 ALTER TABLE "PricingPolicy" VALIDATE CONSTRAINT fk_pricing_branch;
 
 
-CREATE UNIQUE INDEX IF NOT EXISTS uq_pricing_brand_default_active ON "PricingPolicy" ("restaurantId")
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pricing_brand_default_active ON "PricingPolicy" ("brandId")
 WHERE
   "branchId" IS NULL
   AND "deletedAt" IS NULL;
@@ -235,7 +235,7 @@ DROP CONSTRAINT IF EXISTS fk_menuitem_branch;
 
 
 ALTER TABLE "MenuItem"
-ADD CONSTRAINT fk_menuitem_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_menuitem_branch FOREIGN KEY ("branchId") REFERENCES "BrandBranch" ("id") ON DELETE CASCADE NOT VALID;
 
 
 ALTER TABLE "MenuItem" VALIDATE CONSTRAINT fk_menuitem_branch;
@@ -271,7 +271,7 @@ DROP CONSTRAINT IF EXISTS fk_bmo_branch;
 
 
 ALTER TABLE "BranchMenuOverride"
-ADD CONSTRAINT fk_bmo_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_bmo_branch FOREIGN KEY ("branchId") REFERENCES "BrandBranch" ("id") ON DELETE CASCADE NOT VALID;
 
 
 ALTER TABLE "BranchMenuOverride" VALIDATE CONSTRAINT fk_bmo_branch;
@@ -316,7 +316,7 @@ DROP CONSTRAINT IF EXISTS fk_sba_staff;
 
 
 ALTER TABLE "StaffBranchAssignment"
-ADD CONSTRAINT fk_sba_staff FOREIGN KEY ("staffId") REFERENCES "RestaurantStaff" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_sba_staff FOREIGN KEY ("staffId") REFERENCES "BrandStaff" ("id") ON DELETE CASCADE NOT VALID;
 
 
 ALTER TABLE "StaffBranchAssignment" VALIDATE CONSTRAINT fk_sba_staff;
@@ -327,7 +327,7 @@ DROP CONSTRAINT IF EXISTS fk_sba_branch;
 
 
 ALTER TABLE "StaffBranchAssignment"
-ADD CONSTRAINT fk_sba_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_sba_branch FOREIGN KEY ("branchId") REFERENCES "BrandBranch" ("id") ON DELETE CASCADE NOT VALID;
 
 
 ALTER TABLE "StaffBranchAssignment" VALIDATE CONSTRAINT fk_sba_branch;
@@ -351,11 +351,11 @@ WHERE
 
 -- 8. UPDATE BRANCH-SCOPED OPERATIONAL TABLES TO REFERENCE "branchId"
 ALTER TABLE "DiningTable"
-DROP CONSTRAINT IF EXISTS fk_table_restaurant;
+DROP CONSTRAINT IF EXISTS fk_table_brand;
 
 
 ALTER TABLE "DiningTable"
-DROP COLUMN IF EXISTS "restaurantId";
+DROP COLUMN IF EXISTS "brandId";
 
 
 ALTER TABLE "DiningTable"
@@ -363,18 +363,18 @@ ADD COLUMN IF NOT EXISTS "branchId" UUID NOT NULL;
 
 
 ALTER TABLE "DiningTable"
-ADD CONSTRAINT fk_table_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_table_branch FOREIGN KEY ("branchId") REFERENCES "BrandBranch" ("id") ON DELETE CASCADE NOT VALID;
 
 
 ALTER TABLE "DiningTable" VALIDATE CONSTRAINT fk_table_branch;
 
 
 ALTER TABLE "MenuSnapshot"
-DROP CONSTRAINT IF EXISTS fk_snap_restaurant;
+DROP CONSTRAINT IF EXISTS fk_snap_brand;
 
 
 ALTER TABLE "MenuSnapshot"
-DROP COLUMN IF EXISTS "restaurantId";
+DROP COLUMN IF EXISTS "brandId";
 
 
 ALTER TABLE "MenuSnapshot"
@@ -382,18 +382,18 @@ ADD COLUMN IF NOT EXISTS "branchId" UUID UNIQUE NOT NULL;
 
 
 ALTER TABLE "MenuSnapshot"
-ADD CONSTRAINT fk_snap_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") ON DELETE CASCADE NOT VALID;
+ADD CONSTRAINT fk_snap_branch FOREIGN KEY ("branchId") REFERENCES "BrandBranch" ("id") ON DELETE CASCADE NOT VALID;
 
 
 ALTER TABLE "MenuSnapshot" VALIDATE CONSTRAINT fk_snap_branch;
 
 
 ALTER TABLE "Order"
-DROP CONSTRAINT IF EXISTS fk_order_restaurant;
+DROP CONSTRAINT IF EXISTS fk_order_brand;
 
 
 ALTER TABLE "Order"
-DROP COLUMN IF EXISTS "restaurantId";
+DROP COLUMN IF EXISTS "brandId";
 
 
 ALTER TABLE "Order"
@@ -401,14 +401,14 @@ ADD COLUMN IF NOT EXISTS "branchId" UUID NOT NULL;
 
 
 ALTER TABLE "Order"
-ADD CONSTRAINT fk_order_branch FOREIGN KEY ("branchId") REFERENCES "RestaurantBranch" ("id") NOT VALID;
+ADD CONSTRAINT fk_order_branch FOREIGN KEY ("branchId") REFERENCES "BrandBranch" ("id") NOT VALID;
 
 
 ALTER TABLE "Order" VALIDATE CONSTRAINT fk_order_branch;
 
 
 ALTER TABLE "LoyaltyLedger"
-DROP COLUMN IF EXISTS "restaurantId";
+DROP COLUMN IF EXISTS "brandId";
 
 
 ALTER TABLE "LoyaltyLedger"

@@ -54,7 +54,7 @@ function PosBranchesPage() {
       const body: CreateBranchBody = {
         name: name.trim(),
         city: city.trim(),
-        kitchenType: 'RESTAURANT_BRANCH',
+        kitchenType: 'BRAND_BRANCH',
         postcodeSector: postcodeSector.trim(),
         streetAddress: streetAddress.trim(),
         contactPersonName: contactName.trim(),
@@ -101,12 +101,13 @@ function PosBranchesPage() {
       });
     },
   });
+
   const canCreate = authStore.hasPermission('brand:branches:create');
   const canStatus = authStore.hasPermission('branch:status:manage');
 
   return (
     <div className='mx-auto max-w-5xl space-y-6'>
-      <h1 className='text-xl font-bold'>Brand Locations & Live Status ({branches.length})</h1>
+      <h1 className='text-xl font-bold'>Brand Locations &amp; Live Status ({branches.length})</h1>
 
       {(createBranchMutation.isError || statusMutation.isError) && (
         <p className='text-xs text-destructive'>

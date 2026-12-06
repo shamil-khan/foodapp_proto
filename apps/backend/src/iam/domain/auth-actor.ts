@@ -1,4 +1,4 @@
-import type { Permission, TenantRole } from '@foodapp/db';
+import type { Permission } from '@foodapp/db';
 
 export type ActorSource = 'ANONYMOUS' | 'CUSTOMER' | 'POS_STAFF' | 'PLATFORM_STAFF';
 
@@ -15,12 +15,12 @@ export interface StaffAssignedBranchDto {
 
 export interface PosStaffSessionClaims {
   readonly staffId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly brandHandle: string;
   readonly activeBranchId: string;
   readonly activeBranchKey: string;
   readonly roleId: string;
-  readonly role: TenantRole;
+  readonly roleName: string;
   readonly name: string;
   readonly email: string;
   readonly permissions: readonly Permission[];

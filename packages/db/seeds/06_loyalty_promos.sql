@@ -2,13 +2,13 @@
 INSERT INTO
   "LoyaltyProgramPolicy" (
     "issuerScope",
-    "restaurantId",
+    "brandId",
     "status",
     "maturationDays",
     "expiryDays",
     "freezeExpiry",
-    "pointsPerGbp",
-    "gbpPerPoint",
+    "pointsPerCurrencyUnit",
+    "currencyPerPoint",
     "createdBy",
     "updatedBy"
   )
@@ -55,7 +55,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO
   "Promotion" (
     "id",
-    "restaurantId",
+    "brandId",
     "promoCode",
     "discountType",
     "discountValue",

@@ -14,7 +14,6 @@ import { usePosOfflineSync } from '@/lib/use-pos-sync';
 
 interface BranchMenuSnapshot {
   branchId: string;
-  restaurantName?: string;
   brandName?: string;
   branchName?: string;
   categories: Array<{
@@ -48,9 +47,7 @@ async function fetchBranchMenuWithCache(branchId: string): Promise<BranchMenuSna
       await posOfflineStore.saveMenuSnapshot(branchId, data);
       return data as unknown as BranchMenuSnapshot;
     }
-  } catch {
-    // Fall back to IndexedDB snapshot when offline
-  }
+  } catch {}
   const cached = await posOfflineStore.getMenuSnapshot(branchId);
   return (cached?.snapshot as unknown as BranchMenuSnapshot | undefined) ?? null;
 }
@@ -58,7 +55,7 @@ async function fetchBranchMenuWithCache(branchId: string): Promise<BranchMenuSna
 async function submitRegisterOrder(params: {
   readonly effectiveOffline: boolean;
   readonly branchId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly receiptNumber: string;
   readonly orderSource: 'DINE_IN' | 'TAKEAWAY' | 'POS';
   readonly paymentMethod: 'CARD_TERMINAL' | 'CASH';
@@ -72,14 +69,14 @@ async function submitRegisterOrder(params: {
     await posOfflineStore.enqueueOrder({
       clientOrderId: `POS-${crypto.randomUUID().slice(0, 12)}`,
       branchId: params.branchId,
-      restaurantId: params.restaurantId,
+      brandId: params.brandId,
       posTerminalId: 'POS-TERM-01',
       posReceiptNumber: params.receiptNumber,
       occurredAt: new Date().toISOString(),
       orderSource: params.orderSource,
       paymentMethod: params.paymentMethod,
-      tipAmountGbp: 0,
-      totalEstimateGbp: Number(params.subtotalEstimate.toFixed(2)),
+      tipAmount: 0,
+      totalEstimate: Number(params.subtotalEstimate.toFixed(2)),
       items: params.orderLines,
       syncStatus: 'PENDING',
       createdAt: new Date().toISOString(),
@@ -249,7 +246,7 @@ function PosRegisterPage() {
   const { session } = Route.useRouteContext();
   const qc = useQueryClient();
   const branchId = session.activeBranchId ?? '';
-  const restaurantId = session.restaurantId ?? '';
+  const brandId = session.brandId ?? '';
   const prevBranchRef = useRef(branchId);
 
   const [lines, setLines] = useState<TicketLine[]>([]);
@@ -314,7 +311,7 @@ function PosRegisterPage() {
       const res = await submitRegisterOrder({
         effectiveOffline,
         branchId,
-        restaurantId,
+        brandId,
         receiptNumber,
         orderSource,
         paymentMethod,
@@ -353,8 +350,7 @@ function PosRegisterPage() {
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div>
             <h1 className='text-xl font-bold'>
-              {menu?.brandName ?? menu?.restaurantName ?? 'POS'} —{' '}
-              {menu?.branchName ?? session.activeBranchKey}
+              {menu?.brandName ?? 'POS'} — {menu?.branchName ?? session.activeBranchKey}
             </h1>
             {statusBanner && <p className='text-xs font-medium text-primary'>{statusBanner}</p>}
           </div>

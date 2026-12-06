@@ -3,7 +3,7 @@ import { OrderTable, sqlSelect, type UnitOfWork } from '@foodapp/db';
 import Decimal from 'decimal.js';
 import type { RequestContext } from '@/core/application/authorization';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
-import { formatGbp, money, roundGbp } from '@/core/domain/money';
+import { formatMoney, money, roundMoney } from '@/core/domain/money';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
 import type { CartLineInput, CartStorePort } from '@/orders/application/cart-service';
@@ -28,11 +28,11 @@ export interface PreviewOrderCommand
   extends Command<
     Result<{
       readonly branchId: string;
-      readonly subtotalGbp: string;
-      readonly vatTotalGbp: string;
-      readonly deliveryFeeGbp: string;
-      readonly promoDiscountGbp: string;
-      readonly totalAmountGbp: string;
+      readonly subtotal: string;
+      readonly vatTotal: string;
+      readonly deliveryFee: string;
+      readonly promoDiscount: string;
+      readonly totalAmount: string;
       readonly allowLoyaltyEarn: boolean;
       readonly allowLoyaltyRedeem: boolean;
     }>
@@ -49,11 +49,11 @@ export class PreviewOrderHandler
       PreviewOrderCommand,
       Result<{
         readonly branchId: string;
-        readonly subtotalGbp: string;
-        readonly vatTotalGbp: string;
-        readonly deliveryFeeGbp: string;
-        readonly promoDiscountGbp: string;
-        readonly totalAmountGbp: string;
+        readonly subtotal: string;
+        readonly vatTotal: string;
+        readonly deliveryFee: string;
+        readonly promoDiscount: string;
+        readonly totalAmount: string;
         readonly allowLoyaltyEarn: boolean;
         readonly allowLoyaltyRedeem: boolean;
       }>
@@ -78,13 +78,13 @@ export class PreviewOrderHandler
     if (!hydrated.ok) return hydrated;
 
     const grossFood = hydrated.value.reduce((acc, l) => {
-      const modSum = l.modifiers.reduce((mAcc, m) => mAcc.plus(m.extraPriceGbp), new Decimal(0));
-      return acc.plus(l.unitPriceGbp.plus(modSum).mul(l.quantity));
+      const modSum = l.modifiers.reduce((mAcc, m) => mAcc.plus(m.extraPrice), new Decimal(0));
+      return acc.plus(l.unitPrice.plus(modSum).mul(l.quantity));
     }, new Decimal(0));
 
     const promoRes = await evaluatePromoCode({
       db: dbReaderAdapter,
-      restaurantId: branch.restaurantId,
+      brandId: branch.brandId,
       promoCode: cmd.promoCode,
       grossSubtotal: grossFood,
       now: new Date(),
@@ -95,17 +95,17 @@ export class PreviewOrderHandler
       cmd.orderSource === 'ONLINE_DELIVERY' ? new Decimal('2.99') : new Decimal(0);
     const snap = computeAuthoritativeLineSnapshots({
       lines: hydrated.value,
-      promoDiscountGbp: promoRes.value.promoDiscountGbp,
-      deliveryFeeGbp: deliveryFee,
+      promoDiscount: promoRes.value.promoDiscount,
+      deliveryFee: deliveryFee,
     });
 
     return ok({
       branchId: branch.id,
-      subtotalGbp: formatGbp(snap.subtotalGbp),
-      vatTotalGbp: formatGbp(snap.vatTotalGbp),
-      deliveryFeeGbp: formatGbp(snap.deliveryFeeGbp),
-      promoDiscountGbp: formatGbp(promoRes.value.promoDiscountGbp),
-      totalAmountGbp: formatGbp(snap.totalAmountGbp),
+      subtotal: formatMoney(snap.subtotal),
+      vatTotal: formatMoney(snap.vatTotal),
+      deliveryFee: formatMoney(snap.deliveryFee),
+      promoDiscount: formatMoney(promoRes.value.promoDiscount),
+      totalAmount: formatMoney(snap.totalAmount),
       allowLoyaltyEarn: promoRes.value.allowLoyaltyEarn,
       allowLoyaltyRedeem: promoRes.value.allowLoyaltyRedeem,
     });
@@ -117,13 +117,13 @@ export interface CheckoutOrderCommand
     Result<{
       readonly orderId: string;
       readonly status: OrderStatus;
-      readonly totalAmountGbp: string;
+      readonly totalAmount: string;
       readonly gatewayReference?: string;
     }>
   > {
   readonly branchId: string;
   readonly orderSource: OrderChannel;
-  readonly paymentMode: OrderPaymentMode;
+  readonly paymentMethod: OrderPaymentMode;
   readonly paymentToken?: string;
   readonly promoCode?: string;
   readonly loyaltyPointsToRedeem?: number;
@@ -139,7 +139,7 @@ export class CheckoutOrderHandler
       Result<{
         readonly orderId: string;
         readonly status: OrderStatus;
-        readonly totalAmountGbp: string;
+        readonly totalAmount: string;
         readonly gatewayReference?: string;
       }>
     >
@@ -164,7 +164,7 @@ export class CheckoutOrderHandler
     this.request = request;
   }
 
-  private async getBranchActiveCashExposureGbp(branchId: string): Promise<Decimal> {
+  private async getBranchActiveCashExposure(branchId: string): Promise<Decimal> {
     const oCols = OrderTable.cols;
     const q = sqlSelect(OrderTable)
       .select([
@@ -182,11 +182,11 @@ export class CheckoutOrderHandler
 
   private async assertCashCreditLimit(
     branch: BranchRuntimePolicy,
-    paymentMode: OrderPaymentMode,
+    paymentMethod: OrderPaymentMode,
   ): Promise<Result<void>> {
-    if (paymentMode !== 'CASH' && paymentMode !== 'COD') return ok(undefined);
-    const activeCashExposure = await this.getBranchActiveCashExposureGbp(branch.id);
-    if (activeCashExposure.gte(branch.maxReceivableCreditLimitGbp)) {
+    if (paymentMethod !== 'CASH' && paymentMethod !== 'COD') return ok(undefined);
+    const activeCashExposure = await this.getBranchActiveCashExposure(branch.id);
+    if (activeCashExposure.gte(branch.maxReceivableCreditLimit)) {
       return err(
         new DomainError(
           'CASH_CREDIT_LIMIT_EXCEEDED',
@@ -201,15 +201,15 @@ export class CheckoutOrderHandler
   private async captureOnlinePayment(
     order: OrderAggregate,
     cmd: CheckoutOrderCommand,
-    restaurantId: string,
+    brandId: string,
   ): Promise<Result<string | undefined>> {
-    if (cmd.paymentMode !== 'ONLINE_GATEWAY' || !money(order.snapshot.totalAmountGbp).gt(0)) {
+    if (cmd.paymentMethod !== 'ONLINE_GATEWAY' || !money(order.snapshot.totalAmount).gt(0)) {
       return ok(undefined);
     }
 
     const charge = await this.gateway.captureCharge({
       orderId: order.id,
-      amountGbp: money(order.snapshot.totalAmountGbp),
+      amount: money(order.snapshot.totalAmount),
       currency: 'GBP',
       paymentToken: cmd.paymentToken ?? 'tok_ok',
       idempotencyKey: cmd.idempotencyKey ?? order.id,
@@ -219,7 +219,7 @@ export class CheckoutOrderHandler
       order.cancelOrReject('CANCELLED', charge.message, {
         requestId: this.request.requestId,
         actorId: this.request.actorId,
-        restaurantId,
+        brandId,
       });
       await this.orderRepo.save(order);
       return err(
@@ -234,7 +234,7 @@ export class CheckoutOrderHandler
     order.confirmOnlinePaymentCaptured(charge.providerReference, {
       requestId: this.request.requestId,
       actorId: this.request.actorId,
-      restaurantId,
+      brandId,
     });
     await this.orderRepo.save(order);
     return ok(charge.providerReference);
@@ -265,7 +265,7 @@ export class CheckoutOrderHandler
     Result<{
       readonly orderId: string;
       readonly status: OrderStatus;
-      readonly totalAmountGbp: string;
+      readonly totalAmount: string;
       readonly gatewayReference?: string;
     }>
   > {
@@ -285,10 +285,10 @@ export class CheckoutOrderHandler
     const branch = await loadBranchPolicy(this.uow, cmd.branchId);
     if (!branch) return err(new DomainError('BRANCH_NOT_FOUND', 'Branch not found.', 404));
 
-    const capCheck = validateChannelCapability(branch, cmd.orderSource, cmd.paymentMode);
+    const capCheck = validateChannelCapability(branch, cmd.orderSource, cmd.paymentMethod);
     if (!capCheck.ok) return capCheck;
 
-    const creditCheck = await this.assertCashCreditLimit(branch, cmd.paymentMode);
+    const creditCheck = await this.assertCashCreditLimit(branch, cmd.paymentMethod);
     if (!creditCheck.ok) return creditCheck;
 
     const cartRes = await this.resolveCheckoutCart(cmd.branchId, cmd.items, cmd.promoCode);
@@ -298,62 +298,59 @@ export class CheckoutOrderHandler
     if (!hydrated.ok) return hydrated;
 
     const grossFood = hydrated.value.reduce((acc, l) => {
-      const modSum = l.modifiers.reduce((mAcc, m) => mAcc.plus(m.extraPriceGbp), new Decimal(0));
-      return acc.plus(l.unitPriceGbp.plus(modSum).mul(l.quantity));
+      const modSum = l.modifiers.reduce((mAcc, m) => mAcc.plus(m.extraPrice), new Decimal(0));
+      return acc.plus(l.unitPrice.plus(modSum).mul(l.quantity));
     }, new Decimal(0));
-
     const promoRes = await evaluatePromoCode({
       db: this.uow,
-      restaurantId: branch.restaurantId,
+      brandId: branch.brandId,
       promoCode: cartRes.value.promoCode,
       grossSubtotal: grossFood,
       now: new Date(),
     });
     if (!promoRes.ok) return promoRes;
-
     const orderId = crypto.randomUUID();
     const pointsHeld = Math.max(0, cmd.loyaltyPointsToRedeem ?? 0);
     const loyaltyDiscount =
-      pointsHeld > 0 ? roundGbp(new Decimal('0.01').mul(pointsHeld)) : new Decimal(0);
+      pointsHeld > 0 ? roundMoney(new Decimal('0.01').mul(pointsHeld)) : new Decimal(0);
     const deliveryFee =
       cmd.orderSource === 'ONLINE_DELIVERY' ? new Decimal('2.99') : new Decimal(0);
-
     const aggRes = OrderAggregate.createOrder(
       orderId,
       {
         branchId: branch.id,
-        restaurantId: branch.restaurantId,
+        brandId: branch.brandId,
         customerId: this.request.actorId,
         orderSource: cmd.orderSource,
         stateMachineCode: branch.stateMachineCode,
-        paymentMode: cmd.paymentMode,
-        requiresOnlineCapture: cmd.paymentMode === 'ONLINE_GATEWAY',
+        paymentMethod: cmd.paymentMethod,
+        requiresOnlineCapture: cmd.paymentMethod === 'ONLINE_GATEWAY',
         idempotencyKey: cmd.idempotencyKey,
         lines: hydrated.value,
-        promoDiscountGbp: promoRes.value.promoDiscountGbp,
-        deliveryFeeGbp: deliveryFee,
+        promoDiscount: promoRes.value.promoDiscount,
+        deliveryFee: deliveryFee,
         loyaltyPointsHeld: pointsHeld,
         loyaltyWalletScope: pointsHeld > 0 ? (cmd.loyaltyWalletScope ?? 'PLATFORM') : undefined,
-        loyaltyDiscountGbp: loyaltyDiscount,
+        loyaltyDiscount: loyaltyDiscount,
         allowLoyaltyEarn: promoRes.value.allowLoyaltyEarn,
         allowLoyaltyRedeem: promoRes.value.allowLoyaltyRedeem,
       },
       {
         requestId: this.request.requestId,
         actorId: this.request.actorId,
-        restaurantId: branch.restaurantId,
+        brandId: branch.brandId,
       },
     );
     if (!aggRes.ok) return aggRes;
     const order = aggRes.value;
     await this.orderRepo.save(order);
-    const gwRes = await this.captureOnlinePayment(order, cmd, branch.restaurantId);
+    const gwRes = await this.captureOnlinePayment(order, cmd, branch.brandId);
     if (!gwRes.ok) return gwRes;
     await this.cartStore.clearCart(this.request.actorId, cmd.branchId);
     return ok({
       orderId,
       status: order.snapshot.status,
-      totalAmountGbp: order.snapshot.totalAmountGbp,
+      totalAmount: order.snapshot.totalAmount,
       gatewayReference: gwRes.value,
     });
   }

@@ -1,7 +1,7 @@
 export interface EventMetadata {
   readonly requestId?: string;
   readonly actorId: string;
-  readonly restaurantId?: string;
+  readonly brandId?: string;
 }
 
 export interface DomainEvent<TPayload = Record<string, unknown>> {

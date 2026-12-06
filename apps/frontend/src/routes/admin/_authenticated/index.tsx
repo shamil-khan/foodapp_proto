@@ -46,7 +46,7 @@ function PlatformAdminDashboardPage() {
       const body: RegisterBrandBody = {
         brandName: brandName.trim(),
         handle: cleanHandle,
-        kitchenType: 'RESTAURANT_BRANCH',
+        kitchenType: 'BRAND_BRANCH',
         branchName: `${brandName.trim()} Central`,
         city: city.trim(),
         postcodeSector: 'W1D 3QU',
@@ -74,11 +74,11 @@ function PlatformAdminDashboardPage() {
   });
 
   const toggleStatusMutation = useMutation({
-    mutationFn: async (params: { restaurantId: string; isActive: boolean }) => {
-      await api.PATCH('/api/admin/brands/{restaurantId}/status', {
+    mutationFn: async (params: { brandId: string; isActive: boolean }) => {
+      await api.PATCH('/api/admin/brands/{brandId}/status', {
         params: {
           path: {
-            restaurantId: params.restaurantId,
+            brandId: params.brandId,
           },
         },
         body: {
@@ -94,6 +94,7 @@ function PlatformAdminDashboardPage() {
       });
     },
   });
+
   const loyaltyGovMutation = useMutation({
     mutationFn: async (status: 'ACTIVE' | 'PAUSED_REDEEM' | 'FROZEN') => {
       await api.PATCH('/api/loyalty/governance', {
@@ -216,7 +217,7 @@ function PlatformAdminDashboardPage() {
                 variant={brand.isActiveOverride ? 'destructive' : 'outline'}
                 onPress={() =>
                   toggleStatusMutation.mutate({
-                    restaurantId: brand.id,
+                    brandId: brand.id,
                     isActive: !brand.isActiveOverride,
                   })
                 }

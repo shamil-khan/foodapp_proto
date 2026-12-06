@@ -9,9 +9,9 @@ const BadRequestUnionSchema = z.union([
   DomainErrorResponseSchema,
 ]);
 
-export const getRestaurantBillingRoute = createRoute({
+export const getMerchantBillingRoute = createRoute({
   method: 'get',
-  path: '/restaurant',
+  path: '/merchant',
   tags: [
     'Billing & Accounting',
   ],
@@ -23,12 +23,12 @@ export const getRestaurantBillingRoute = createRoute({
   ],
   request: {
     query: z.object({
-      restaurantId: z
+      brandId: z
         .uuid()
         .optional()
         .openapi({
           param: {
-            name: 'restaurantId',
+            name: 'brandId',
             in: 'query',
           },
         }),
@@ -36,7 +36,7 @@ export const getRestaurantBillingRoute = createRoute({
   },
   responses: {
     200: {
-      description: 'Restaurant billing summary',
+      description: 'Brand billing summary',
       content: {
         'application/json': {
           schema: z.record(z.string(), z.unknown()),
@@ -92,7 +92,7 @@ export const refundOrderRoute = createRoute({
   tags: [
     'Billing & Accounting',
   ],
-  summary: 'Issue full or partial GBP refund via gateway and post reversing journal lines',
+  summary: 'Issue full or partial refund via gateway and post reversing journal lines',
   security: [
     {
       bearerAuth: [],
@@ -105,7 +105,7 @@ export const refundOrderRoute = createRoute({
         'application/json': {
           schema: z.object({
             orderId: z.uuid(),
-            amountGbp: z.string().regex(/^\d+(\.\d{1,2})?$/),
+            amount: z.string().regex(/^\d+(\.\d{1,2})?$/),
             reason: z.string().min(3).max(255),
           }),
         },
@@ -168,7 +168,7 @@ export const refundOrderRoute = createRoute({
 
 export const settleMerchantRoute = createRoute({
   method: 'post',
-  path: '/merchants/{restaurantId}/settle',
+  path: '/merchants/{brandId}/settle',
   tags: [
     'Billing & Accounting',
   ],
@@ -180,9 +180,9 @@ export const settleMerchantRoute = createRoute({
   ],
   request: {
     params: z.object({
-      restaurantId: z.uuid().openapi({
+      brandId: z.uuid().openapi({
         param: {
-          name: 'restaurantId',
+          name: 'brandId',
           in: 'path',
         },
       }),
@@ -206,7 +206,7 @@ export const settleMerchantRoute = createRoute({
         'application/json': {
           schema: z.object({
             settlementId: z.string(),
-            netPayoutGbp: z.string(),
+            netPayout: z.string(),
           }),
         },
       },

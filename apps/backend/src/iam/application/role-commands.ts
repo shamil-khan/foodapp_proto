@@ -1,8 +1,8 @@
 import {
+  BrandBranchTable,
+  BrandStaffTable,
   type DbExecutor,
   type PermissionEffect,
-  RestaurantBranchTable,
-  RestaurantStaffTable,
   StaffBranchAssignmentTable,
   StaffDirectPermissionTable,
   StaffRolePermissionTable,
@@ -13,7 +13,6 @@ import {
   sqlUpdate,
   TENANT_PERMISSIONS,
   type TenantPermission,
-  type TenantRole,
   type UnitOfWork,
 } from '@foodapp/db';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
@@ -35,7 +34,7 @@ export interface CreateStaffRoleCommand
       permissions: TenantPermission[];
     }>
   > {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly name: string;
   readonly description?: string;
   readonly permissions: readonly TenantPermission[];
@@ -69,7 +68,7 @@ export class CreateStaffRoleHandler
       permissions: TenantPermission[];
     }>
   > {
-    const access = this.authz.assertRestaurantAccess(cmd.restaurantId, 'staff:roles:manage');
+    const access = this.authz.assertBrandAccess(cmd.brandId, 'staff:roles:manage');
     if (!access.ok) return access;
 
     const cleanName = cmd.name.trim().toUpperCase();
@@ -86,7 +85,7 @@ export class CreateStaffRoleHandler
       .select([
         rCols.id,
       ])
-      .whereEq(rCols.restaurantId, cmd.restaurantId)
+      .whereEq(rCols.brandId, cmd.brandId)
       .whereEq(rCols.name, cleanName)
       .activeOnly()
       .compile();
@@ -101,7 +100,7 @@ export class CreateStaffRoleHandler
     const createdRoleId = await this.uow.transaction(async (tx) => {
       const insertRole = sqlInsert(StaffRoleTable)
         .values({
-          restaurantId: cmd.restaurantId,
+          brandId: cmd.brandId,
           name: cleanName,
           description: cmd.description?.trim() ?? null,
           isSystemRole: false,
@@ -174,7 +173,7 @@ export class UpdateStaffRoleHandler
     const roleQuery = sqlSelect(StaffRoleTable)
       .select([
         rCols.id,
-        rCols.restaurantId,
+        rCols.brandId,
         rCols.name,
         rCols.isSystemRole,
       ])
@@ -187,7 +186,7 @@ export class UpdateStaffRoleHandler
       return err(new DomainError('ROLE_NOT_FOUND', `Role ${cmd.roleId} not found.`, 404));
     }
 
-    const access = this.authz.assertRestaurantAccess(role.restaurantId, 'staff:roles:manage');
+    const access = this.authz.assertBrandAccess(role.brandId, 'staff:roles:manage');
     if (!access.ok) return access;
 
     // Predefined system roles are immutable across all tenants
@@ -287,7 +286,7 @@ export class DeleteStaffRoleHandler
     const roleQuery = sqlSelect(StaffRoleTable)
       .select([
         rCols.id,
-        rCols.restaurantId,
+        rCols.brandId,
         rCols.isSystemRole,
       ])
       .whereEq(rCols.id, cmd.roleId)
@@ -299,7 +298,7 @@ export class DeleteStaffRoleHandler
       return err(new DomainError('ROLE_NOT_FOUND', `Role ${cmd.roleId} not found.`, 404));
     }
 
-    const access = this.authz.assertRestaurantAccess(role.restaurantId, 'staff:roles:manage');
+    const access = this.authz.assertBrandAccess(role.brandId, 'staff:roles:manage');
     if (!access.ok) return access;
 
     if (role.isSystemRole) {
@@ -350,13 +349,6 @@ export interface AssignStaffBranchAccessCommand extends Command<Result<void>> {
   readonly directPermissions?: readonly TenantPermission[];
   readonly directRules?: readonly DirectPermissionRuleInput[];
   readonly isPrimary?: boolean;
-}
-
-function mapRoleNameToLegacyEnum(roleName: string): TenantRole {
-  if (roleName === 'OWNER' || roleName === 'BRAND_OWNER') return 'OWNER';
-  if (roleName === 'OPERATIONAL_MANAGER') return 'ADMIN';
-  if (roleName === 'BRANCH_MANAGER') return 'MANAGER';
-  return 'ORDER_TAKER';
 }
 
 export class AssignStaffBranchAccessHandler
@@ -510,11 +502,11 @@ export class AssignStaffBranchAccessHandler
   }
 
   async execute(cmd: AssignStaffBranchAccessCommand): Promise<Result<void>> {
-    const sCols = RestaurantStaffTable.cols;
-    const sQ = sqlSelect(RestaurantStaffTable)
+    const sCols = BrandStaffTable.cols;
+    const sQ = sqlSelect(BrandStaffTable)
       .select([
         sCols.id,
-        sCols.restaurantId,
+        sCols.brandId,
       ])
       .whereEq(sCols.id, cmd.staffId)
       .activeOnly()
@@ -523,19 +515,19 @@ export class AssignStaffBranchAccessHandler
     if (!staff)
       return err(new DomainError('STAFF_NOT_FOUND', `Staff member ${cmd.staffId} not found.`, 404));
 
-    const access = this.authz.assertRestaurantAccess(staff.restaurantId, 'staff:manage');
+    const access = this.authz.assertBrandAccess(staff.brandId, 'staff:manage');
     if (!access.ok) return access;
 
     const branchId = cmd.branchId ?? this.request.branchId;
     if (!branchId) return err(new DomainError('MISSING_BRANCH', 'branchId is required.', 400));
 
-    const bCols = RestaurantBranchTable.cols;
-    const bQ = sqlSelect(RestaurantBranchTable)
+    const bCols = BrandBranchTable.cols;
+    const bQ = sqlSelect(BrandBranchTable)
       .select([
         bCols.id,
       ])
       .whereEq(bCols.id, branchId)
-      .whereEq(bCols.restaurantId, staff.restaurantId)
+      .whereEq(bCols.brandId, staff.brandId)
       .activeOnly()
       .compile();
     const targetBranch = await this.uow.queryOne(bQ);
@@ -543,7 +535,7 @@ export class AssignStaffBranchAccessHandler
       return err(
         new DomainError(
           'BRANCH_FORBIDDEN',
-          `Branch ${branchId} does not belong to brand ${staff.restaurantId}.`,
+          `Branch ${branchId} does not belong to brand ${staff.brandId}.`,
           403,
         ),
       );
@@ -552,14 +544,14 @@ export class AssignStaffBranchAccessHandler
     const rQ = sqlSelect(StaffRoleTable)
       .select([
         rCols.id,
-        rCols.restaurantId,
+        rCols.brandId,
         rCols.name,
       ])
       .whereEq(rCols.id, cmd.roleId)
       .activeOnly()
       .compile();
     const targetRole = await this.uow.queryOne(rQ);
-    if (targetRole?.restaurantId !== staff.restaurantId) {
+    if (targetRole?.brandId !== staff.brandId) {
       return err(
         new DomainError('ROLE_NOT_FOUND', 'Target role does not exist in this brand.', 404),
       );
@@ -591,10 +583,9 @@ export class AssignStaffBranchAccessHandler
       );
       await this.replaceStaffDirectRules(staff.id, cmd.branchId, normalizedRules, tx);
 
-      const updateStaff = sqlUpdate(RestaurantStaffTable)
+      const updateStaff = sqlUpdate(BrandStaffTable)
         .set({
           roleId: targetRole.id,
-          role: mapRoleNameToLegacyEnum(targetRole.name),
         })
         .withAuditBump(this.request.actorId)
         .whereEq(sCols.id, staff.id)

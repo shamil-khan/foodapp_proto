@@ -21,7 +21,7 @@ interface OrderDetailDto {
   vatTotal: string;
   deliveryFee: string;
   discountTotal?: string;
-  loyaltyDiscountGbp?: string;
+  loyaltyDiscount?: string;
   totalAmount: string;
   createdAt: string;
   items: Array<{
@@ -186,7 +186,7 @@ function OrderReceiptPage() {
                 <span>{formatPrice(order.subtotal)}</span>
               </div>
               <div className='flex justify-between text-muted-foreground'>
-                <span>UK VAT (Included)</span>
+                <span>VAT (Included)</span>
                 <span>{formatPrice(order.vatTotal)}</span>
               </div>
               {Number(order.deliveryFee ?? 0) > 0 && (

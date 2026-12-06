@@ -28,19 +28,17 @@ function AdminAuthenticatedLayout() {
   const qc = useQueryClient();
 
   const [ticketIdInput, setTicketIdInput] = useState(session.activeSupportTicketId ?? '');
-  const [restaurantIdInput, setRestaurantIdInput] = useState(
-    session.activeSupportRestaurantId ?? '',
-  );
+  const [brandIdInput, setBrandIdInput] = useState(session.activeSupportBrandId ?? '');
 
   const handleAttachTicket = async () => {
     const cleanTicket = ticketIdInput.trim();
-    const cleanRest = restaurantIdInput.trim();
-    if (!cleanTicket || !cleanRest) {
+    const cleanBrand = brandIdInput.trim();
+    if (!cleanTicket || !cleanBrand) {
       await authStore.setActiveSupportTicket(null);
     } else {
       await authStore.setActiveSupportTicket({
         ticketId: cleanTicket,
-        restaurantId: cleanRest,
+        brandId: cleanBrand,
       });
     }
     await qc.invalidateQueries();
@@ -72,8 +70,8 @@ function AdminAuthenticatedLayout() {
             className='h-7 w-44 text-xs'
           />
           <Input
-            value={restaurantIdInput}
-            onChange={(e) => setRestaurantIdInput(e.target.value)}
+            value={brandIdInput}
+            onChange={(e) => setBrandIdInput(e.target.value)}
             placeholder='Target Brand UUID'
             className='h-7 w-44 text-xs'
           />

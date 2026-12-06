@@ -1,6 +1,6 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import {
-  getRestaurantBillingRoute,
+  getMerchantBillingRoute,
   refundOrderRoute,
   settleMerchantRoute,
 } from '@/billing/services/billing-schemas';
@@ -12,9 +12,9 @@ export const billingRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
 
-billingRoutes.use('/restaurant', guard(AuthPolicy.permission('ledger:read')));
-billingRoutes.openapi(getRestaurantBillingRoute, (c) =>
-  c.var.di.get('billingController').getRestaurantBilling(c, c.req.valid('query')),
+billingRoutes.use('/merchant', guard(AuthPolicy.permission('ledger:read')));
+billingRoutes.openapi(getMerchantBillingRoute, (c) =>
+  c.var.di.get('billingController').getMerchantBilling(c, c.req.valid('query')),
 );
 
 billingRoutes.use('/refunds', guard(AuthPolicy.permission('orders:settle')));
@@ -23,7 +23,7 @@ billingRoutes.openapi(refundOrderRoute, (c) =>
 );
 
 billingRoutes.post(
-  '/merchants/:restaurantId/settle',
+  '/merchants/:brandId/settle',
   guard(AuthPolicy.tenantOrElevatedPermission('platform:support:billing-settle', 'ledger:read')),
 );
 

@@ -6,7 +6,7 @@ export class MockCardTerminalAdapter implements CardTerminalPort {
   async recordTerminalTap(params: {
     readonly terminalId: string;
     readonly orderId: string;
-    readonly amountGbp: Decimal;
+    readonly amount: Decimal;
     readonly authCode?: string;
   }): Promise<{
     readonly approved: boolean;
@@ -21,7 +21,7 @@ export class MockCardTerminalAdapter implements CardTerminalPort {
     const suffix = crypto.randomUUID().slice(0, 8).toUpperCase();
     return {
       approved: true,
-      terminalTxRef: `UKPDQ-${params.terminalId}-${suffix}`,
+      terminalTxRef: `PDQ-${params.terminalId}-${suffix}`,
     };
   }
 }

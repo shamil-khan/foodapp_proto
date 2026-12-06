@@ -13,7 +13,7 @@ export interface CreateApprovedSupportTicketCommand
       readonly expiresAt: string;
     }>
   > {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly branchId?: string | null;
   readonly assignedPlatformUserId?: string | null;
   readonly scopePermission: PlatformSupportScope;
@@ -61,7 +61,7 @@ export class CreateApprovedSupportTicketHandler
       );
     }
 
-    const access = this.authz.assertRestaurantAccess(cmd.restaurantId, 'brand:support:authorize');
+    const access = this.authz.assertBrandAccess(cmd.brandId, 'brand:support:authorize');
     if (!access.ok) return access;
 
     if (!isValidPlatformSupportScope(cmd.scopePermission)) {
@@ -73,7 +73,7 @@ export class CreateApprovedSupportTicketHandler
     const expiresAt = new Date(now.getTime() + hours * 3_600_000);
 
     const created = await this.repo.createApprovedTicket({
-      restaurantId: cmd.restaurantId,
+      brandId: cmd.brandId,
       branchId: cmd.branchId ?? null,
       requestedByStaffId: this.request.actorId,
       approvedByStaffId: this.request.actorId,
@@ -118,10 +118,7 @@ export class RevokeSupportTicketHandler
       return err(new DomainError('TICKET_NOT_FOUND', 'Support ticket not found.', 404));
     }
 
-    const access = this.authz.assertRestaurantAccess(
-      ticket.restaurantId,
-      'brand:support:authorize',
-    );
+    const access = this.authz.assertBrandAccess(ticket.brandId, 'brand:support:authorize');
     if (!access.ok) return access;
 
     await this.repo.revokeTicket(ticket.id, this.request.actorId);

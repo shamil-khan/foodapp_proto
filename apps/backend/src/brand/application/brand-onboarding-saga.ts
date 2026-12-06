@@ -12,7 +12,7 @@ import type { PgSagaRepository } from '@/core/infrastructure/pg-saga-repository'
 import { AppLogger } from '@/logger';
 
 interface BrandOnboardingSagaState extends Record<string, unknown> {
-  restaurantId: string;
+  brandId: string;
   branchId: string;
   ownerStaffId: string;
   iamBootstrapped: boolean;
@@ -37,10 +37,10 @@ export class BrandOnboardingSaga {
       const p = event.payload as unknown as BrandRegisteredPayload;
       await this.sagaRepo.findOrCreate<BrandOnboardingSagaState>(
         BrandOnboardingSaga.SAGA_TYPE,
-        p.restaurantId,
+        p.brandId,
         'AWAITING_IAM_AND_CATALOG_BOOTSTRAP',
         {
-          restaurantId: p.restaurantId,
+          brandId: p.brandId,
           branchId: p.branchId,
           ownerStaffId: p.ownerStaffId,
           iamBootstrapped: false,
@@ -52,12 +52,12 @@ export class BrandOnboardingSaga {
 
     eventBus.subscribe('BrandOwnerBootstrapped', async (event) => {
       const p = event.payload as unknown as BrandOwnerBootstrappedPayload;
-      await this.markStepDone(p.restaurantId, 'iamBootstrapped', event.metadata.actorId);
+      await this.markStepDone(p.brandId, 'iamBootstrapped', event.metadata.actorId);
     });
 
     eventBus.subscribe('BrandCatalogInitialized', async (event) => {
       const p = event.payload as unknown as BrandCatalogInitializedPayload;
-      await this.markStepDone(p.restaurantId, 'catalogInitialized', event.metadata.actorId);
+      await this.markStepDone(p.brandId, 'catalogInitialized', event.metadata.actorId);
     });
 
     eventBus.subscribe('BrandOnboardingStepFailed', async (event) => {
@@ -67,7 +67,7 @@ export class BrandOnboardingSaga {
   }
 
   private async markStepDone(
-    restaurantId: string,
+    brandId: string,
     field: 'iamBootstrapped' | 'catalogInitialized',
     actorId: string,
   ): Promise<void> {
@@ -75,10 +75,10 @@ export class BrandOnboardingSaga {
     await this.uow.transaction(async (tx) => {
       const saga = await this.sagaRepo.findOrCreate<BrandOnboardingSagaState>(
         BrandOnboardingSaga.SAGA_TYPE,
-        restaurantId,
+        brandId,
         'AWAITING_IAM_AND_CATALOG_BOOTSTRAP',
         {
-          restaurantId,
+          brandId,
           branchId: '',
           ownerStaffId: '',
           iamBootstrapped: false,
@@ -106,18 +106,18 @@ export class BrandOnboardingSaga {
     });
   }
 
-  private async purgeBrandTables(tx: DbExecutor, restaurantId: string): Promise<void> {
-    await tx.executeRaw(`DELETE FROM "PaymentConfig" WHERE "restaurantId" = $1`, [
-      restaurantId,
+  private async purgeBrandTables(tx: DbExecutor, brandId: string): Promise<void> {
+    await tx.executeRaw(`DELETE FROM "PaymentConfig" WHERE "brandId" = $1`, [
+      brandId,
     ]);
-    await tx.executeRaw(`DELETE FROM "RestaurantLayout" WHERE "restaurantId" = $1`, [
-      restaurantId,
+    await tx.executeRaw(`DELETE FROM "BrandLayout" WHERE "brandId" = $1`, [
+      brandId,
     ]);
-    await tx.executeRaw(`DELETE FROM "RestaurantBranch" WHERE "restaurantId" = $1`, [
-      restaurantId,
+    await tx.executeRaw(`DELETE FROM "BrandBranch" WHERE "brandId" = $1`, [
+      brandId,
     ]);
-    await tx.executeRaw(`DELETE FROM "Restaurant" WHERE "id" = $1`, [
-      restaurantId,
+    await tx.executeRaw(`DELETE FROM "Brand" WHERE "id" = $1`, [
+      brandId,
     ]);
   }
 
@@ -128,10 +128,10 @@ export class BrandOnboardingSaga {
   ): Promise<void> {
     const saga = await this.sagaRepo.findOrCreate<BrandOnboardingSagaState>(
       BrandOnboardingSaga.SAGA_TYPE,
-      failed.restaurantId,
+      failed.brandId,
       'COMPENSATING',
       {
-        restaurantId: failed.restaurantId,
+        brandId: failed.brandId,
         branchId: failed.branchId,
         ownerStaffId: failed.ownerStaffId,
         iamBootstrapped: false,
@@ -140,17 +140,17 @@ export class BrandOnboardingSaga {
       actorId,
     );
 
-    // Notify IAM & Catalog contexts to purge their child records before deleting parent Restaurant rows
+    // Notify IAM & Catalog contexts to purge their child records before deleting parent Brand rows
     await this.eventBus.publish([
       {
         eventId: crypto.randomUUID(),
-        aggregateId: failed.restaurantId,
+        aggregateId: failed.brandId,
         aggregateType: 'BrandOnboardingSaga',
         eventType: 'BrandOnboardingCompensationRequested',
         version: 1,
         occurredAt: new Date(),
         payload: {
-          restaurantId: failed.restaurantId,
+          brandId: failed.brandId,
           branchId: failed.branchId,
           ownerStaffId: failed.ownerStaffId,
           reason: failed.reason,
@@ -158,13 +158,13 @@ export class BrandOnboardingSaga {
         metadata: {
           requestId,
           actorId,
-          restaurantId: failed.restaurantId,
+          brandId: failed.brandId,
         },
       },
     ]);
 
     await this.uow.transaction(async (tx) => {
-      await this.purgeBrandTables(tx, failed.restaurantId);
+      await this.purgeBrandTables(tx, failed.brandId);
       await this.sagaRepo.advanceStep(
         saga.id,
         saga.rowVersion,
@@ -177,6 +177,6 @@ export class BrandOnboardingSaga {
       );
     });
 
-    this.log.error`Rolled back brand onboarding for ${failed.restaurantId}: ${failed.reason}`;
+    this.log.error`Rolled back brand onboarding for ${failed.brandId}: ${failed.reason}`;
   }
 }

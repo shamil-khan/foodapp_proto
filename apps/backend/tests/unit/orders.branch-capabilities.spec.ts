@@ -8,11 +8,11 @@ import { OrderController } from '@/orders/services/order-controller';
 function isChannelPaymentAllowed(
   capabilities: Record<string, string[]>,
   orderSource: OrderChannel,
-  paymentMode: OrderPaymentMode,
+  paymentMethod: OrderPaymentMode,
 ): boolean {
   const capKey = orderSource === 'ONLINE_DELIVERY' ? 'DELIVERY' : orderSource;
   const allowedModes = capabilities[capKey] ?? [];
-  return allowedModes.length === 0 || allowedModes.includes(paymentMode);
+  return allowedModes.length === 0 || allowedModes.includes(paymentMethod);
 }
 
 describe('orders.branch-capabilities — Channel Payment Capability & Cash Credit Guard', () => {
@@ -44,15 +44,14 @@ describe('orders.branch-capabilities — Channel Payment Capability & Cash Credi
     expect(isChannelPaymentAllowed(onlineOnly, 'ONLINE_DELIVERY', 'COD')).toBe(false);
     expect(isChannelPaymentAllowed(onlineOnly, 'ONLINE_DELIVERY', 'ONLINE_GATEWAY')).toBe(true);
 
-    const cashReceivableGbp = new Decimal('250.00');
-    const maxCreditLimitGbp = new Decimal('200.00');
-    expect(cashReceivableGbp.gte(maxCreditLimitGbp)).toBe(true);
+    const cashReceivable = new Decimal('250.00');
+    const maxCreditLimit = new Decimal('200.00');
+    expect(cashReceivable.gte(maxCreditLimit)).toBe(true);
   });
 });
 
-// Append to apps/backend/tests/unit/orders.branch-capabilities.spec.ts
 describe('OrderController.listOrders — Active Branch Resolution', () => {
-  it('defaults to request.branchId (not brand restaurantId) when no query param is supplied', async () => {
+  it('defaults to request.branchId (not brandId) when no query param is supplied', async () => {
     let askedQueryPayload: Record<string, unknown> | undefined;
     const controller = new OrderController(
       {} as never,
@@ -70,7 +69,7 @@ describe('OrderController.listOrders — Active Branch Resolution', () => {
         requestId: 'req-list-1',
         actorId: 'staff-1',
         actorSource: 'POS_STAFF',
-        restaurantId: 'brand-uuid-111',
+        brandId: 'brand-uuid-111',
         branchId: 'branch-uuid-222',
         permissions: [
           'orders:read',
@@ -86,6 +85,6 @@ describe('OrderController.listOrders — Active Branch Resolution', () => {
     } as unknown as Context<AppEnv>;
 
     await controller.listOrders(fakeCtx, {});
-    expect(askedQueryPayload?.restaurantId).toBe('branch-uuid-222');
+    expect(askedQueryPayload?.branchId).toBe('branch-uuid-222');
   });
 });

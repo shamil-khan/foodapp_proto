@@ -6,7 +6,7 @@ import { KdsTicketVisitor } from '@/orders/domain/order-visitor';
 const meta = {
   requestId: 'req-snap-1',
   actorId: 'user-1',
-  restaurantId: 'rest-1',
+  brandId: 'brand-1',
 };
 
 describe('orders.pricing-snapshots — Immutable Modifier & UK VAT Snapshots', () => {
@@ -15,15 +15,15 @@ describe('orders.pricing-snapshots — Immutable Modifier & UK VAT Snapshots', (
       'ord-snap-1',
       {
         branchId: 'branch-1',
-        restaurantId: 'rest-1',
+        brandId: 'brand-1',
         customerId: 'user-1',
         orderSource: 'ONLINE_DELIVERY',
         stateMachineCode: 'FULL_KDS_DELIVERY',
-        paymentMode: 'ONLINE_GATEWAY',
+        paymentMethod: 'ONLINE_GATEWAY',
         requiresOnlineCapture: true,
-        promoDiscountGbp: new Decimal('5.00'),
-        deliveryFeeGbp: new Decimal('2.99'),
-        loyaltyDiscountGbp: new Decimal('1.00'),
+        promoDiscount: new Decimal('5.00'),
+        deliveryFee: new Decimal('2.99'),
+        loyaltyDiscount: new Decimal('1.00'),
         loyaltyPointsHeld: 100,
         loyaltyWalletScope: 'PLATFORM',
         lines: [
@@ -32,7 +32,7 @@ describe('orders.pricing-snapshots — Immutable Modifier & UK VAT Snapshots', (
             menuItemId: 'item-burger',
             itemName: 'Double Smash Burger',
             quantity: 2,
-            unitPriceGbp: new Decimal('10.00'),
+            unitPrice: new Decimal('10.00'),
             vatRatePercent: new Decimal('20.00'),
             allergenFlags: [
               'GLUTEN',
@@ -43,7 +43,7 @@ describe('orders.pricing-snapshots — Immutable Modifier & UK VAT Snapshots', (
               {
                 modifierId: 'mod-cheese',
                 name: 'Aged Cheddar',
-                extraPriceGbp: new Decimal('2.50'),
+                extraPrice: new Decimal('2.50'),
               },
             ],
           },
@@ -52,7 +52,7 @@ describe('orders.pricing-snapshots — Immutable Modifier & UK VAT Snapshots', (
             menuItemId: 'item-drink',
             itemName: 'Sparkling Elderflower',
             quantity: 1,
-            unitPriceGbp: new Decimal('3.00'),
+            unitPrice: new Decimal('3.00'),
             vatRatePercent: new Decimal('0.00'),
             allergenFlags: [],
             kdsTarget: 'BAR_PRINTER',
@@ -67,8 +67,8 @@ describe('orders.pricing-snapshots — Immutable Modifier & UK VAT Snapshots', (
     if (!res.ok) return;
 
     const snap = res.value.snapshot;
-    // Gross lines = 2*(10+2.50) + 3.00 = 28.00; after £5.00 promo = 23.00
-    expect(snap.subtotalGbp).toBe('23.00');
+
+    expect(snap.subtotal).toBe('23.00');
     expect(snap.items[0]?.modifiers).toHaveLength(1);
     expect(snap.items[0]?.allergenFlags).toEqual([
       'GLUTEN',

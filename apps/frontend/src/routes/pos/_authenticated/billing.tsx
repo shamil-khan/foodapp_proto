@@ -9,9 +9,9 @@ import { authStore } from '@/lib/auth-store';
 import { formatPrice } from '@/lib/format';
 
 interface BillingSummaryPayload {
-  restaurantId: string;
-  unsettledOnlinePayableGbp: string;
-  unsettledCashReceivableGbp: string;
+  brandId: string;
+  unsettledOnlinePayable: string;
+  unsettledCashReceivable: string;
   recentJournalLines: Array<{
     id: string;
     orderId: string | null;
@@ -22,7 +22,7 @@ interface BillingSummaryPayload {
   }>;
   settlements: Array<{
     id: string;
-    netPayoutGbp: string;
+    netPayout: string;
     status: string;
     payoutReference: string | null;
   }>;
@@ -36,25 +36,24 @@ export const Route = createFileRoute('/pos/_authenticated/billing')({
       });
     }
   },
-  loader: ({ context }) =>
-    context.queryClient.ensureQueryData(apiQueries.getApiBillingRestaurant()),
+  loader: ({ context }) => context.queryClient.ensureQueryData(apiQueries.getApiBillingMerchant()),
   component: PosBillingPage,
 });
 
 function PosBillingPage() {
   const { session } = Route.useRouteContext();
   const qc = useQueryClient();
-  const restaurantId = session.restaurantId ?? '';
+  const brandId = session.brandId ?? '';
 
-  const { data: resp } = useSuspenseQuery(apiQueries.getApiBillingRestaurant());
+  const { data: resp } = useSuspenseQuery(apiQueries.getApiBillingMerchant());
   const summary = resp.data as unknown as BillingSummaryPayload;
 
   const settleMutation = useMutation({
     mutationFn: async () => {
-      await api.POST('/api/billing/merchants/{restaurantId}/settle', {
+      await api.POST('/api/billing/merchants/{brandId}/settle', {
         params: {
           path: {
-            restaurantId,
+            brandId,
           },
         },
         body: {
@@ -66,7 +65,7 @@ function PosBillingPage() {
     onSuccess: () => {
       void qc.invalidateQueries({
         queryKey: [
-          '/api/billing/restaurant',
+          '/api/billing/merchant',
         ],
       });
     },
@@ -76,10 +75,10 @@ function PosBillingPage() {
     <div className='mx-auto max-w-5xl space-y-6'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div>
-          <h1 className='text-xl font-bold'>Double-Entry GBP Ledger & B2B Payouts</h1>
+          <h1 className='text-xl font-bold'>Double-Entry Ledger &amp; B2B Payouts</h1>
           <p className='text-xs text-muted-foreground'>
-            Online Payable: {formatPrice(summary.unsettledOnlinePayableGbp)} • Cash Commission
-            Receivable: {formatPrice(summary.unsettledCashReceivableGbp)}
+            Online Payable: {formatPrice(summary.unsettledOnlinePayable)} • Cash Commission
+            Receivable: {formatPrice(summary.unsettledCashReceivable)}
           </p>
         </div>
         <Button
@@ -97,7 +96,7 @@ function PosBillingPage() {
       <Card size='sm'>
         <CardHeader>
           <CardTitle>Recent Double-Entry Journal Lines</CardTitle>
-          <CardDescription>Balanced UK GAAP debit & credit postings</CardDescription>
+          <CardDescription>Balanced GAAP debit &amp; credit postings</CardDescription>
         </CardHeader>
         <CardContent className='space-y-2'>
           {(summary.recentJournalLines ?? []).slice(0, 15).map((line) => (

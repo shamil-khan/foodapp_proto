@@ -32,7 +32,7 @@ export const ItemIdParamSchema = z.object({
 });
 
 export const UpsertPricingPolicyBodySchema = z.object({
-  restaurantId: z.uuid().optional(),
+  brandId: z.uuid().optional(),
   branchId: z.uuid().nullable().optional(),
   menuPricingMode: MenuPricingModeSchema,
   maxDirectPriceDeltaPercent: z.number().min(0).max(100),
@@ -58,7 +58,7 @@ export const ReviewPriceOverrideBodySchema = z.object({
 });
 
 export const CreateMenuItemBodySchema = z.object({
-  restaurantId: z.uuid().optional(),
+  brandId: z.uuid().optional(),
   categoryId: z.uuid(),
   branchId: z.uuid().nullable().optional(),
   name: z.string().min(2).max(120),
@@ -106,14 +106,14 @@ export const DiscoveryDishItemSchema = z
   })
   .openapi('DiscoveryDishItem');
 
-export const discoverUkDishesRoute = createRoute({
+export const discoverDishesRoute = createRoute({
   method: 'get',
   path: '/discovery/items',
   tags: [
     'Catalog',
   ],
   summary:
-    'Discover online-serving UK dishes across brands with skip/take pagination, location filters, #tags, and branch lock',
+    'Discover online-serving dishes across brands with skip/take pagination, location filters, #tags, and branch lock',
   request: {
     query: PaginationQuerySchema.extend({
       city: z
@@ -174,7 +174,7 @@ export const discoverUkDishesRoute = createRoute({
   },
   responses: {
     200: {
-      description: 'Paginated cross-brand UK dish feed',
+      description: 'Paginated cross-brand dish feed',
       content: {
         'application/json': {
           schema: z.object({
@@ -246,12 +246,12 @@ export const listBrandCategoriesRoute = createRoute({
   ],
   request: {
     query: z.object({
-      restaurantId: z
+      brandId: z
         .uuid()
         .optional()
         .openapi({
           param: {
-            name: 'restaurantId',
+            name: 'brandId',
             in: 'query',
           },
         }),

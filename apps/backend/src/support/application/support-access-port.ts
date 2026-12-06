@@ -6,7 +6,7 @@ export interface ValidateSupportTicketInput {
   readonly ticketId: string;
   readonly platformUserId: string;
   readonly requiredScope?: PlatformSupportScope;
-  readonly expectedRestaurantId?: string;
+  readonly expectedBrandId?: string;
   readonly expectedBranchId?: string;
   readonly httpMethod: string;
   readonly httpPath: string;

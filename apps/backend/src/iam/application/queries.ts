@@ -1,4 +1,4 @@
-import { RestaurantStaffTable, sqlSelect, UserTable } from '@foodapp/db';
+import { BrandStaffTable, sqlSelect, UserTable } from '@foodapp/db';
 import type { RequestContext } from '@/container';
 import type { Query, QueryHandler } from '@/core/application/cqrs';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
@@ -8,8 +8,8 @@ export interface ActiveActorProfileDto {
   source: 'ANONYMOUS' | 'CUSTOMER' | 'POS_STAFF' | 'PLATFORM_STAFF';
   name: string;
   email: string;
-  role: string;
-  restaurantId?: string;
+  roleName: string;
+  brandId?: string;
   branchId?: string;
 }
 
@@ -28,15 +28,14 @@ export class GetCurrentActorHandler
 
   async execute(): Promise<ActiveActorProfileDto | null> {
     if (this.request.actorSource === 'POS_STAFF') {
-      const { cols } = RestaurantStaffTable;
-      const q = sqlSelect(RestaurantStaffTable)
+      const { cols } = BrandStaffTable;
+      const q = sqlSelect(BrandStaffTable)
         .select([
           cols.id,
           cols.name,
           cols.username,
           cols.email,
-          cols.role,
-          cols.restaurantId,
+          cols.brandId,
         ])
         .whereEq(cols.id, this.request.actorId)
         .activeOnly()
@@ -53,8 +52,8 @@ export class GetCurrentActorHandler
         source: 'POS_STAFF',
         name: staff.name,
         email: fallbackEmail,
-        role: staff.role,
-        restaurantId: staff.restaurantId,
+        roleName: this.request.roleName ?? '',
+        brandId: staff.brandId,
         branchId: this.request.branchId,
       };
     }
@@ -80,7 +79,7 @@ export class GetCurrentActorHandler
         source: this.request.actorSource,
         name: user.name,
         email: user.email,
-        role: user.role,
+        roleName: user.role,
       };
     }
 

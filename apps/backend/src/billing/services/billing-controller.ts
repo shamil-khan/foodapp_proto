@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { RestaurantBillingSummaryDto } from '@/billing/application/queries';
+import type { BrandBillingSummaryDto } from '@/billing/application/queries';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
 import { DomainError, type Result } from '@/core/domain/result';
@@ -27,16 +27,16 @@ export class BillingController {
     this.request = request;
   }
 
-  async getRestaurantBilling(
+  async getMerchantBilling(
     c: Context<AppEnv>,
     query: {
-      restaurantId?: string;
+      brandId?: string;
     },
   ) {
-    const restaurantId = query.restaurantId ?? this.request.restaurantId ?? '';
+    const brandId = query.brandId ?? this.request.brandId ?? '';
     try {
-      const summary = await this.queryBus.ask<RestaurantBillingSummaryDto>('GetRestaurantBilling', {
-        restaurantId,
+      const summary = await this.queryBus.ask<BrandBillingSummaryDto>('GetBrandBilling', {
+        brandId,
       });
       return c.json(summary as unknown as Record<string, unknown>, 200);
     } catch (error) {
@@ -49,7 +49,7 @@ export class BillingController {
     c: Context<AppEnv>,
     body: {
       orderId: string;
-      amountGbp: string;
+      amount: string;
       reason: string;
     },
   ) {
@@ -68,7 +68,7 @@ export class BillingController {
   async settleMerchant(
     c: Context<AppEnv>,
     params: {
-      restaurantId: string;
+      brandId: string;
     },
     body: {
       applyLoyaltyOffset?: boolean;
@@ -79,12 +79,12 @@ export class BillingController {
       Result<
         {
           settlementId: string;
-          netPayoutGbp: string;
+          netPayout: string;
         },
         DomainError
       >
     >('SettleMerchant', {
-      restaurantId: params.restaurantId,
+      brandId: params.brandId,
       ...body,
     });
     if (!res.ok) return mapBillingError(c, res.error);

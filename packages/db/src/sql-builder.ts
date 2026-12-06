@@ -20,7 +20,7 @@ type ColKey<T extends AnyTable> = Extract<keyof T['cols'], string>;
 type ColRef<T extends AnyTable> = T['cols'][ColKey<T>];
 
 /**
- * Extracts the TypeScript property key from a quoted column reference (`'"restaurantId"'` -> `'restaurantId'`)
+ * Extracts the TypeScript property key from a quoted column reference (`'"brandId"'` -> `'brandId'`).
  */
 type KeyFromColRef<T extends AnyTable, TRef extends ColRef<T>> = {
   [K in ColKey<T>]: T['cols'][K] extends TRef ? K : never;

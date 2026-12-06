@@ -30,14 +30,14 @@ export class LoyaltyController {
     c: Context<AppEnv>,
     query: {
       scope?: 'PLATFORM' | 'MERCHANT';
-      merchantId?: string;
+      brandId?: string;
     },
   ) {
     try {
       const summary = await this.queryBus.ask<CustomerLoyaltySummaryDto>('GetCustomerLoyalty', {
         userId: this.request.actorId,
         issuerScope: query.scope,
-        merchantId: query.merchantId,
+        brandId: query.brandId,
       });
       return c.json(summary as unknown as Record<string, unknown>, 200);
     } catch (error) {
@@ -47,12 +47,12 @@ export class LoyaltyController {
   }
 
   async updateGovernance(c: Context<AppEnv>, body: Record<string, unknown>) {
-    const restaurantId = (body.restaurantId as string | undefined) ?? this.request.restaurantId;
+    const brandId = (body.brandId as string | undefined) ?? this.request.brandId;
     const res = await this.commandBus.dispatch<Result<void, DomainError>>(
       'UpdateLoyaltyGovernance',
       {
         ...body,
-        restaurantId,
+        brandId,
       },
     );
     if (!res.ok) return mapLoyaltyError(c, res.error);

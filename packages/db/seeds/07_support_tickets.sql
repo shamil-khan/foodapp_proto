@@ -2,7 +2,7 @@
 INSERT INTO
   "SupportTicket" (
     "id",
-    "restaurantId",
+    "brandId",
     "branchId",
     "requestedByStaffId",
     "approvedByStaffId",

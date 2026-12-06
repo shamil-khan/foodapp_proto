@@ -23,7 +23,7 @@ DROP TYPE IF EXISTS "OrderMilestone" CASCADE;
 
 CREATE TYPE "OrderMilestone" AS ENUM(
   'PLACED',
-  'RESTAURANT_ACCEPTED',
+  'BRANCH_ACCEPTED',
   'FOOD_PREPARING',
   'SERVED',
   'READY_FOR_COLLECTION',
@@ -54,11 +54,7 @@ CREATE TYPE "DiscountType" AS ENUM('PERCENTAGE', 'FIXED_AMOUNT');
 DROP TYPE IF EXISTS "FundingSource" CASCADE;
 
 
-CREATE TYPE "FundingSource" AS ENUM(
-  'PLATFORM',
-  'RESTAURANT',
-  'SHARED_SPLIT'
-);
+CREATE TYPE "FundingSource" AS ENUM('PLATFORM', 'BRAND', 'SHARED_SPLIT');
 
 
 DROP TYPE IF EXISTS "LoyaltyTxType" CASCADE;
@@ -69,7 +65,7 @@ CREATE TYPE "LoyaltyTxType" AS ENUM('EARNED', 'REDEEMED');
 
 CREATE TABLE IF NOT EXISTS "Order" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
-  "restaurantId" UUID NOT NULL,
+  "brandId" UUID NOT NULL,
   "customerId" UUID,
   "diningTableId" UUID,
   "driverId" UUID,
@@ -120,7 +116,7 @@ CREATE TABLE IF NOT EXISTS "OrderOffer" (
 
 CREATE TABLE IF NOT EXISTS "Promotion" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
-  "restaurantId" UUID,
+  "brandId" UUID,
   "promoCode" TEXT UNIQUE NOT NULL,
   "discountType" "DiscountType" NOT NULL,
   "discountValue" NUMERIC(10, 2) NOT NULL,
@@ -145,7 +141,7 @@ CREATE TABLE IF NOT EXISTS "PromotionApplication" (
 CREATE TABLE IF NOT EXISTS "LoyaltyLedger" (
   "id" UUID PRIMARY KEY DEFAULT uuid_generate_v4 (),
   "userId" UUID NOT NULL,
-  "restaurantId" UUID,
+  "brandId" UUID,
   "orderId" UUID,
   "txType" "LoyaltyTxType" NOT NULL,
   "pointsDelta" INT NOT NULL,
@@ -165,14 +161,14 @@ CREATE TABLE IF NOT EXISTS "FinancialLedger" (
 
 
 ALTER TABLE "Order"
-DROP CONSTRAINT IF EXISTS fk_order_restaurant;
+DROP CONSTRAINT IF EXISTS fk_order_brand;
 
 
 ALTER TABLE "Order"
-ADD CONSTRAINT fk_order_restaurant FOREIGN KEY ("restaurantId") REFERENCES "Restaurant" ("id") NOT VALID;
+ADD CONSTRAINT fk_order_brand FOREIGN KEY ("brandId") REFERENCES "Brand" ("id") NOT VALID;
 
 
-ALTER TABLE "Order" VALIDATE CONSTRAINT fk_order_restaurant;
+ALTER TABLE "Order" VALIDATE CONSTRAINT fk_order_brand;
 
 
 ALTER TABLE "Order"

@@ -3,8 +3,8 @@ import type { RequestContext } from '@/core/application/authorization';
 import { ScopedRepository } from '@/core/infrastructure/scoped-repository';
 
 class TestTenantRepo extends ScopedRepository {
-  requireTenant(requestedRestaurantId?: string): string | undefined {
-    return this.resolveRestaurantScope(requestedRestaurantId).restaurantId;
+  requireTenant(requestedBrandId?: string): string | undefined {
+    return this.resolveBrandScope(requestedBrandId).brandId;
   }
 
   requireBranch(branchId: string): void {
@@ -13,12 +13,12 @@ class TestTenantRepo extends ScopedRepository {
 }
 
 describe('shared.scoped-repository — Mandatory Tenant & Branch Isolation', () => {
-  it('permits matching restaurant and assigned branch access for POS_STAFF', () => {
+  it('permits matching brand and assigned branch access for POS_STAFF', () => {
     const ctx: RequestContext = {
       requestId: 'req-1',
       actorId: 'staff-1',
       actorSource: 'POS_STAFF',
-      restaurantId: 'rest-A',
+      brandId: 'brand-A',
       branchId: 'branch-A1',
       permissions: [
         'orders:read',
@@ -26,7 +26,7 @@ describe('shared.scoped-repository — Mandatory Tenant & Branch Isolation', () 
     };
     const repo = new TestTenantRepo(ctx);
 
-    expect(repo.requireTenant('rest-A')).toBe('rest-A');
+    expect(repo.requireTenant('brand-A')).toBe('brand-A');
     expect(() => repo.requireBranch('branch-A1')).not.toThrow();
   });
 
@@ -38,13 +38,13 @@ describe('shared.scoped-repository — Mandatory Tenant & Branch Isolation', () 
       permissions: [],
     };
     const unauthRepo = new TestTenantRepo(unauthCtx);
-    expect(() => unauthRepo.requireTenant('rest-A')).toThrow(/brand-scoped repository access/i);
+    expect(() => unauthRepo.requireTenant('brand-A')).toThrow(/brand-scoped repository access/i);
 
     const staffCtx: RequestContext = {
       requestId: 'req-3',
       actorId: 'staff-1',
       actorSource: 'POS_STAFF',
-      restaurantId: 'rest-A',
+      brandId: 'brand-A',
       branchId: 'branch-A1',
       permissions: [
         'orders:read',

@@ -101,7 +101,11 @@ describe('shared.route-auth-guards — Fail-Fast 401 & Four-Actor 403 Isolation'
       ],
       [
         'GET',
-        '/api/billing/restaurant',
+        '/api/billing/merchant',
+      ],
+      [
+        'POST',
+        `/api/billing/merchants/${sampleId}/settle`,
       ],
       [
         'POST',
@@ -133,12 +137,12 @@ describe('shared.route-auth-guards — Fail-Fast 401 & Four-Actor 403 Isolation'
       } as never,
       {
         staffId: crypto.randomUUID(),
-        restaurantId: crypto.randomUUID(),
+        brandId: crypto.randomUUID(),
         brandHandle: 'test-brand',
         activeBranchId: branchId,
         activeBranchKey: 'main-branch',
         roleId: crypto.randomUUID(),
-        role: 'OWNER',
+        roleName: 'OWNER',
         name: 'Test Owner',
         email: 'owner@test-brand.local',
         permissions: [
@@ -185,7 +189,7 @@ describe('shared.route-auth-guards — Fail-Fast 401 & Four-Actor 403 Isolation'
   });
 
   it('evaluates AuthPolicy actor guards, boolean combinators (.and / .or), and elevated tenant scope rules', async () => {
-    const restaurantId = crypto.randomUUID();
+    const brandId = crypto.randomUUID();
     const branchId = crypto.randomUUID();
 
     const anon: RequestContext = {
@@ -206,9 +210,9 @@ describe('shared.route-auth-guards — Fail-Fast 401 & Four-Actor 403 Isolation'
       requestId: crypto.randomUUID(),
       actorId: crypto.randomUUID(),
       actorSource: 'POS_STAFF',
-      restaurantId,
+      brandId,
       branchId,
-      tenantRole: 'CASHIER',
+      roleName: 'CASHIER',
       permissions: [
         'orders:read',
       ],
@@ -224,7 +228,7 @@ describe('shared.route-auth-guards — Fail-Fast 401 & Four-Actor 403 Isolation'
     const elevatedAdmin: RequestContext = {
       ...unElevatedAdmin,
       requestId: crypto.randomUUID(),
-      restaurantId,
+      brandId,
     };
 
     // Customer actor policy

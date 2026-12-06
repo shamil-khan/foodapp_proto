@@ -10,13 +10,13 @@ export class ForbiddenTenantScopeError extends DomainError {
 
 export interface TenantScopeFilter {
   readonly unrestricted: boolean;
-  readonly restaurantId?: string;
+  readonly brandId?: string;
   readonly branchId?: string;
   readonly userId?: string;
 }
 
 /**
- * Base repository enforcing mandatory tenant (`restaurantId`), branch (`branchId`),
+ * Base repository enforcing mandatory tenant (`brandId`), branch (`branchId`),
  * and consumer (`userId`) isolation at the persistence boundary.
  */
 export class ScopedRepository {
@@ -27,10 +27,10 @@ export class ScopedRepository {
   }
 
   protected resolveBranchScope(requestedBranchId?: string): TenantScopeFilter {
-    // For PLATFORM_STAFF, `request.restaurantId` (and optional `branchId`) is only populated when
+    // For PLATFORM_STAFF, `request.brandId` (and optional `branchId`) is only populated when
     // `supportElevationMiddleware` (or an API gateway) validates an approved JIT support ticket;
-    // un-elevated platform admins have `restaurantId === undefined` and fall through to denial.
-    if (this.request.actorSource === 'PLATFORM_STAFF' && this.request.restaurantId) {
+    // un-elevated platform admins have `brandId === undefined` and fall through to denial.
+    if (this.request.actorSource === 'PLATFORM_STAFF' && this.request.brandId) {
       if (
         this.request.branchId &&
         requestedBranchId &&
@@ -42,12 +42,12 @@ export class ScopedRepository {
       }
       return {
         unrestricted: false,
-        restaurantId: this.request.restaurantId,
+        brandId: this.request.brandId,
         branchId: requestedBranchId ?? this.request.branchId,
       };
     }
     if (this.request.actorSource === 'POS_STAFF') {
-      if (!this.request.branchId || !this.request.restaurantId) {
+      if (!this.request.branchId || !this.request.brandId) {
         throw new ForbiddenTenantScopeError('POS staff context lacks active branch scope.');
       }
       if (requestedBranchId && requestedBranchId !== this.request.branchId) {
@@ -57,7 +57,7 @@ export class ScopedRepository {
       }
       return {
         unrestricted: false,
-        restaurantId: this.request.restaurantId,
+        brandId: this.request.brandId,
         branchId: this.request.branchId,
       };
     }
@@ -66,29 +66,29 @@ export class ScopedRepository {
     );
   }
 
-  protected resolveRestaurantScope(requestedRestaurantId?: string): TenantScopeFilter {
-    // Requires an active JIT support elevation (`request.restaurantId`) for PLATFORM_STAFF.
-    if (this.request.actorSource === 'PLATFORM_STAFF' && this.request.restaurantId) {
-      if (requestedRestaurantId && requestedRestaurantId !== this.request.restaurantId) {
+  protected resolveBrandScope(requestedBrandId?: string): TenantScopeFilter {
+    // Requires an active JIT support elevation (`request.brandId`) for PLATFORM_STAFF.
+    if (this.request.actorSource === 'PLATFORM_STAFF' && this.request.brandId) {
+      if (requestedBrandId && requestedBrandId !== this.request.brandId) {
         throw new ForbiddenTenantScopeError(
           'Elevated platform session is not scoped to target brand.',
         );
       }
       return {
         unrestricted: false,
-        restaurantId: this.request.restaurantId,
+        brandId: this.request.brandId,
       };
     }
     if (this.request.actorSource === 'POS_STAFF') {
-      if (!this.request.restaurantId) {
+      if (!this.request.brandId) {
         throw new ForbiddenTenantScopeError('POS staff context lacks brand scope.');
       }
-      if (requestedRestaurantId && requestedRestaurantId !== this.request.restaurantId) {
+      if (requestedBrandId && requestedBrandId !== this.request.brandId) {
         throw new ForbiddenTenantScopeError('Cross-brand access denied.');
       }
       return {
         unrestricted: false,
-        restaurantId: this.request.restaurantId,
+        brandId: this.request.brandId,
       };
     }
     throw new ForbiddenTenantScopeError('Brand-scoped repository access denied.');

@@ -7,36 +7,36 @@ import type {
 } from '@/billing/domain/billing-events';
 import { AggregateRoot } from '@/core/domain/aggregate-root';
 import type { DomainEvent, EventMetadata } from '@/core/domain/domain-event';
-import { formatGbp, money, roundGbp } from '@/core/domain/money';
+import { formatMoney, money, roundMoney } from '@/core/domain/money';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 
 export interface FinancialLedgerState {
-  restaurantId: string;
-  merchantPayableGbp: string;
-  cashCommissionReceivableGbp: string;
+  brandId: string;
+  merchantPayable: string;
+  cashCommissionReceivable: string;
   settledOrderIds: string[];
 }
 
 const INITIAL_LEDGER_STATE: FinancialLedgerState = {
-  restaurantId: '',
-  merchantPayableGbp: '0.00',
-  cashCommissionReceivableGbp: '0.00',
+  brandId: '',
+  merchantPayable: '0.00',
+  cashCommissionReceivable: '0.00',
   settledOrderIds: [],
 };
 
 export interface RecordOrderSettlementInput {
   readonly orderId: string;
   readonly branchId: string;
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly customerId?: string;
-  readonly paymentMode: PaymentChannelMode;
+  readonly paymentMethod: PaymentChannelMode;
   readonly gatewayReference?: string;
-  readonly subtotalGbp: Decimal;
-  readonly vatGbp: Decimal;
-  readonly deliveryFeeGbp: Decimal;
-  readonly loyaltyDiscountGbp: Decimal;
+  readonly subtotal: Decimal;
+  readonly vat: Decimal;
+  readonly deliveryFee: Decimal;
+  readonly loyaltyDiscount: Decimal;
   readonly commissionRatePercent: Decimal;
-  readonly commissionVatGbp: Decimal;
+  readonly commissionVat: Decimal;
   readonly allowLoyaltyEarn: boolean;
 }
 
@@ -48,10 +48,10 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
     super(id, 'FinancialLedgerAggregate', state);
   }
 
-  public static create(restaurantId: string): FinancialLedgerAggregate {
-    return new FinancialLedgerAggregate(restaurantId, {
+  public static create(brandId: string): FinancialLedgerAggregate {
+    return new FinancialLedgerAggregate(brandId, {
       ...structuredClone(INITIAL_LEDGER_STATE),
-      restaurantId,
+      brandId,
     });
   }
 
@@ -63,7 +63,7 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
     let debits = new Decimal(0);
     let credits = new Decimal(0);
     for (const line of lines) {
-      const amt = roundGbp(line.amountGbp);
+      const amt = roundMoney(line.amount);
       if (amt.lt(0)) {
         return err(
           new DomainError('NEGATIVE_JOURNAL_LINE', 'Journal amounts must be non-negative.', 400),
@@ -72,11 +72,11 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
       if (line.side === 'DEBIT') debits = debits.plus(amt);
       else credits = credits.plus(amt);
     }
-    if (!roundGbp(debits).equals(roundGbp(credits))) {
+    if (!roundMoney(debits).equals(roundMoney(credits))) {
       return err(
         new DomainError(
           'UNBALANCED_LEDGER',
-          `Double-entry invariant violated: DEBIT ${formatGbp(debits)} != CREDIT ${formatGbp(credits)}.`,
+          `Double-entry invariant violated: DEBIT ${formatMoney(debits)} != CREDIT ${formatMoney(credits)}.`,
           500,
         ),
       );
@@ -92,30 +92,28 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
       return ok(undefined);
     }
 
-    const grossOrderTotal = roundGbp(
-      input.subtotalGbp.plus(input.vatGbp).plus(input.deliveryFeeGbp),
-    );
-    const loyaltyDiscount = roundGbp(input.loyaltyDiscountGbp);
-    const cashOrGatewayCollected = roundGbp(grossOrderTotal.minus(loyaltyDiscount));
-    const commissionFee = roundGbp(input.subtotalGbp.mul(input.commissionRatePercent).div(100));
-    const commissionVat = roundGbp(input.commissionVatGbp);
-    const totalPlatformFee = roundGbp(commissionFee.plus(commissionVat));
-    const isCashChannel = input.paymentMode === 'CASH' || input.paymentMode === 'COD';
+    const grossOrderTotal = roundMoney(input.subtotal.plus(input.vat).plus(input.deliveryFee));
+    const loyaltyDiscount = roundMoney(input.loyaltyDiscount);
+    const cashOrGatewayCollected = roundMoney(grossOrderTotal.minus(loyaltyDiscount));
+    const commissionFee = roundMoney(input.subtotal.mul(input.commissionRatePercent).div(100));
+    const commissionVat = roundMoney(input.commissionVat);
+    const totalPlatformFee = roundMoney(commissionFee.plus(commissionVat));
+    const isCashChannel = input.paymentMethod === 'CASH' || input.paymentMethod === 'COD';
 
     const lines: JournalLineSpec[] = [];
     if (cashOrGatewayCollected.gt(0)) {
       lines.push({
         accountCode: isCashChannel ? 'MERCHANT_CASH_CLEARING' : 'PLATFORM_GATEWAY_CLEARING',
         side: 'DEBIT',
-        amountGbp: formatGbp(cashOrGatewayCollected),
-        description: `Order ${input.orderId} funds collected via ${input.paymentMode}`,
+        amount: formatMoney(cashOrGatewayCollected),
+        description: `Order ${input.orderId} funds collected via ${input.paymentMethod}`,
       });
     }
     if (loyaltyDiscount.gt(0)) {
       lines.push({
         accountCode: 'LOYALTY_LIABILITY_REDEEMED',
         side: 'DEBIT',
-        amountGbp: formatGbp(loyaltyDiscount),
+        amount: formatMoney(loyaltyDiscount),
         description: `Loyalty points applied on order ${input.orderId}`,
       });
     }
@@ -125,7 +123,7 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
         lines.push({
           accountCode: 'MERCHANT_CASH_CLEARING',
           side: 'CREDIT',
-          amountGbp: formatGbp(cashOrGatewayCollected),
+          amount: formatMoney(cashOrGatewayCollected),
           description: 'Merchant cash collected directly on cash/COD order',
         });
       }
@@ -133,16 +131,16 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
         lines.push({
           accountCode: 'MERCHANT_CASH_RECEIVABLE',
           side: 'DEBIT',
-          amountGbp: formatGbp(totalPlatformFee),
+          amount: formatMoney(totalPlatformFee),
           description: 'Commission owed by merchant on cash/COD order',
         });
       }
     } else {
-      const merchantNetPayable = roundGbp(grossOrderTotal.minus(totalPlatformFee));
+      const merchantNetPayable = roundMoney(grossOrderTotal.minus(totalPlatformFee));
       lines.push({
         accountCode: 'MERCHANT_PAYABLE',
         side: 'CREDIT',
-        amountGbp: formatGbp(merchantNetPayable),
+        amount: formatMoney(merchantNetPayable),
         description: 'Net merchant payable from online/terminal order',
       });
     }
@@ -151,16 +149,16 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
       lines.push({
         accountCode: 'PLATFORM_COMMISSION_REVENUE',
         side: 'CREDIT',
-        amountGbp: formatGbp(commissionFee),
+        amount: formatMoney(commissionFee),
         description: 'Platform commission net revenue',
       });
     }
     if (commissionVat.gt(0)) {
       lines.push({
-        accountCode: 'UK_OUTPUT_VAT_PAYABLE',
+        accountCode: 'OUTPUT_VAT_PAYABLE',
         side: 'CREDIT',
-        amountGbp: formatGbp(commissionVat),
-        description: 'UK 20% VAT on platform commission',
+        amount: formatMoney(commissionVat),
+        description: 'Output VAT on platform commission',
       });
     }
 
@@ -172,17 +170,17 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
       {
         orderId: input.orderId,
         branchId: input.branchId,
-        restaurantId: input.restaurantId,
+        brandId: input.brandId,
         customerId: input.customerId,
-        paymentMode: input.paymentMode,
+        paymentMethod: input.paymentMethod,
         gatewayReference: input.gatewayReference,
-        subtotalGbp: formatGbp(input.subtotalGbp),
-        vatGbp: formatGbp(input.vatGbp),
-        deliveryFeeGbp: formatGbp(input.deliveryFeeGbp),
-        loyaltyDiscountGbp: formatGbp(loyaltyDiscount),
-        commissionFeeGbp: formatGbp(commissionFee),
-        commissionVatGbp: formatGbp(commissionVat),
-        grossTotalGbp: formatGbp(grossOrderTotal),
+        subtotal: formatMoney(input.subtotal),
+        vat: formatMoney(input.vat),
+        deliveryFee: formatMoney(input.deliveryFee),
+        loyaltyDiscount: formatMoney(loyaltyDiscount),
+        commissionFee: formatMoney(commissionFee),
+        commissionVat: formatMoney(commissionVat),
+        grossTotal: formatMoney(grossOrderTotal),
         allowLoyaltyEarn: input.allowLoyaltyEarn,
         journalLines: lines,
       },
@@ -195,21 +193,21 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
     if (event.eventType === 'BillingSettlementRecorded') {
       const p = event.payload as BillingSettlementRecordedPayload;
       this.state.settledOrderIds.push(p.orderId);
-      const totalFee = money(p.commissionFeeGbp).plus(money(p.commissionVatGbp));
-      if (p.paymentMode === 'CASH' || p.paymentMode === 'COD') {
-        this.state.cashCommissionReceivableGbp = formatGbp(
-          money(this.state.cashCommissionReceivableGbp).plus(totalFee),
+      const totalFee = money(p.commissionFee).plus(money(p.commissionVat));
+      if (p.paymentMethod === 'CASH' || p.paymentMethod === 'COD') {
+        this.state.cashCommissionReceivable = formatMoney(
+          money(this.state.cashCommissionReceivable).plus(totalFee),
         );
       } else {
-        const netPayable = money(p.grossTotalGbp).minus(totalFee);
-        this.state.merchantPayableGbp = formatGbp(
-          money(this.state.merchantPayableGbp).plus(netPayable),
+        const netPayable = money(p.grossTotal).minus(totalFee);
+        this.state.merchantPayable = formatMoney(
+          money(this.state.merchantPayable).plus(netPayable),
         );
       }
     } else if (event.eventType === 'BillingRefundRecorded') {
       const p = event.payload as BillingRefundRecordedPayload;
-      this.state.merchantPayableGbp = formatGbp(
-        money(this.state.merchantPayableGbp).minus(money(p.refundAmountGbp)),
+      this.state.merchantPayable = formatMoney(
+        money(this.state.merchantPayable).minus(money(p.refundAmount)),
       );
     }
   }

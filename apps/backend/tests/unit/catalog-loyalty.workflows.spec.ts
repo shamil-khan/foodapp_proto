@@ -77,7 +77,7 @@ describe('catalog.pricing-workflow & MenuSnapshotBuilder — Strategy & Builder 
   it('builds deterministic SHA-256 MenuSnapshot with sorted non-empty categories', () => {
     const snap = new MenuSnapshotBuilder()
       .setBranchContext({
-        restaurantId: 'rest-1',
+        brandId: 'brand-1',
         branchId: 'branch-1',
         brandName: 'Test Brand',
         branchName: 'Test Branch',
@@ -127,7 +127,6 @@ describe('catalog.pricing-workflow & MenuSnapshotBuilder — Strategy & Builder 
     expect(spec.isSatisfiedBy(11)).toBe(false);
   });
 });
-
 describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & Compensation Flows', () => {
   it('publishes LoyaltyHoldConfirmed & LoyaltyHoldFailed and compensates order on LoyaltyHoldFailed', async () => {
     const bus = new InMemoryEventBus();
@@ -169,7 +168,7 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
               ok: true as const,
               value: {
                 pointsHeld: 100,
-                discountGbp: new Decimal('1.00'),
+                discount: new Decimal('1.00'),
                 issuerScope: 'PLATFORM' as const,
               },
             },
@@ -177,7 +176,7 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
       settleOrderLoyalty: async () => {},
       redeemMerchantPointsForFeeOffset: async () => ({
         pointsRedeemed: 50,
-        offsetGbp: new Decimal('0.50'),
+        offset: new Decimal('0.50'),
       }),
     };
 
@@ -194,11 +193,11 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
       'ord-loy-1',
       {
         branchId: 'branch-1',
-        restaurantId: 'rest-1',
+        brandId: 'brand-1',
         customerId: 'user-1',
         orderSource: 'ONLINE_DELIVERY',
-        stateMachineCode: 'STANDARD_RESTAURANT',
-        paymentMode: 'ONLINE_GATEWAY',
+        stateMachineCode: 'STANDARD_BRANCH',
+        paymentMethod: 'ONLINE_GATEWAY',
         requiresOnlineCapture: false,
         loyaltyPointsHeld: 100,
         lines: [
@@ -207,7 +206,7 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
             menuItemId: 'm-1',
             itemName: 'Burger',
             quantity: 1,
-            unitPriceGbp: new Decimal('15.00'),
+            unitPrice: new Decimal('15.00'),
             vatRatePercent: new Decimal('20.00'),
             allergenFlags: [],
             kdsTarget: 'KITCHEN_SCREEN',
@@ -217,7 +216,7 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
       },
       {
         actorId: 'user-1',
-        restaurantId: 'rest-1',
+        brandId: 'brand-1',
       },
     );
     if (!created.ok) return;
@@ -260,7 +259,7 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
         payload: {
           orderId: 'ord-loy-1',
           userId: 'user-1',
-          restaurantId: 'rest-1',
+          brandId: 'brand-1',
           issuerScope: 'PLATFORM',
           pointsToHold: 100,
           allowLoyaltyRedeem: true,
@@ -284,7 +283,7 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
         payload: {
           orderId: 'ord-loy-1',
           userId: 'user-1',
-          restaurantId: 'rest-1',
+          brandId: 'brand-1',
           issuerScope: 'PLATFORM',
           pointsToHold: 100,
           allowLoyaltyRedeem: true,
@@ -307,9 +306,9 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
         occurredAt: new Date(),
         payload: {
           orderId: 'ord-loy-1',
-          restaurantId: 'rest-1',
+          brandId: 'brand-1',
           customerId: 'user-1',
-          subtotalGbp: '20.00',
+          subtotal: '20.00',
           allowLoyaltyEarn: true,
         },
         metadata: {
@@ -341,8 +340,8 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
         occurredAt: new Date(),
         payload: {
           settlementId: 'settle-1',
-          restaurantId: 'rest-1',
-          maxOffsetGbp: '5.00',
+          brandId: 'brand-1',
+          maxOffset: '5.00',
           markPaidReference: 'FPS-101',
         },
         metadata: {

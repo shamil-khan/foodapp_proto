@@ -32,12 +32,12 @@
 ### Q3. Order Lifecycle & Named System State Machines
 
 - **Considered Options (up to 5: Option A – Option E):**
-  - _Option A (Selected):_ Canonical `OrderStatus` enum (`PENDING_PAYMENT`, `PLACED`, `ACCEPTED`, `PREPARING`, `PACKING`, `READY_FOR_PICKUP`, `OUT_FOR_DELIVERY`, `COMPLETED`, `CANCELLED`, `REJECTED`) governed by multiple named system state machines (`HOME_KITCHEN_SIMPLE`, `STANDARD_RESTAURANT`, `FULL_KDS_DELIVERY`) assigned per branch at onboarding, plus cross-cutting cancel/reject guards — **Pros:** Fits both simple home kitchens and multi-station KDS restaurants without dynamic user-authored state graphs | **Cons:** UI/analytics must handle skipped intermediate states on simpler machines.
+  - _Option A (Selected):_ Canonical `OrderStatus` enum (`PENDING_PAYMENT`, `PLACED`, `ACCEPTED`, `PREPARING`, `PACKING`, `READY_FOR_PICKUP`, `OUT_FOR_DELIVERY`, `COMPLETED`, `CANCELLED`, `REJECTED`) governed by multiple named system state machines (`HOME_KITCHEN_SIMPLE`, `STANDARD_BRANCH`, `FULL_KDS_DELIVERY`) assigned per branch at onboarding, plus cross-cutting cancel/reject guards — **Pros:** Fits both simple home kitchens and multi-station KDS restaurants without dynamic user-authored state graphs | **Cons:** UI/analytics must handle skipped intermediate states on simpler machines.
   - _Option B:_ Single rigid linear state machine for all merchants — **Pros:** Uniform transitions | **Cons:** Forces home kitchens through unnecessary KDS packing steps.
   - _Option C:_ Tenant-customizable state graph builder — **Pros:** Maximum flexibility | **Cons:** High risk of dead-end states and broken SLA tracking.
 
 - **User Commentary & Trade-Off Evaluation:** User required supporting home kitchens alongside full restaurants without custom graph editors. Optimistic locking (`rowVersion`) is enforced on `Order` transitions to prevent cancel-vs-KDS races.
-- **Selected Implementation:** `RestaurantBranch.stateMachineCode` defaults by `KitchenType` (`HOME_KITCHEN` -> `HOME_KITCHEN_SIMPLE`, `RESTAURANT_BRANCH`/`CLOUD_KITCHEN` -> `STANDARD_RESTAURANT` or `FULL_KDS_DELIVERY`) and freezes onto `Order.stateMachineCode` at creation; State pattern classes validate every transition.
+- **Selected Implementation:** `RestaurantBranch.stateMachineCode` defaults by `KitchenType` (`HOME_KITCHEN` -> `HOME_KITCHEN_SIMPLE`, `BRAND_BRANCH`/`CLOUD_KITCHEN` -> `STANDARD_BRANCH` or `FULL_KDS_DELIVERY`) and freezes onto `Order.stateMachineCode` at creation; State pattern classes validate every transition.
 
 ### Q4. Order-Line Modifier Snapshots
 
@@ -155,7 +155,7 @@
   - `apps/backend/src/core/domain/money.ts` — `decimal.js` (`ROUND_HALF_UP`) GBP money, UK VAT line calculation, and penny-remainder allocation helpers.
   - `apps/backend/src/core/infrastructure/scoped-repository.ts` — `ScopedRepository` enforcing `RequestContext` tenant/branch isolation on all queries.
   - `apps/backend/src/core/services/idempotency-middleware.ts` — Redis + Postgres `Idempotency-Key` middleware with SHA-256 request body hash validation and RFC 7807 error formatting.
-  - `apps/backend/src/orders/{domain,application,infrastructure,services}/*` — Hybrid cart service, `preview`/`checkout` commands, named state machines (`HOME_KITCHEN_SIMPLE`, `STANDARD_RESTAURANT`, `FULL_KDS_DELIVERY`), `DeliveryProviderPort` + `SimulatedUkCourierAdapter`, SSE stream with `Last-Event-ID`, `NotificationPort` + `ConsoleCaptureNotifier`, and `POST /api/pos/orders/sync`.
+  - `apps/backend/src/orders/{domain,application,infrastructure,services}/*` — Hybrid cart service, `preview`/`checkout` commands, named state machines (`HOME_KITCHEN_SIMPLE`, `STANDARD_BRANCH`, `FULL_KDS_DELIVERY`), `DeliveryProviderPort` + `SimulatedUkCourierAdapter`, SSE stream with `Last-Event-ID`, `NotificationPort` + `ConsoleCaptureNotifier`, and `POST /api/pos/orders/sync`.
   - `apps/backend/src/billing/{domain,application,infrastructure,services}/*` — `PaymentGatewayPort` + `DeterministicMockGateway` + `MockCardTerminalAdapter`, `FinancialLedgerAggregate` (`decimal.js` double-entry journals), refund handler, and `POST /api/billing/merchants/:id/settle` B2B netting & UK commission VAT invoice generator.
   - `apps/backend/src/loyalty/{domain,application,infrastructure,services}/*` — `LoyaltyLedgerAggregate`, `HELD`/`REDEEMED`/`RELEASED` checkout hooks, `PENDING_MATURATION` (`maturesAt`) + `AUDIT_HOLD`/`FROZEN`/`PAUSED_REDEEM`/`REVOKED` governance handlers, and B2B merchant credit redemption port.
   - `apps/backend/tests/fakes/*` — Deterministic test doubles (`FakeClock`, `InMemoryIdempotencyStore`, `DeterministicMockGateway`, `MockCardTerminalAdapter`, `SimulatedUkCourierAdapter`, `ConsoleCaptureNotifier`).

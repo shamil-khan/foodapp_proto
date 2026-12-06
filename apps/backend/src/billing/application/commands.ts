@@ -1,11 +1,11 @@
 import * as crypto from 'node:crypto';
 import {
+  BrandBranchTable,
+  BrandTable,
   type DbExecutor,
   FinancialLedgerTable,
   MerchantSettlementTable,
   OrderTable,
-  RestaurantBranchTable,
-  RestaurantTable,
   sqlSelect,
   sqlUpdate,
   type UnitOfWork,
@@ -18,20 +18,20 @@ import type {
   MerchantLoyaltyOffsetRequestedPayload,
   PaymentChannelMode,
 } from '@/billing/domain/billing-events';
-import { UkStandardVatStrategy } from '@/billing/domain/vat-strategy';
+import { StandardVatStrategy } from '@/billing/domain/vat-strategy';
 import type { BillingRepository } from '@/billing/infrastructure/billing-repository';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import type { EventBus } from '@/core/application/event-bus';
 import type { DomainEvent } from '@/core/domain/domain-event';
-import { formatGbp, money, roundGbp } from '@/core/domain/money';
+import { formatMoney, money, roundMoney } from '@/core/domain/money';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 
 export class BillingSettlementService {
   private readonly uow: UnitOfWork;
   private readonly repo: BillingRepository;
   private readonly eventBus: EventBus;
-  private readonly vatStrategy = new UkStandardVatStrategy();
+  private readonly vatStrategy = new StandardVatStrategy();
 
   constructor(uow: UnitOfWork, repo: BillingRepository, eventBus: EventBus) {
     this.uow = uow;
@@ -42,44 +42,44 @@ export class BillingSettlementService {
   async recordOrderFinancials(params: {
     readonly orderId: string;
     readonly branchId: string;
-    readonly restaurantId: string;
+    readonly brandId: string;
     readonly customerId?: string;
-    readonly paymentMode: PaymentChannelMode;
+    readonly paymentMethod: PaymentChannelMode;
     readonly gatewayReference?: string;
-    readonly subtotalGbp: Decimal;
-    readonly vatGbp: Decimal;
-    readonly deliveryFeeGbp: Decimal;
-    readonly loyaltyDiscountGbp: Decimal;
+    readonly subtotal: Decimal;
+    readonly vat: Decimal;
+    readonly deliveryFee: Decimal;
+    readonly loyaltyDiscount: Decimal;
     readonly allowLoyaltyEarn: boolean;
     readonly actorId: string;
     readonly tx?: DbExecutor;
     readonly deferPublish?: boolean;
   }): Promise<Result<readonly DomainEvent<unknown>[]>> {
     const exec = params.tx ?? this.uow;
-    const rCols = RestaurantTable.cols;
-    const rQ = sqlSelect(RestaurantTable)
+    const rCols = BrandTable.cols;
+    const rQ = sqlSelect(BrandTable)
       .select([
         rCols.platformFeeRate,
       ])
-      .whereEq(rCols.id, params.restaurantId)
+      .whereEq(rCols.id, params.brandId)
       .activeOnly()
       .compile();
     const rRow = await exec.queryOne(rQ);
     const commissionRate = new Decimal(rRow?.platformFeeRate ?? '15.00');
-    const commissionNet = roundGbp(params.subtotalGbp.mul(commissionRate).div(100));
+    const commissionNet = roundMoney(params.subtotal.mul(commissionRate).div(100));
     const commissionVat = this.vatStrategy.calculateCommissionVat(commissionNet);
 
-    const state = await this.repo.loadRestaurantLedgerState(params.restaurantId, exec);
-    const ledger = FinancialLedgerAggregate.fromSnapshot(params.restaurantId, state);
+    const state = await this.repo.loadBrandLedgerState(params.brandId, exec);
+    const ledger = FinancialLedgerAggregate.fromSnapshot(params.brandId, state);
     const rec = ledger.recordOrderSettlement(
       {
         ...params,
         commissionRatePercent: commissionRate,
-        commissionVatGbp: commissionVat,
+        commissionVat: commissionVat,
       },
       {
         actorId: params.actorId,
-        restaurantId: params.restaurantId,
+        brandId: params.brandId,
       },
     );
     if (!rec.ok) return rec;
@@ -93,7 +93,7 @@ export class BillingSettlementService {
             {
               orderId: p.orderId,
               branchId: p.branchId,
-              restaurantId: p.restaurantId,
+              brandId: p.brandId,
               lines: p.journalLines,
               actorId: params.actorId,
             },
@@ -123,7 +123,7 @@ export interface RefundOrderCommand
     }>
   > {
   readonly orderId: string;
-  readonly amountGbp: string;
+  readonly amount: string;
   readonly reason: string;
 }
 
@@ -171,24 +171,23 @@ export class RefundOrderHandler
     const access = this.authz.assertBranchAccess(order.branchId, 'orders:settle');
     if (!access.ok) return access;
 
-    const refundAmt = roundGbp(cmd.amountGbp);
-    const grossTotal = roundGbp(order.totalAmount);
+    const refundAmt = roundMoney(cmd.amount);
+    const grossTotal = roundMoney(order.totalAmount);
     if (refundAmt.lte(0) || refundAmt.gt(grossTotal)) {
       return err(new DomainError('INVALID_REFUND', 'Refund amount exceeds order total.', 400));
     }
-
-    let restaurantId = this.request.restaurantId ?? '';
-    if (!restaurantId) {
-      const bCols = RestaurantBranchTable.cols;
-      const bQ = sqlSelect(RestaurantBranchTable)
+    let brandId = this.request.brandId ?? '';
+    if (!brandId) {
+      const bCols = BrandBranchTable.cols;
+      const bQ = sqlSelect(BrandBranchTable)
         .select([
-          bCols.restaurantId,
+          bCols.brandId,
         ])
         .whereEq(bCols.id, order.branchId)
         .activeOnly()
         .compile();
       const branchRow = await this.uow.queryOne(bQ);
-      restaurantId = branchRow?.restaurantId ?? '';
+      brandId = branchRow?.brandId ?? '';
     }
 
     const fCols = FinancialLedgerTable.cols;
@@ -218,7 +217,7 @@ export class RefundOrderHandler
 
         const gwRes = await this.gateway.refundCharge({
           providerReference: order.idempotencyKey ?? order.id,
-          amountGbp: refundAmt,
+          amount: refundAmt,
           reason: cmd.reason,
         });
         if (gwRes.status === 'FAILED') {
@@ -229,18 +228,18 @@ export class RefundOrderHandler
           {
             orderId: order.id,
             branchId: order.branchId,
-            restaurantId,
+            brandId,
             lines: [
               {
                 accountCode: 'MERCHANT_PAYABLE',
                 side: 'DEBIT',
-                amountGbp: formatGbp(refundAmt),
+                amount: formatMoney(refundAmt),
                 description: `Refund debit for order ${order.id}: ${cmd.reason}`,
               },
               {
                 accountCode: 'PLATFORM_GATEWAY_CLEARING',
                 side: 'CREDIT',
-                amountGbp: formatGbp(refundAmt),
+                amount: formatMoney(refundAmt),
                 description: `Gateway refund credit (${gwRes.refundReference})`,
               },
             ],
@@ -272,10 +271,10 @@ export interface SettleMerchantCommand
   extends Command<
     Result<{
       readonly settlementId: string;
-      readonly netPayoutGbp: string;
+      readonly netPayout: string;
     }>
   > {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly applyLoyaltyOffset?: boolean;
   readonly markPaidReference?: string;
 }
@@ -286,7 +285,7 @@ export class SettleMerchantHandler
       SettleMerchantCommand,
       Result<{
         readonly settlementId: string;
-        readonly netPayoutGbp: string;
+        readonly netPayout: string;
       }>
     >
 {
@@ -313,29 +312,30 @@ export class SettleMerchantHandler
   async execute(cmd: SettleMerchantCommand): Promise<
     Result<{
       readonly settlementId: string;
-      readonly netPayoutGbp: string;
+      readonly netPayout: string;
     }>
   > {
-    const access = this.authz.assertRestaurantAccess(
-      cmd.restaurantId,
+    const access = this.authz.assertBrandAccess(
+      cmd.brandId,
       'ledger:read',
       'platform:support:billing-settle',
     );
     if (!access.ok) return access;
 
-    const rCols = RestaurantTable.cols;
-    const rQ = sqlSelect(RestaurantTable)
+    const rCols = BrandTable.cols;
+    const rQ = sqlSelect(BrandTable)
       .select([
         rCols.isActiveOverride,
       ])
-      .whereEq(rCols.id, cmd.restaurantId)
+      .whereEq(rCols.id, cmd.brandId)
       .activeOnly()
       .compile();
-    const rest = await this.uow.queryOne(rQ);
-    if (!rest) {
-      return err(new DomainError('RESTAURANT_NOT_FOUND', 'Merchant not found.', 404));
+
+    const brand = await this.uow.queryOne(rQ);
+    if (!brand) {
+      return err(new DomainError('BRAND_NOT_FOUND', 'Merchant not found.', 404));
     }
-    if (!rest.isActiveOverride) {
+    if (!brand.isActiveOverride) {
       return err(
         new DomainError(
           'MERCHANT_FROZEN',
@@ -345,28 +345,29 @@ export class SettleMerchantHandler
       );
     }
 
-    const ledgerState = await this.repo.loadRestaurantLedgerState(cmd.restaurantId);
-    const grossOnline = money(ledgerState.merchantPayableGbp);
-    const cashReceivable = money(ledgerState.cashCommissionReceivableGbp);
+    const ledgerState = await this.repo.loadBrandLedgerState(cmd.brandId);
+    const grossOnline = money(ledgerState.merchantPayable);
+    const cashReceivable = money(ledgerState.cashCommissionReceivable);
     if (grossOnline.isZero() && cashReceivable.isZero()) {
       return err(new DomainError('NOTHING_TO_SETTLE', 'No unsettled billing entries found.', 409));
     }
-    const netPayout = roundGbp(grossOnline.minus(cashReceivable));
+    const netPayout = roundMoney(grossOnline.minus(cashReceivable));
     const shouldRequestOffset = Boolean(cmd.applyLoyaltyOffset && cashReceivable.gt(0));
     const now = new Date();
 
-    // Atomically create MerchantSettlement and bind all unsettled FinancialLedger rows
+    // Atomic transaction: MerchantSettlement creation + FinancialLedger settlementId binding
+    // (+ optional markPaidReference update) commit together before emitting offset event.
     const settlementId = await this.uow.transaction(async (tx) => {
       const createdId = await this.repo.createMerchantSettlement(
         {
-          restaurantId: cmd.restaurantId,
+          brandId: cmd.brandId,
           periodStart: new Date(now.getTime() - 7 * 86_400_000),
           periodEnd: now,
-          grossOnlinePayableGbp: formatGbp(grossOnline),
-          cashCommissionReceivableGbp: formatGbp(cashReceivable),
-          loyaltyFeeOffsetGbp: '0.00',
-          commissionVatGbp: '0.00',
-          netPayoutGbp: formatGbp(netPayout),
+          grossOnlinePayable: formatMoney(grossOnline),
+          cashCommissionReceivable: formatMoney(cashReceivable),
+          loyaltyFeeOffset: '0.00',
+          commissionVat: '0.00',
+          netPayout: formatMoney(netPayout),
           status: cmd.markPaidReference && !shouldRequestOffset ? 'PAID' : 'PENDING_PAYOUT',
           actorId: this.request.actorId,
         },
@@ -389,8 +390,8 @@ export class SettleMerchantHandler
       return createdId;
     });
 
-    // Publish loyalty fee offset request post-commit so Loyalty consumer sees committed settlement row
     if (shouldRequestOffset) {
+      // Published strictly post-commit so LoyaltySettlementEventHandler never sees an uncommitted settlementId.
       await this.eventBus.publish([
         {
           eventId: crypto.randomUUID(),
@@ -401,14 +402,14 @@ export class SettleMerchantHandler
           occurredAt: now,
           payload: {
             settlementId,
-            restaurantId: cmd.restaurantId,
-            maxOffsetGbp: formatGbp(cashReceivable),
+            brandId: cmd.brandId,
+            maxOffset: formatMoney(cashReceivable),
             markPaidReference: cmd.markPaidReference,
           } satisfies MerchantLoyaltyOffsetRequestedPayload,
           metadata: {
             requestId: this.request.requestId,
             actorId: this.request.actorId,
-            restaurantId: cmd.restaurantId,
+            brandId: cmd.brandId,
           },
         },
       ]);
@@ -416,7 +417,7 @@ export class SettleMerchantHandler
 
     return ok({
       settlementId,
-      netPayoutGbp: formatGbp(netPayout),
+      netPayout: formatMoney(netPayout),
     });
   }
 }

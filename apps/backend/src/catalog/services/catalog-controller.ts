@@ -1,5 +1,5 @@
 import type { Context } from 'hono';
-import type { BrandCategoryDto, DiscoverUkDishesResultDto } from '@/catalog/application/queries';
+import type { BrandCategoryDto, DiscoverDishesResultDto } from '@/catalog/application/queries';
 import type { CompiledMenuSnapshot } from '@/catalog/domain/menu-snapshot-builder';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
@@ -28,7 +28,7 @@ export class CatalogController {
     this.request = request;
   }
 
-  async discoverUkDishes(
+  async discoverDishes(
     c: Context<AppEnv>,
     query: {
       city?: string;
@@ -41,7 +41,7 @@ export class CatalogController {
       take?: number;
     },
   ) {
-    const result = await this.queryBus.ask<DiscoverUkDishesResultDto>('DiscoverUkDishes', query);
+    const result = await this.queryBus.ask<DiscoverDishesResultDto>('DiscoverDishes', query);
     return c.json(
       {
         items: [
@@ -91,21 +91,21 @@ export class CatalogController {
   async listBrandCategories(
     c: Context<AppEnv>,
     query: {
-      restaurantId?: string;
+      brandId?: string;
     },
   ) {
-    const restaurantId = query.restaurantId ?? this.request.restaurantId;
-    if (!restaurantId) {
+    const brandId = query.brandId ?? this.request.brandId;
+    if (!brandId) {
       return c.json(
         {
           code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
+          error: 'brandId is required',
         },
         403,
       );
     }
     const categories = await this.queryBus.ask<BrandCategoryDto[]>('ListBrandCategories', {
-      restaurantId,
+      brandId,
     });
     return c.json(
       {
@@ -116,12 +116,12 @@ export class CatalogController {
   }
 
   async upsertPricingPolicy(c: Context<AppEnv>, body: Record<string, unknown>) {
-    const restaurantId = (body.restaurantId as string | undefined) ?? this.request.restaurantId;
-    if (!restaurantId)
+    const brandId = (body.brandId as string | undefined) ?? this.request.brandId;
+    if (!brandId)
       return c.json(
         {
           code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
+          error: 'brandId is required',
         },
         403,
       );
@@ -129,7 +129,7 @@ export class CatalogController {
       'UpsertPricingPolicy',
       {
         ...body,
-        restaurantId,
+        brandId,
       },
     );
     if (!result.ok) return mapDomainError(c, result.error);
@@ -187,12 +187,12 @@ export class CatalogController {
   }
 
   async createMenuItem(c: Context<AppEnv>, body: Record<string, unknown>) {
-    const restaurantId = (body.restaurantId as string | undefined) ?? this.request.restaurantId;
-    if (!restaurantId)
+    const brandId = (body.brandId as string | undefined) ?? this.request.brandId;
+    if (!brandId)
       return c.json(
         {
           code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
+          error: 'brandId is required',
         },
         403,
       );
@@ -200,7 +200,7 @@ export class CatalogController {
       'CreateMenuItem',
       {
         ...body,
-        restaurantId,
+        brandId,
       },
     );
     if (!result.ok) return mapDomainError(c, result.error);

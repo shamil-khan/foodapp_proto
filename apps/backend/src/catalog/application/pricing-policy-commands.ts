@@ -24,7 +24,7 @@ import { DomainError, err, ok, type Result } from '@/core/domain/result';
 
 export async function loadEffectivePricingPolicy(
   uow: UnitOfWork,
-  restaurantId: string,
+  brandId: string,
   branchId: string,
 ): Promise<PricingPolicyConfig> {
   const pCols = PricingPolicyTable.cols;
@@ -39,7 +39,7 @@ export async function loadEffectivePricingPolicy(
       pCols.requireReasonForCompOrDiscount,
       pCols.maxDirectRefundAmount,
     ])
-    .whereEq(pCols.restaurantId, restaurantId)
+    .whereEq(pCols.brandId, brandId)
     .activeOnly()
     .compile();
 
@@ -70,7 +70,7 @@ export async function loadEffectivePricingPolicy(
 }
 
 export interface UpsertPricingPolicyCommand extends Command<Result<void>> {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly branchId?: string | null;
   readonly menuPricingMode: MenuPricingPolicyMode;
   readonly maxDirectPriceDeltaPercent: number;
@@ -95,7 +95,7 @@ export class UpsertPricingPolicyHandler
   }
 
   async execute(cmd: UpsertPricingPolicyCommand): Promise<Result<void>> {
-    const access = this.authz.assertRestaurantAccess(cmd.restaurantId, 'pricing:policy:manage');
+    const access = this.authz.assertBrandAccess(cmd.brandId, 'pricing:policy:manage');
     if (!access.ok) return access;
 
     const targetBranchId = cmd.branchId ?? null;
@@ -105,7 +105,7 @@ export class UpsertPricingPolicyHandler
         pCols.id,
         pCols.branchId,
       ])
-      .whereEq(pCols.restaurantId, cmd.restaurantId)
+      .whereEq(pCols.brandId, cmd.brandId)
       .activeOnly()
       .compile();
     const rows = await this.uow.queryMany(sel);
@@ -132,7 +132,7 @@ export class UpsertPricingPolicyHandler
 
     const ins = sqlInsert(PricingPolicyTable)
       .values({
-        restaurantId: cmd.restaurantId,
+        brandId: cmd.brandId,
         branchId: targetBranchId,
         menuPricingMode: cmd.menuPricingMode,
         maxDirectPriceDeltaPercent: cmd.maxDirectPriceDeltaPercent.toFixed(2),
@@ -194,7 +194,7 @@ export class UpsertBranchMenuOverrideHandler
   }
 
   private async resolveDecision(
-    restaurantId: string,
+    brandId: string,
     branchId: string,
     basePrice: number,
     proposedPrice?: number | null,
@@ -206,7 +206,7 @@ export class UpsertBranchMenuOverrideHandler
         pendingPriceOverride: null,
       });
     }
-    const policy = await loadEffectivePricingPolicy(this.uow, restaurantId, branchId);
+    const policy = await loadEffectivePricingPolicy(this.uow, brandId, branchId);
     const strategy = resolveMenuPricingStrategy(policy.menuPricingMode);
     return strategy.evaluatePriceProposal({
       basePrice,
@@ -287,7 +287,7 @@ export class UpsertBranchMenuOverrideHandler
     const bQ = sqlSelect(CatalogBranchProjectionTable)
       .select([
         bCols.branchId,
-        bCols.restaurantId,
+        bCols.brandId,
       ])
       .whereEq(bCols.branchId, cmd.branchId)
       .activeOnly()
@@ -309,7 +309,7 @@ export class UpsertBranchMenuOverrideHandler
     if (!item) return err(new DomainError('ITEM_NOT_FOUND', 'Menu item not found.', 404));
 
     const decisionRes = await this.resolveDecision(
-      branch.restaurantId,
+      branch.brandId,
       cmd.branchId,
       Number.parseFloat(item.basePrice),
       cmd.proposedPrice,
@@ -332,7 +332,7 @@ export class UpsertBranchMenuOverrideHandler
         metadata: {
           requestId: this.request.requestId,
           actorId: this.request.actorId,
-          restaurantId: branch.restaurantId,
+          brandId: branch.brandId,
         },
       },
     ]);
@@ -423,7 +423,7 @@ export class ReviewPriceOverrideHandler
         metadata: {
           requestId: this.request.requestId,
           actorId: this.request.actorId,
-          restaurantId: this.request.restaurantId,
+          brandId: this.request.brandId,
         },
       },
     ]);
@@ -439,7 +439,7 @@ export interface CreateMenuCategoryCommand
       name: string;
     }>
   > {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly name: string;
   readonly sortWeight?: number;
 }
@@ -470,8 +470,8 @@ export class CreateMenuCategoryHandler
       name: string;
     }>
   > {
-    const access = this.authz.assertRestaurantAccess(
-      cmd.restaurantId,
+    const access = this.authz.assertBrandAccess(
+      cmd.brandId,
       'catalog:items:manage',
       'platform:support:catalog-override',
     );
@@ -485,7 +485,7 @@ export class CreateMenuCategoryHandler
           cCols.id,
           cCols.name,
         ])
-        .whereEq(cCols.restaurantId, cmd.restaurantId)
+        .whereEq(cCols.brandId, cmd.brandId)
         .whereILike(cCols.name, cleanName)
         .activeOnly()
         .compile(),
@@ -500,7 +500,7 @@ export class CreateMenuCategoryHandler
     const row = await this.uow.queryOne(
       sqlInsert(CategoryTable)
         .values({
-          restaurantId: cmd.restaurantId,
+          brandId: cmd.brandId,
           name: cleanName,
           sortWeight: cmd.sortWeight ?? 10,
           createdBy: this.request.actorId,
@@ -525,7 +525,7 @@ export interface CreateMenuItemCommand
       menuItemId: string;
     }>
   > {
-  readonly restaurantId: string;
+  readonly brandId: string;
   readonly categoryId: string;
   readonly branchId?: string | null;
   readonly name: string;
@@ -586,15 +586,15 @@ export class CreateMenuItemHandler
           'catalog:items:manage',
           'platform:support:catalog-override',
         )
-      : this.authz.assertRestaurantAccess(
-          cmd.restaurantId,
+      : this.authz.assertBrandAccess(
+          cmd.brandId,
           'catalog:items:manage',
           'platform:support:catalog-override',
         );
     if (!access.ok) return access;
 
     if (cmd.branchId) {
-      const policy = await loadEffectivePricingPolicy(this.uow, cmd.restaurantId, cmd.branchId);
+      const policy = await loadEffectivePricingPolicy(this.uow, cmd.brandId, cmd.branchId);
       if (!policy.allowBranchLocalItems && !this.authz.hasPermission('pricing:policy:manage')) {
         return err(
           new DomainError(
@@ -610,13 +610,13 @@ export class CreateMenuItemHandler
     const catQ = sqlSelect(CategoryTable)
       .select([
         cCols.id,
-        cCols.restaurantId,
+        cCols.brandId,
       ])
       .whereEq(cCols.id, cmd.categoryId)
       .activeOnly()
       .compile();
     const cat = await this.uow.queryOne(catQ);
-    if (cat?.restaurantId !== cmd.restaurantId) {
+    if (cat?.brandId !== cmd.brandId) {
       return err(new DomainError('CATEGORY_NOT_FOUND', 'Category not found in brand.', 404));
     }
 
@@ -662,7 +662,7 @@ export class CreateMenuItemHandler
           metadata: {
             requestId: this.request.requestId,
             actorId: this.request.actorId,
-            restaurantId: cmd.restaurantId,
+            brandId: cmd.brandId,
           },
         },
       ]);

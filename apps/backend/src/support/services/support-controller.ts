@@ -31,7 +31,7 @@ export class SupportController {
   async createTicket(
     c: Context<AppEnv>,
     body: {
-      restaurantId?: string;
+      brandId?: string;
       branchId?: string | null;
       assignedPlatformUserId?: string | null;
       scopePermission: PlatformSupportScope;
@@ -41,12 +41,12 @@ export class SupportController {
       expiresInHours?: number;
     },
   ) {
-    const restaurantId = body.restaurantId ?? this.request.restaurantId;
-    if (!restaurantId) {
+    const brandId = body.brandId ?? this.request.brandId;
+    if (!brandId) {
       return c.json(
         {
           code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
+          error: 'brandId is required',
         },
         403,
       );
@@ -63,7 +63,7 @@ export class SupportController {
       >
     >('CreateApprovedSupportTicket', {
       ...body,
-      restaurantId,
+      brandId,
     });
     if (!res.ok) return mapSupportError(c, res.error);
     return c.json(res.value, 201);
@@ -72,15 +72,15 @@ export class SupportController {
   async listTickets(
     c: Context<AppEnv>,
     query: {
-      restaurantId?: string;
+      brandId?: string;
     },
   ) {
-    const restaurantId = query.restaurantId ?? this.request.restaurantId;
-    if (!restaurantId) {
+    const brandId = query.brandId ?? this.request.brandId;
+    if (!brandId) {
       return c.json(
         {
           code: 'MISSING_TENANT',
-          error: 'restaurantId is required',
+          error: 'brandId is required',
         },
         403,
       );
@@ -90,7 +90,7 @@ export class SupportController {
       const tickets = await this.queryBus.ask<readonly SupportTicketRecord[]>(
         'ListBrandSupportTickets',
         {
-          restaurantId,
+          brandId,
         },
       );
       return c.json(
