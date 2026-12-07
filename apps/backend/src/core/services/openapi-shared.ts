@@ -2,6 +2,32 @@ import { type Hook, z } from '@hono/zod-openapi';
 import type { AppEnv } from '@/container';
 import { AppLogger } from '@/logger';
 
+const SUPPORTED_CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
+
+export const CountryCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(
+    /^[A-Z]{2}$/,
+    'Must be a valid 2-letter ISO 3166-1 alpha-2 country code (e.g., GB, US, PK)',
+  )
+  .openapi({
+    example: 'GB',
+  });
+
+export const CurrencyCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z]{3}$/, 'Must be a 3-letter ISO 4217 currency code (e.g., GBP, USD, PKR)')
+  .refine((code) => SUPPORTED_CURRENCIES.has(code), {
+    message: 'Unsupported ISO 4217 currency code.',
+  })
+  .openapi({
+    example: 'GBP',
+  });
+
 export const ValidationIssueSchema = z
   .object({
     path: z.string(),

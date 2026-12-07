@@ -1,6 +1,8 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { RESERVED_BRAND_HANDLES } from '@/brand/application/brand-commands';
 import {
+  CountryCodeSchema,
+  CurrencyCodeSchema,
   DomainErrorResponseSchema,
   PaginationQuerySchema,
   SuccessFlagResponseSchema,
@@ -25,6 +27,8 @@ export const StorefrontBrandSchema = z
     id: z.uuid(),
     name: z.string(),
     handle: z.string(),
+    countryCode: CountryCodeSchema,
+    currencyCode: CurrencyCodeSchema,
     logoUrl: z.string().nullable(),
     description: z.string().nullable(),
     foodHygieneRating: z.number().int().nullable(),
@@ -109,6 +113,8 @@ export const RegisterBrandBodySchema = z
       .refine((val) => !RESERVED_BRAND_HANDLES.has(val.trim().toLowerCase()), {
         message: 'This brand handle is reserved by the platform.',
       }),
+    countryCode: CountryCodeSchema,
+    currencyCode: CurrencyCodeSchema,
     logoUrl: z.string().optional(),
     description: z.string().optional(),
     kitchenType: KitchenTypeSchema,
@@ -240,6 +246,12 @@ export const listBrandsRoute = createRoute({
             in: 'query',
           },
         }),
+      countryCode: CountryCodeSchema.optional().openapi({
+        param: {
+          name: 'countryCode',
+          in: 'query',
+        },
+      }),
       city: z
         .string()
         .optional()

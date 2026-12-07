@@ -34,7 +34,7 @@ function SearchRestaurantsPage() {
         <div className='space-y-2'>
           <h1 className='font-bold text-2xl'>Browse Brands &amp; Kitchens</h1>
           <p className='text-muted-foreground text-sm'>
-            Explore single-location home kitchens and multi-branch UK brands.
+            Explore single-location home kitchens and multi-branch brands.
           </p>
         </div>
 

@@ -85,8 +85,8 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
 
       const orderId = randomUUID();
       await pgPool.query(
-        `INSERT INTO "Order" ("id", "branchId", "customerId", "status", "subtotal", "totalAmount", "createdBy", "updatedBy")
-         VALUES ($1, $2, $3, 'PLACED', '20.00', '24.00', $4, $4)`,
+        `INSERT INTO "Order" ("id", "branchId", "currencyCode", "customerId", "status", "subtotal", "totalAmount", "createdBy", "updatedBy")
+         VALUES ($1, $2, 'GBP', $3, 'PLACED', '20.00', '24.00', $4, $4)`,
         [
           orderId,
           cliftonBranchId,
@@ -118,8 +118,8 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
 
       const cancelOrderId = randomUUID();
       await pgPool.query(
-        `INSERT INTO "Order" ("id", "branchId", "customerId", "status", "subtotal", "totalAmount", "createdBy", "updatedBy")
-         VALUES ($1, $2, $3, 'PLACED', '15.00', '18.00', $4, $4)`,
+        `INSERT INTO "Order" ("id", "branchId", "currencyCode", "customerId", "status", "subtotal", "totalAmount", "createdBy", "updatedBy")
+         VALUES ($1, $2, 'GBP', $3, 'PLACED', '15.00', '18.00', $4, $4)`,
         [
           cancelOrderId,
           cliftonBranchId,

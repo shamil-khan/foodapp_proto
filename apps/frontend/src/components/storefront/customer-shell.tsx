@@ -110,6 +110,7 @@ function BasketLineRow({
         branchId: basket.branchId ?? '',
         brandHandle: basket.brandHandle ?? '',
         brandName: basket.brandName ?? '',
+        currencyCode: basket.currencyCode,
         branchName: basket.branchName ?? '',
         cityKey: basket.cityKey ?? '',
         branchKey: basket.branchKey ?? '',
@@ -123,7 +124,7 @@ function BasketLineRow({
       <div className='min-w-0 pr-2'>
         <p className='truncate font-medium text-xs'>{line.name}</p>
         <p className='text-muted-foreground text-xs'>
-          {formatPrice(line.unitPrice * line.quantity)}
+          {formatPrice(line.unitPrice * line.quantity, basket.currencyCode)}
         </p>
       </div>
       <div className='flex items-center gap-1.5'>
@@ -163,6 +164,8 @@ function BasketDrawerBody({
   if (basket.lines.length === 0) {
     return <p className='text-muted-foreground text-sm'>Your basket is currently empty.</p>;
   }
+
+  const activeCurrency = (previewData?.currencyCode as string | undefined) ?? basket.currencyCode;
 
   return (
     <>
@@ -225,17 +228,17 @@ function BasketDrawerBody({
       <div className='space-y-1 rounded-2xl bg-muted p-3 text-xs'>
         <div className='flex justify-between'>
           <span>Subtotal</span>
-          <span>{formatPrice(previewData?.subtotal ?? localSubtotal)}</span>
+          <span>{formatPrice(previewData?.subtotal ?? localSubtotal, activeCurrency)}</span>
         </div>
         {previewData && (
           <>
             <div className='flex justify-between'>
               <span>VAT</span>
-              <span>{formatPrice(previewData.vatTotal)}</span>
+              <span>{formatPrice(previewData.vatTotal, activeCurrency)}</span>
             </div>
             <div className='flex justify-between font-bold'>
               <span>Total</span>
-              <span>{formatPrice(previewData.totalAmount)}</span>
+              <span>{formatPrice(previewData.totalAmount, activeCurrency)}</span>
             </div>
           </>
         )}

@@ -171,6 +171,7 @@ describe('shared.unit-of-work-read-repo — UnitOfWork, ReadRepository & Post-Co
       {
         branchId: 'branch-1',
         brandId: 'brand-1',
+        currencyCode: 'GBP',
         orderSource: 'DINE_IN',
         stateMachineCode: 'STANDARD_BRANCH',
         paymentMethod: 'CARD_TERMINAL',

@@ -11,6 +11,7 @@ import { formatPrice } from '@/lib/format';
 
 interface KioskMenuSnapshot {
   brandName?: string;
+  currencyCode?: string;
   branchName?: string;
   categories: Array<{
     id: string;
@@ -63,6 +64,7 @@ function SelfOrderKioskPage() {
     }),
   );
   const menu = menuResp.data as unknown as KioskMenuSnapshot;
+  const currencyCode = menu?.currencyCode;
 
   const submitKioskOrder = useMutation({
     mutationFn: async () => {
@@ -156,7 +158,7 @@ function SelfOrderKioskPage() {
                       <CardHeader>
                         <div className='flex items-center justify-between'>
                           <CardTitle>{item.name}</CardTitle>
-                          <span className='font-bold'>{formatPrice(price)}</span>
+                          <span className='font-bold'>{formatPrice(price, currencyCode)}</span>
                         </div>
                       </CardHeader>
                       <CardContent className='space-y-2'>
@@ -199,12 +201,14 @@ function SelfOrderKioskPage() {
                     <span>
                       {b.quantity}× {b.name}
                     </span>
-                    <span className='font-semibold'>{formatPrice(b.price * b.quantity)}</span>
+                    <span className='font-semibold'>
+                      {formatPrice(b.price * b.quantity, currencyCode)}
+                    </span>
                   </div>
                 ))}
                 <div className='flex justify-between border-t border-border pt-2 text-sm font-bold'>
                   <span>Total</span>
-                  <span>{formatPrice(totalAmount)}</span>
+                  <span>{formatPrice(totalAmount, currencyCode)}</span>
                 </div>
               </div>
             )}

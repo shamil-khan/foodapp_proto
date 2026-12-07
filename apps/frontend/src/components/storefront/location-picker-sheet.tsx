@@ -30,7 +30,7 @@ export function LocationPickerSheet() {
     const cleanCity = cityInput.trim();
     const cleanSector = sectorInput.trim().toUpperCase();
     if (cleanCity.length < 2 || cleanSector.length < 2) {
-      setError('Enter a valid UK city and postcode sector (e.g. London, SW1A).');
+      setError('Enter a valid city and postal code (e.g. London, SW1A).');
       return;
     }
     setError(null);
@@ -61,26 +61,26 @@ export function LocationPickerSheet() {
         <SheetHeader>
           <SheetTitle>Delivery Location</SheetTitle>
           <SheetDescription>
-            Set your UK city and postcode sector to match nearby kitchens.
+            Set your city and postal code to match nearby kitchens.
           </SheetDescription>
         </SheetHeader>
 
         <div className='flex-1 space-y-5 overflow-y-auto px-6'>
           <div className='space-y-2'>
             <label
-              htmlFor='uk-city-input'
+              htmlFor='delivery-city-input'
               className='font-medium text-muted-foreground text-xs uppercase tracking-wide'>
-              UK City &amp; Postcode Sector
+              City &amp; Postal Code
             </label>
             <div className='flex gap-2'>
               <Input
-                id='uk-city-input'
+                id='delivery-city-input'
                 value={cityInput}
                 onChange={(e) => setCityInput(e.target.value)}
                 placeholder='London'
               />
               <Input
-                id='uk-sector-input'
+                id='delivery-sector-input'
                 value={sectorInput}
                 onChange={(e) => setSectorInput(e.target.value)}
                 placeholder='SW1A'

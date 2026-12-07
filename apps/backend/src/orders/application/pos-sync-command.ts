@@ -1,6 +1,7 @@
 import * as crypto from 'node:crypto';
 import {
   BrandBranchTable,
+  BrandTable,
   CategoryTable,
   ItemModifierTable,
   type KdsRoutingTarget,
@@ -152,6 +153,45 @@ export class SyncPosOrdersHandler
     return ok(out);
   }
 
+  private async loadBranchAndCurrency(branchId: string): Promise<
+    Result<{
+      readonly brandId: string;
+      readonly stateMachineCode: OrderStateMachineCode;
+      readonly currencyCode: string;
+    }>
+  > {
+    const bCols = BrandBranchTable.cols;
+    const branch = await this.uow.queryOne(
+      sqlSelect(BrandBranchTable)
+        .select([
+          bCols.brandId,
+          bCols.stateMachineCode,
+        ])
+        .whereEq(bCols.id, branchId)
+        .activeOnly()
+        .compile(),
+    );
+    if (!branch) return err(new DomainError('BRANCH_NOT_FOUND', 'Branch not found.', 404));
+
+    const rCols = BrandTable.cols;
+    const brandRow = await this.uow.queryOne(
+      sqlSelect(BrandTable)
+        .select([
+          rCols.currencyCode,
+        ])
+        .whereEq(rCols.id, branch.brandId)
+        .activeOnly()
+        .compile(),
+    );
+    if (!brandRow) return err(new DomainError('BRAND_NOT_FOUND', 'Brand not found.', 404));
+
+    return ok({
+      brandId: branch.brandId,
+      stateMachineCode: branch.stateMachineCode as OrderStateMachineCode,
+      currencyCode: brandRow.currencyCode,
+    });
+  }
+
   async execute(cmd: SyncPosOrdersCommand): Promise<
     Result<{
       readonly syncedCount: number;
@@ -175,17 +215,9 @@ export class SyncPosOrdersHandler
       );
     }
 
-    const bCols = BrandBranchTable.cols;
-    const bQ = sqlSelect(BrandBranchTable)
-      .select([
-        bCols.brandId,
-        bCols.stateMachineCode,
-      ])
-      .whereEq(bCols.id, branchId)
-      .activeOnly()
-      .compile();
-    const branch = await this.uow.queryOne(bQ);
-    if (!branch) return err(new DomainError('BRANCH_NOT_FOUND', 'Branch not found.', 404));
+    const contextRes = await this.loadBranchAndCurrency(branchId);
+    if (!contextRes.ok) return contextRes;
+    const { brandId, stateMachineCode, currencyCode } = contextRes.value;
 
     const syncedAt = new Date();
     const results: {
@@ -195,7 +227,7 @@ export class SyncPosOrdersHandler
     }[] = [];
 
     for (const item of cmd.orders) {
-      // Idempotent per-receipt deduplication prevents double-posting on terminal retry
+      // Idempotent deduplication per branch + offline clientOrderId
       const existingOrderId = await this.orderRepo.findByBranchIdempotencyKey(
         branchId,
         item.clientOrderId,
@@ -209,25 +241,26 @@ export class SyncPosOrdersHandler
         continue;
       }
 
-      const hydrated = await this.hydratePosLines(branch.brandId, item.items);
+      const hydrated = await this.hydratePosLines(brandId, item.items);
       if (!hydrated.ok) return hydrated;
 
       const orderId = crypto.randomUUID();
       const meta = {
         requestId: this.request.requestId,
         actorId: this.request.actorId,
-        brandId: branch.brandId,
+        brandId,
       };
 
       const aggRes = OrderAggregate.createOrder(
         orderId,
         {
           branchId,
-          brandId: branch.brandId,
+          brandId,
+          currencyCode,
           customerId: item.customerId,
           diningTableId: item.diningTableId,
           orderSource: item.orderSource,
-          stateMachineCode: branch.stateMachineCode as OrderStateMachineCode,
+          stateMachineCode,
           paymentMethod: item.paymentMethod,
           requiresOnlineCapture: false,
           idempotencyKey: item.clientOrderId,

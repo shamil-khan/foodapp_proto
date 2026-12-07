@@ -42,7 +42,7 @@ function CustomerAddressesPage() {
     <CustomerShell>
       <div className='mx-auto max-w-2xl space-y-6'>
         <div>
-          <h1 className='font-bold text-2xl'>Saved UK Delivery Addresses</h1>
+          <h1 className='font-bold text-2xl'>Saved Delivery Addresses</h1>
           <p className='text-muted-foreground text-sm'>
             Select an active delivery address for checkout and branch matching.
           </p>
@@ -70,7 +70,7 @@ function CustomerAddressesPage() {
             <Input
               value={postcodeSector}
               onChange={(e) => setPostcodeSector(e.target.value)}
-              placeholder='UK Postcode Sector (SW1A 1AA)'
+              placeholder='Postcode / Postal Code'
               className='uppercase sm:col-span-2'
             />
           </div>

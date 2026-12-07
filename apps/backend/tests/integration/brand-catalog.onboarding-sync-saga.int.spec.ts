@@ -36,6 +36,8 @@ describe('brand-catalog.onboarding-sync-saga — All-or-Nothing Onboarding Rollb
       }>('RegisterBrand', {
         brandName: 'Rollback Test Kitchen',
         handle,
+        countryCode: 'GB',
+        currencyCode: 'GBP',
         kitchenType: 'HOME_KITCHEN',
         branchName: 'Rollback Branch',
         city: 'London',

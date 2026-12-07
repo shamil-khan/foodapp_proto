@@ -114,6 +114,8 @@ export class BranchCatalogSyncSaga {
       const p = event.payload as {
         readonly brandId: string;
         readonly brandName: string;
+        readonly countryCode: string;
+        readonly currencyCode: string;
         readonly branchId: string;
         readonly branchName: string;
         readonly postcodeSector: string;
@@ -139,6 +141,8 @@ export class BranchCatalogSyncSaga {
                 branchId: p.branchId,
                 brandId: p.brandId,
                 brandName: p.brandName,
+                countryCode: p.countryCode,
+                currencyCode: p.currencyCode,
                 branchName: p.branchName,
                 postcodeSector: p.postcodeSector,
                 menuSelectionMode: p.menuSelectionMode,

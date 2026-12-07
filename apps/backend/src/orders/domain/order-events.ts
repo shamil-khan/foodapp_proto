@@ -49,6 +49,7 @@ export interface OrderPlacedPayload {
   readonly orderId: string;
   readonly branchId: string;
   readonly brandId: string;
+  readonly currencyCode: string;
   readonly customerId?: string;
   readonly diningTableId?: string;
   readonly orderSource: OrderChannel;
@@ -90,6 +91,7 @@ export interface OrderSettledPayload {
   readonly orderId: string;
   readonly branchId: string;
   readonly brandId: string;
+  readonly currencyCode: string;
   readonly customerId?: string;
   readonly paymentMethod: OrderPaymentMode;
   readonly gatewayReference?: string;
@@ -133,6 +135,7 @@ export interface OrderSettlementFinancialsRequestedPayload {
   readonly orderId: string;
   readonly branchId: string;
   readonly brandId: string;
+  readonly currencyCode: string;
   readonly customerId?: string;
   readonly paymentMethod: OrderPaymentMode;
   readonly gatewayReference?: string;

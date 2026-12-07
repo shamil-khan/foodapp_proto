@@ -51,6 +51,8 @@ function RegisterBrandSuccessCard({
 function RegisterBrandPage() {
   const [brandName, setBrandName] = useState('');
   const [handle, setHandle] = useState('');
+  const [countryCode, setCountryCode] = useState('GB');
+  const [currencyCode, setCurrencyCode] = useState('GBP');
   const [kitchenType, setKitchenType] = useState<KitchenTypeOption>('BRAND_BRANCH');
   const [branchName, setBranchName] = useState('Main Branch');
   const [city, setCity] = useState('London');
@@ -94,6 +96,8 @@ function RegisterBrandPage() {
     registerMutation.mutate({
       brandName: brandName.trim(),
       handle: handle.trim().toLowerCase(),
+      countryCode: countryCode.trim().toUpperCase(),
+      currencyCode: currencyCode.trim().toUpperCase(),
       kitchenType,
       branchName: branchName.trim(),
       city: city.trim(),
@@ -131,6 +135,8 @@ function RegisterBrandPage() {
   const canSubmit =
     brandName.trim().length >= 2 &&
     handle.trim().length >= 2 &&
+    countryCode.trim().length === 2 &&
+    currencyCode.trim().length === 3 &&
     ownerName.trim().length >= 2 &&
     ownerEmail.trim().includes('@') &&
     (contactTrimmed.length === 0 || contactTrimmed.length >= 2);
@@ -179,6 +185,35 @@ function RegisterBrandPage() {
               </div>
             </div>
 
+            <div className='grid gap-4 sm:grid-cols-2'>
+              <div className='space-y-1.5'>
+                <label className='font-medium text-xs' htmlFor='reg-country-code'>
+                  Country Code (ISO-2)
+                </label>
+                <Input
+                  id='reg-country-code'
+                  value={countryCode}
+                  onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
+                  placeholder='GB, US, PK, AE'
+                  maxLength={2}
+                  className='uppercase'
+                />
+              </div>
+              <div className='space-y-1.5'>
+                <label className='font-medium text-xs' htmlFor='reg-currency-code'>
+                  Currency Code (ISO-4217)
+                </label>
+                <Input
+                  id='reg-currency-code'
+                  value={currencyCode}
+                  onChange={(e) => setCurrencyCode(e.target.value.toUpperCase())}
+                  placeholder='GBP, USD, PKR, AED'
+                  maxLength={3}
+                  className='uppercase'
+                />
+              </div>
+            </div>
+
             <div className='space-y-1.5'>
               <span className='font-medium text-xs'>Kitchen Type</span>
               <div className='flex flex-wrap gap-2'>
@@ -219,7 +254,7 @@ function RegisterBrandPage() {
               </div>
               <div className='space-y-1.5'>
                 <label className='font-medium text-xs' htmlFor='reg-postcode'>
-                  Postcode Sector
+                  Postcode / Postal Code
                 </label>
                 <Input
                   id='reg-postcode'
@@ -249,7 +284,7 @@ function RegisterBrandPage() {
                   id='reg-drop-point'
                   value={dropPointLabel}
                   onChange={(e) => setDropPointLabel(e.target.value)}
-                  placeholder='e.g. Outside Sainsbury’s Local Entrance'
+                  placeholder='e.g. Outside Main Corner Market'
                 />
               </div>
             )}

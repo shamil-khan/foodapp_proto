@@ -325,6 +325,8 @@ export interface Brand extends AuditableEntity {
   id: string;
   name: string;
   handle: string;
+  countryCode: string;
+  currencyCode: string;
   logoUrl: string | null;
   description: string | null;
   vatNumber: string | null;

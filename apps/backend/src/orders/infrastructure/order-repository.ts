@@ -98,6 +98,7 @@ export class OrderRepository extends ScopedRepository {
       .values({
         id: p.orderId,
         branchId: p.branchId,
+        currencyCode: p.currencyCode,
         customerId: p.customerId ?? null,
         diningTableId: p.diningTableId ?? null,
         orderSource: p.orderSource,

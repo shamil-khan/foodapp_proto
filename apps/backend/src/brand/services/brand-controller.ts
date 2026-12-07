@@ -37,6 +37,7 @@ export class BrandController {
     c: Context<AppEnv>,
     query: {
       search?: string;
+      countryCode?: string;
       city?: string;
       county?: string;
       postcode?: string;
@@ -47,6 +48,7 @@ export class BrandController {
   ) {
     const brands = await this.queryBus.ask<StorefrontBrandDto[]>('ListBrands', {
       search: query.search,
+      countryCode: query.countryCode,
       city: query.city,
       county: query.county,
       postcode: query.postcode,

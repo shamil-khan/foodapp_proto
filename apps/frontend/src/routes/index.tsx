@@ -73,7 +73,9 @@ function DiscoveryDishCard({
             className='hover:underline'>
             <CardTitle>{dish.name}</CardTitle>
           </Link>
-          <span className='font-semibold text-sm'>{formatPrice(dish.effectivePrice)}</span>
+          <span className='font-semibold text-sm'>
+            {formatPrice(dish.effectivePrice, dish.currencyCode)}
+          </span>
         </div>
         <CardDescription>
           {dish.brandName} • {dish.city}
@@ -162,6 +164,7 @@ function EmptyDiscoveryFallback({
                   branchId: fallbackDish.branchId,
                   brandHandle: fallbackDish.brandHandle,
                   brandName: fallbackDish.brandName,
+                  currencyCode: fallbackDish.currencyCode,
                   branchName: fallbackDish.branchName,
                   cityKey: fallbackDish.cityKey,
                   branchKey: fallbackDish.branchKey,
@@ -237,6 +240,7 @@ function StorefrontDirectoryPage() {
         branchId: dish.branchId,
         brandHandle: dish.brandHandle,
         brandName: dish.brandName,
+        currencyCode: dish.currencyCode,
         branchName: dish.branchName,
         cityKey: dish.cityKey,
         branchKey: dish.branchKey,
@@ -250,12 +254,13 @@ function StorefrontDirectoryPage() {
       delta,
     });
   };
+
   return (
     <CustomerShell>
       <div className='space-y-6'>
         <header className='flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4'>
           <div>
-            <h1 className='font-bold text-2xl tracking-tight'>Discover Fresh UK Dishes</h1>
+            <h1 className='font-bold text-2xl tracking-tight'>Discover Fresh Dishes</h1>
             <p className='text-muted-foreground text-sm'>
               Delivering to{' '}
               <span className='font-semibold text-foreground'>

@@ -10,6 +10,7 @@ import { formatPrice } from '@/lib/format';
 
 interface BillingSummaryPayload {
   brandId: string;
+  currencyCode?: string;
   unsettledOnlinePayable: string;
   unsettledCashReceivable: string;
   recentJournalLines: Array<{
@@ -77,8 +78,9 @@ function PosBillingPage() {
         <div>
           <h1 className='text-xl font-bold'>Double-Entry Ledger &amp; B2B Payouts</h1>
           <p className='text-xs text-muted-foreground'>
-            Online Payable: {formatPrice(summary.unsettledOnlinePayable)} • Cash Commission
-            Receivable: {formatPrice(summary.unsettledCashReceivable)}
+            Online Payable: {formatPrice(summary.unsettledOnlinePayable, summary.currencyCode)} •
+            Cash Commission Receivable:{' '}
+            {formatPrice(summary.unsettledCashReceivable, summary.currencyCode)}
           </p>
         </div>
         <Button
@@ -108,7 +110,7 @@ function PosBillingPage() {
                 <p className='text-muted-foreground'>{line.description}</p>
               </div>
               <Badge variant={line.entryType === 'DEBIT' ? 'outline' : 'secondary'}>
-                {line.entryType} {formatPrice(line.amount)}
+                {line.entryType} {formatPrice(line.amount, summary.currencyCode)}
               </Badge>
             </div>
           ))}

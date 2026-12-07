@@ -42,6 +42,8 @@ export interface StorefrontBrandDto {
   id: string;
   name: string;
   handle: string;
+  countryCode: string;
+  currencyCode: string;
   logoUrl: string | null;
   description: string | null;
   foodHygieneRating: number | null;
@@ -71,6 +73,7 @@ export type BrandStorefrontResponseDto =
 
 export interface ListBrandsQuery extends Query<StorefrontBrandDto[]> {
   readonly search?: string;
+  readonly countryCode?: string;
   readonly city?: string;
   readonly county?: string;
   readonly postcode?: string;
@@ -127,6 +130,8 @@ export class ListBrandsHandler implements QueryHandler<ListBrandsQuery, Storefro
         rCols.id,
         rCols.name,
         rCols.handle,
+        rCols.countryCode,
+        rCols.currencyCode,
         rCols.logoUrl,
         rCols.description,
         rCols.foodHygieneRating,
@@ -134,6 +139,9 @@ export class ListBrandsHandler implements QueryHandler<ListBrandsQuery, Storefro
       .whereEq(rCols.isActiveOverride, true)
       .activeOnly();
 
+    if (query.countryCode?.trim()) {
+      builder.whereEq(rCols.countryCode, query.countryCode.trim().toUpperCase());
+    }
     if (eligibleIds) {
       builder.whereIn(rCols.id, Array.from(eligibleIds));
     }
@@ -145,6 +153,7 @@ export class ListBrandsHandler implements QueryHandler<ListBrandsQuery, Storefro
       .skip(query.skip ?? 0)
       .take(Math.min(query.take ?? 20, 100))
       .compile();
+
     const brands = await this.readRepo.findMany(q);
     if (brands.length === 0) return [];
 
@@ -177,6 +186,8 @@ export class ListBrandsHandler implements QueryHandler<ListBrandsQuery, Storefro
         id: b.id,
         name: b.name,
         handle: b.handle,
+        countryCode: b.countryCode,
+        currencyCode: b.currencyCode,
         logoUrl: b.logoUrl,
         description: b.description,
         foodHygieneRating: b.foodHygieneRating,
@@ -217,6 +228,8 @@ export class ResolveBrandByHandleHandler
         rCols.id,
         rCols.name,
         rCols.handle,
+        rCols.countryCode,
+        rCols.currencyCode,
         rCols.logoUrl,
         rCols.description,
         rCols.foodHygieneRating,
@@ -244,6 +257,8 @@ export class ResolveBrandByHandleHandler
       id: brandRow.id,
       name: brandRow.name,
       handle: brandRow.handle,
+      countryCode: brandRow.countryCode,
+      currencyCode: brandRow.currencyCode,
       logoUrl: brandRow.logoUrl,
       description: brandRow.description,
       foodHygieneRating: brandRow.foodHygieneRating,
@@ -420,6 +435,8 @@ export interface AdminBrandSummaryDto {
   readonly id: string;
   readonly name: string;
   readonly handle: string;
+  readonly countryCode: string;
+  readonly currencyCode: string;
   readonly isActiveOverride: boolean;
   readonly platformFeeRate: string;
   readonly branchCount: number;
@@ -446,6 +463,8 @@ export class ListAdminBrandsHandler
         rCols.id,
         rCols.name,
         rCols.handle,
+        rCols.countryCode,
+        rCols.currencyCode,
         rCols.isActiveOverride,
         rCols.platformFeeRate,
         rCols.createdAt,
@@ -479,6 +498,8 @@ export class ListAdminBrandsHandler
       id: b.id,
       name: b.name,
       handle: b.handle,
+      countryCode: b.countryCode,
+      currencyCode: b.currencyCode,
       isActiveOverride: b.isActiveOverride,
       platformFeeRate: b.platformFeeRate,
       branchCount: countMap.get(b.id) ?? 0,

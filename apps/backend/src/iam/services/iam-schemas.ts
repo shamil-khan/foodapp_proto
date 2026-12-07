@@ -1181,6 +1181,7 @@ export const resolveIpGeoRoute = createRoute({
             city: z.string(),
             county: z.string().nullable(),
             postcodeSector: z.string(),
+            countryCode: z.string(),
             country: z.string(),
             source: z.enum([
               'IP_HEADER',

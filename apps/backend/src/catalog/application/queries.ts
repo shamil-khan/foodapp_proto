@@ -136,6 +136,8 @@ export interface DiscoveryDishItemDto {
   readonly brandName: string;
   readonly brandHandle: string;
   readonly brandLogoUrl: string | null;
+  readonly countryCode: string;
+  readonly currencyCode: string;
   readonly branchId: string;
   readonly branchName: string;
   readonly branchKey: string;
@@ -158,6 +160,7 @@ export interface DiscoverDishesResultDto {
 }
 
 export interface DiscoverDishesQuery extends Query<DiscoverDishesResultDto> {
+  readonly countryCode?: string;
   readonly city?: string;
   readonly county?: string;
   readonly postcode?: string;
@@ -207,21 +210,26 @@ export class DiscoverDishesHandler
     return this.readRepo.findMany(branchBuilder.compile());
   }
 
-  private async fetchActiveBrandMap(brandIds: readonly string[]) {
+  private async fetchActiveBrandMap(brandIds: readonly string[], countryCode?: string) {
     const rCols = BrandTable.cols;
-    const brands = await this.readRepo.findMany(
-      sqlSelect(BrandTable)
-        .select([
-          rCols.id,
-          rCols.name,
-          rCols.handle,
-          rCols.logoUrl,
-        ])
-        .whereIn(rCols.id, brandIds)
-        .whereEq(rCols.isActiveOverride, true)
-        .activeOnly()
-        .compile(),
-    );
+    const builder = sqlSelect(BrandTable)
+      .select([
+        rCols.id,
+        rCols.name,
+        rCols.handle,
+        rCols.logoUrl,
+        rCols.countryCode,
+        rCols.currencyCode,
+      ])
+      .whereIn(rCols.id, brandIds)
+      .whereEq(rCols.isActiveOverride, true)
+      .activeOnly();
+
+    if (countryCode?.trim()) {
+      builder.whereEq(rCols.countryCode, countryCode.trim().toUpperCase());
+    }
+
+    const brands = await this.readRepo.findMany(builder.compile());
     return new Map(
       brands.map((r) => [
         r.id,
@@ -328,6 +336,8 @@ export class DiscoverDishesHandler
       name: string;
       handle: string;
       logoUrl: string | null;
+      countryCode: string;
+      currencyCode: string;
     };
     graph: NonNullable<Awaited<ReturnType<DiscoverDishesHandler['fetchMenuGraph']>>>;
     cleanQ: string;
@@ -389,6 +399,8 @@ export class DiscoverDishesHandler
         brandName: brand.name,
         brandHandle: brand.handle,
         brandLogoUrl: brand.logoUrl,
+        countryCode: brand.countryCode,
+        currencyCode: brand.currencyCode,
         branchId: branch.id,
         branchName: branch.name,
         branchKey: branch.branchKey,
@@ -421,6 +433,7 @@ export class DiscoverDishesHandler
 
     const brandMap = await this.fetchActiveBrandMap(
       Array.from(new Set(branches.map((b) => b.brandId))),
+      query.countryCode,
     );
     const activeBranches = branches.filter((b) => brandMap.has(b.brandId));
     if (activeBranches.length === 0) return empty;

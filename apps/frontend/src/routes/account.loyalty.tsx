@@ -90,7 +90,7 @@ function CustomerLoyaltyPage() {
             <CardTitle>{data.availablePoints} pts available</CardTitle>
             <CardDescription>
               Held on Checkout: {data.heldPoints} pts • Pending Maturation:{' '}
-              {data.pendingMaturationPoints} pts (£0.01/pt at checkout)
+              {data.pendingMaturationPoints} pts (0.01/pt at checkout)
             </CardDescription>
           </CardHeader>
           <CardContent className='space-y-2'>

@@ -53,6 +53,8 @@ export interface RegisterBrandCommand
     Result<{
       brandId: string;
       brandHandle: string;
+      countryCode: string;
+      currencyCode: string;
       branchId: string;
       branchKey: string;
       cityKey: string;
@@ -61,6 +63,8 @@ export interface RegisterBrandCommand
   > {
   readonly brandName: string;
   readonly handle: string;
+  readonly countryCode: string;
+  readonly currencyCode: string;
   readonly logoUrl?: string;
   readonly description?: string;
   readonly kitchenType: KitchenType;
@@ -95,6 +99,8 @@ export class RegisterBrandHandler
       Result<{
         brandId: string;
         brandHandle: string;
+        countryCode: string;
+        currencyCode: string;
         branchId: string;
         branchKey: string;
         cityKey: string;
@@ -116,6 +122,8 @@ export class RegisterBrandHandler
     tx: DbExecutor,
     cmd: RegisterBrandCommand,
     cleanHandle: string,
+    countryCode: string,
+    currencyCode: string,
     cityKey: string,
     branchKey: string,
     plan: ReturnType<typeof resolveTenantBootstrapPlan>,
@@ -128,6 +136,8 @@ export class RegisterBrandHandler
       .values({
         name: cmd.brandName.trim(),
         handle: cleanHandle,
+        countryCode,
+        currencyCode,
         logoUrl: cmd.logoUrl ?? null,
         description: cmd.description ?? null,
         isActiveOverride: true,
@@ -189,6 +199,8 @@ export class RegisterBrandHandler
     Result<{
       brandId: string;
       brandHandle: string;
+      countryCode: string;
+      currencyCode: string;
       branchId: string;
       branchKey: string;
       cityKey: string;
@@ -196,6 +208,8 @@ export class RegisterBrandHandler
     }>
   > {
     const cleanHandle = slugifyKey(cmd.handle);
+    const countryCode = cmd.countryCode.trim().toUpperCase();
+    const currencyCode = cmd.currencyCode.trim().toUpperCase();
     if (RESERVED_BRAND_HANDLES.has(cleanHandle)) {
       return err(
         new DomainError(
@@ -237,6 +251,8 @@ export class RegisterBrandHandler
         tx,
         cmd,
         cleanHandle,
+        countryCode,
+        currencyCode,
         cityKey,
         branchKey,
         plan,
@@ -279,6 +295,8 @@ export class RegisterBrandHandler
           brandId,
           brandName: cmd.brandName.trim(),
           brandHandle: cleanHandle,
+          countryCode,
+          currencyCode,
           branchId,
           branchName: cmd.branchName.trim(),
           postcodeSector: cmd.postcodeSector.trim().toUpperCase(),
@@ -301,6 +319,8 @@ export class RegisterBrandHandler
     return ok({
       brandId,
       brandHandle: cleanHandle,
+      countryCode,
+      currencyCode,
       branchId,
       branchKey,
       cityKey,
@@ -430,6 +450,8 @@ export class CreateBrandBranchHandler
       sqlSelect(BrandTable)
         .select([
           rCols.name,
+          rCols.countryCode,
+          rCols.currencyCode,
         ])
         .whereEq(rCols.id, cmd.brandId)
         .activeOnly()
@@ -479,6 +501,8 @@ export class CreateBrandBranchHandler
         payload: {
           brandId: cmd.brandId,
           brandName: brandRow?.name ?? cmd.name.trim(),
+          countryCode: brandRow?.countryCode ?? 'GB',
+          currencyCode: brandRow?.currencyCode ?? 'GBP',
           branchId,
           branchName: cmd.name.trim(),
           postcodeSector,

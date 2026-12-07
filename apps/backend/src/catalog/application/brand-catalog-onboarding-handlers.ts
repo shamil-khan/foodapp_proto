@@ -16,6 +16,8 @@ import { AppLogger } from '@/logger';
 interface BrandRegisteredCatalogPayload {
   readonly brandId: string;
   readonly brandName: string;
+  readonly countryCode: string;
+  readonly currencyCode: string;
   readonly branchId: string;
   readonly branchName: string;
   readonly postcodeSector: string;
@@ -107,6 +109,8 @@ export class BrandCatalogOnboardingHandler {
                 branchId: p.branchId,
                 brandId: p.brandId,
                 brandName: p.brandName,
+                countryCode: p.countryCode,
+                currencyCode: p.currencyCode,
                 branchName: p.branchName,
                 postcodeSector: p.postcodeSector,
                 menuSelectionMode: 'ALL_BRAND_ITEMS',
@@ -133,6 +137,8 @@ export class BrandCatalogOnboardingHandler {
               brandId: p.brandId,
               branchId: p.branchId,
               brandName: p.brandName,
+              countryCode: p.countryCode,
+              currencyCode: p.currencyCode,
               branchName: p.branchName,
               postcodeSector: p.postcodeSector,
             })

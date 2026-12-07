@@ -1,19 +1,21 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { CheckCircle2, Printer, Radio, Receipt } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { apiQueries } from '@/api/endpoints.generated';
 import { CustomerShell } from '@/components/storefront/customer-shell';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { api } from '@/lib/api-client';
+import { Button, LinkButton } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ApiClientError, api } from '@/lib/api-client';
+import { authStore } from '@/lib/auth-store';
 import { formatPrice } from '@/lib/format';
 import { subscribeOrderStream } from '@/lib/sse-order-stream';
 
 interface OrderDetailDto {
   id: string;
   orderNumber?: string;
+  currencyCode?: string;
   status: string;
   orderSource: string;
   paymentMethod: string;
@@ -35,6 +37,13 @@ interface OrderDetailDto {
 }
 
 export const Route = createFileRoute('/orders/$orderId')({
+  beforeLoad: () => {
+    if (!authStore.getSession()) {
+      throw redirect({
+        to: '/account/login',
+      });
+    }
+  },
   loader: ({ context, params }) =>
     context.queryClient.ensureQueryData(
       apiQueries.getApiOrdersById({
@@ -43,8 +52,39 @@ export const Route = createFileRoute('/orders/$orderId')({
         },
       }),
     ),
+  errorComponent: OrderNotFoundFallback,
   component: OrderReceiptPage,
 });
+
+function OrderNotFoundFallback({ error }: { readonly error: unknown }) {
+  const isNotFound =
+    error instanceof ApiClientError && (error.status === 404 || error.code === 'ORDER_NOT_FOUND');
+
+  return (
+    <CustomerShell>
+      <div className='mx-auto max-w-md py-12'>
+        <Card>
+          <CardHeader>
+            <CardTitle>{isNotFound ? 'Order Not Found' : 'Unable to Load Order'}</CardTitle>
+            <CardDescription>
+              {isNotFound
+                ? 'This order receipt no longer exists or may have been cleared after a database reset.'
+                : error instanceof Error
+                  ? error.message
+                  : 'An unexpected error occurred while loading your receipt.'}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className='flex gap-3'>
+            <LinkButton href='/'>Browse Storefront</LinkButton>
+            <LinkButton href='/account/orders' variant='outline'>
+              My Orders
+            </LinkButton>
+          </CardContent>
+        </Card>
+      </div>
+    </CustomerShell>
+  );
+}
 
 function OrderReceiptPage() {
   const { orderId } = Route.useParams();
@@ -174,7 +214,7 @@ function OrderReceiptPage() {
                     <span>
                       {line.quantity} × {label}
                     </span>
-                    <span className='font-medium'>{formatPrice(total)}</span>
+                    <span className='font-medium'>{formatPrice(total, order.currencyCode)}</span>
                   </div>
                 );
               })}
@@ -183,21 +223,21 @@ function OrderReceiptPage() {
             <div className='space-y-1.5 text-sm'>
               <div className='flex justify-between text-muted-foreground'>
                 <span>Subtotal</span>
-                <span>{formatPrice(order.subtotal)}</span>
+                <span>{formatPrice(order.subtotal, order.currencyCode)}</span>
               </div>
               <div className='flex justify-between text-muted-foreground'>
                 <span>VAT (Included)</span>
-                <span>{formatPrice(order.vatTotal)}</span>
+                <span>{formatPrice(order.vatTotal, order.currencyCode)}</span>
               </div>
               {Number(order.deliveryFee ?? 0) > 0 && (
                 <div className='flex justify-between text-muted-foreground'>
                   <span>Delivery Fee</span>
-                  <span>{formatPrice(order.deliveryFee)}</span>
+                  <span>{formatPrice(order.deliveryFee, order.currencyCode)}</span>
                 </div>
               )}
               <div className='flex justify-between border-t border-border pt-2 font-bold text-base'>
                 <span>Total Paid</span>
-                <span>{formatPrice(order.totalAmount)}</span>
+                <span>{formatPrice(order.totalAmount, order.currencyCode)}</span>
               </div>
             </div>
 

@@ -9,6 +9,7 @@ import { formatPrice } from '@/lib/format';
 interface CustomerOrderItem {
   id: string;
   branchId: string;
+  currencyCode?: string;
   orderSource: string;
   status: string;
   paymentMethod: string;
@@ -70,7 +71,7 @@ function CustomerOrdersPage() {
                     {order.orderSource} • {new Date(order.createdAt).toLocaleString()}
                   </span>
                   <span className='font-semibold text-foreground'>
-                    {formatPrice(order.totalAmount)}
+                    {formatPrice(order.totalAmount, order.currencyCode)}
                   </span>
                 </CardContent>
               </Card>

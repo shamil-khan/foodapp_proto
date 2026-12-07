@@ -56,6 +56,65 @@ async function cloneJsonSafe(response: Response): Promise<unknown> {
     return undefined;
   }
 }
+
+function parseApiErrorResponse(
+  response: Response,
+  body: unknown,
+): {
+  code: string;
+  message: string;
+  issues?: readonly {
+    readonly path: string;
+    readonly message: string;
+  }[];
+} {
+  let code = `HTTP_${response.status}`;
+  let message = response.statusText || 'Unexpected server error';
+  const payload = body as
+    | {
+        code?: string;
+        error?:
+          | string
+          | {
+              code?: string;
+              message?: string;
+            };
+        message?: string;
+        issues?: Array<{
+          path: string;
+          message: string;
+        }>;
+      }
+    | undefined;
+
+  if (typeof payload?.error === 'object' && payload.error !== null) {
+    return {
+      code: payload.error.code ?? code,
+      message: payload.error.message ?? message,
+    };
+  }
+
+  if (payload?.code) code = payload.code;
+  if (Array.isArray(payload?.issues) && payload.issues.length > 0) {
+    const formatted = payload.issues.map((i) => `${i.path || 'body'}: ${i.message}`).join('; ');
+    return {
+      code,
+      message: `${payload.error ?? 'Validation error'} (${formatted})`,
+      issues: payload.issues,
+    };
+  }
+  if (typeof payload?.error === 'string') {
+    message = payload.error;
+  } else if (payload?.message) {
+    message = payload.message;
+  }
+
+  return {
+    code,
+    message,
+  };
+}
+
 const posMiddleware: Middleware = {
   async onRequest({ request }) {
     const session = authStore.getSession();
@@ -92,37 +151,7 @@ const posMiddleware: Middleware = {
       return response;
     }
 
-    let code = `HTTP_${response.status}`;
-    let message = response.statusText || 'Unexpected server error';
-    let issues:
-      | readonly {
-          readonly path: string;
-          readonly message: string;
-        }[]
-      | undefined;
-
-    const payload = body as
-      | {
-          code?: string;
-          error?: string;
-          message?: string;
-          issues?: Array<{
-            path: string;
-            message: string;
-          }>;
-        }
-      | undefined;
-
-    if (payload?.code) code = payload.code;
-    if (Array.isArray(payload?.issues) && payload.issues.length > 0) {
-      issues = payload.issues;
-      const formatted = payload.issues.map((i) => `${i.path || 'body'}: ${i.message}`).join('; ');
-      message = `${payload.error ?? 'Validation error'} (${formatted})`;
-    } else if (payload?.error) {
-      message = payload.error;
-    } else if (payload?.message) {
-      message = payload.message;
-    }
+    const { code, message, issues } = parseApiErrorResponse(response, body);
 
     logger.warning('API request failed: {method} {url} -> {status} ({code})', {
       method: request.method,

@@ -287,6 +287,8 @@ export class CatalogRepository {
         pCols.branchId,
         pCols.brandId,
         pCols.brandName,
+        pCols.countryCode,
+        pCols.currencyCode,
         pCols.branchName,
         pCols.postcodeSector,
         pCols.menuSelectionMode,
@@ -302,6 +304,8 @@ export class CatalogRepository {
       brandId: branch.brandId,
       branchId: branch.branchId,
       brandName: branch.brandName,
+      countryCode: branch.countryCode,
+      currencyCode: branch.currencyCode,
       branchName: branch.branchName,
       postcodeSector: branch.postcodeSector,
     });

@@ -17,6 +17,7 @@ describe('orders.pricing-snapshots — Immutable Modifier & UK VAT Snapshots', (
         branchId: 'branch-1',
         brandId: 'brand-1',
         customerId: 'user-1',
+        currencyCode: 'GBP',
         orderSource: 'ONLINE_DELIVERY',
         stateMachineCode: 'FULL_KDS_DELIVERY',
         paymentMethod: 'ONLINE_GATEWAY',

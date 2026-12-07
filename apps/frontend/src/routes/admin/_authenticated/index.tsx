@@ -13,7 +13,8 @@ interface AdminBrandRow {
   id: string;
   name: string;
   handle: string;
-  postcodeSector: string;
+  countryCode: string;
+  currencyCode: string;
   isActiveOverride: boolean;
   platformFeeRate: string;
   branchCount: number;
@@ -31,6 +32,8 @@ function PlatformAdminDashboardPage() {
 
   const [brandName, setBrandName] = useState('');
   const [handle, setHandle] = useState('');
+  const [countryCode, setCountryCode] = useState('GB');
+  const [currencyCode, setCurrencyCode] = useState('GBP');
   const [city, setCity] = useState('London');
   const [ownerEmail, setOwnerEmail] = useState('');
   const [loyaltyReason, setLoyaltyReason] = useState('');
@@ -46,6 +49,8 @@ function PlatformAdminDashboardPage() {
       const body: RegisterBrandBody = {
         brandName: brandName.trim(),
         handle: cleanHandle,
+        countryCode: countryCode.trim().toUpperCase(),
+        currencyCode: currencyCode.trim().toUpperCase(),
         kitchenType: 'BRAND_BRANCH',
         branchName: `${brandName.trim()} Central`,
         city: city.trim(),
@@ -173,6 +178,20 @@ function PlatformAdminDashboardPage() {
             className='max-w-40'
           />
           <Input
+            value={countryCode}
+            onChange={(e) => setCountryCode(e.target.value.toUpperCase())}
+            placeholder='Country (GB)'
+            maxLength={2}
+            className='w-24 uppercase'
+          />
+          <Input
+            value={currencyCode}
+            onChange={(e) => setCurrencyCode(e.target.value.toUpperCase())}
+            placeholder='Currency (GBP)'
+            maxLength={3}
+            className='w-28 uppercase'
+          />
+          <Input
             value={city}
             onChange={(e) => setCity(e.target.value)}
             placeholder='City'
@@ -207,7 +226,8 @@ function PlatformAdminDashboardPage() {
                 </Badge>
               </div>
               <CardDescription>
-                @{brand.handle} • {brand.branchCount} branch(es) • Fee {brand.platformFeeRate}%
+                @{brand.handle} • {brand.countryCode} ({brand.currencyCode}) • {brand.branchCount}{' '}
+                branch(es) • Fee {brand.platformFeeRate}%
               </CardDescription>
             </CardHeader>
             <CardContent className='flex items-center justify-between text-xs'>

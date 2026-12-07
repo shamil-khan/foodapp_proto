@@ -18,6 +18,7 @@ import { customerPreferencesStore } from '@/lib/idb-customer-store';
 interface BranchMenuSnapshot {
   branchId: string;
   brandName: string;
+  currencyCode?: string;
   branchName: string;
   categories: Array<{
     id: string;
@@ -52,6 +53,7 @@ interface ResolvedBranchPayload {
   brand: {
     name: string;
     handle: string;
+    currencyCode?: string;
   };
 }
 
@@ -124,6 +126,7 @@ function BranchStorefrontMenuPage() {
     }),
   );
   const menu = menuResp.data as unknown as BranchMenuSnapshot;
+  const currencyCode = menu?.currencyCode ?? resolved.brand.currencyCode;
 
   const syncCartMutation = useMutation({
     mutationFn: async () => {
@@ -159,6 +162,7 @@ function BranchStorefrontMenuPage() {
         branchId,
         brandHandle: resolved.brand.handle,
         brandName: resolved.brand.name,
+        currencyCode,
         branchName: resolved.branch.name,
         cityKey: city,
         branchKey: branch,
@@ -254,7 +258,9 @@ function BranchStorefrontMenuPage() {
                     <CardHeader>
                       <div className='flex items-start justify-between gap-2'>
                         <CardTitle>{item.name}</CardTitle>
-                        <span className='font-semibold'>{formatPrice(item.effectivePrice)}</span>
+                        <span className='font-semibold'>
+                          {formatPrice(item.effectivePrice, currencyCode)}
+                        </span>
                       </div>
                     </CardHeader>
                     <CardContent className='space-y-3'>

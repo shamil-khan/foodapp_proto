@@ -31,6 +31,7 @@ export class CatalogController {
   async discoverDishes(
     c: Context<AppEnv>,
     query: {
+      countryCode?: string;
       city?: string;
       county?: string;
       postcode?: string;

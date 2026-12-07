@@ -26,6 +26,8 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
     }>('/api/brands/register', {
       brandName: 'PBAC Test Brand',
       handle,
+      countryCode: 'GB',
+      currencyCode: 'GBP',
       kitchenType: 'BRAND_BRANCH',
       isMultiBranchEnterprise: true,
       branchName: 'Canary Wharf Branch',

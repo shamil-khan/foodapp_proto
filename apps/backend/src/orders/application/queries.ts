@@ -13,6 +13,7 @@ import type { ReadRepository } from '@/core/infrastructure/read-repository';
 export interface PosOrderSummaryDto {
   readonly id: string;
   readonly branchId: string;
+  readonly currencyCode: string;
   readonly diningTableId: string | null;
   readonly orderSource: string;
   readonly status: string;
@@ -56,6 +57,7 @@ export class GetBranchOrdersHandler
       .select([
         cols.id,
         cols.branchId,
+        cols.currencyCode,
         cols.diningTableId,
         cols.orderSource,
         cols.status,
@@ -103,6 +105,7 @@ export class GetBranchOrdersHandler
     return orderRows.map((o) => ({
       id: o.id,
       branchId: o.branchId,
+      currencyCode: o.currencyCode,
       diningTableId: o.diningTableId,
       orderSource: o.orderSource,
       status: o.status,
@@ -123,6 +126,7 @@ export class GetBranchOrdersHandler
 export interface OrderDetailDto {
   readonly id: string;
   readonly branchId: string;
+  readonly currencyCode: string;
   readonly customerId: string | null;
   readonly orderSource: string;
   readonly status: string;
@@ -186,6 +190,7 @@ export class GetOrderByIdHandler implements QueryHandler<GetOrderByIdQuery, Orde
     } else if (this.request.actorSource === 'PLATFORM_STAFF' && !this.authz.isPlatformAdmin()) {
       throw new DomainError('FORBIDDEN', 'Order access denied.', 403);
     }
+
     const liCols = OrderLineItemTable.cols;
     const liQ = sqlSelect(OrderLineItemTable)
       .whereEq(liCols.orderId, order.id)
@@ -196,6 +201,7 @@ export class GetOrderByIdHandler implements QueryHandler<GetOrderByIdQuery, Orde
     return {
       id: order.id,
       branchId: order.branchId,
+      currencyCode: order.currencyCode,
       customerId: order.customerId,
       orderSource: order.orderSource,
       status: order.status,
@@ -276,6 +282,7 @@ export class GetOrderEventsSinceHandler
 export interface CustomerOrderSummaryDto {
   readonly id: string;
   readonly branchId: string;
+  readonly currencyCode: string;
   readonly orderSource: string;
   readonly status: string;
   readonly paymentMethod: string;
@@ -307,6 +314,7 @@ export class ListCustomerOrdersHandler
         .select([
           oCols.id,
           oCols.branchId,
+          oCols.currencyCode,
           oCols.orderSource,
           oCols.status,
           oCols.paymentMethod,
@@ -327,6 +335,7 @@ export class ListCustomerOrdersHandler
     return rows.map((r) => ({
       id: r.id,
       branchId: r.branchId,
+      currencyCode: r.currencyCode,
       orderSource: r.orderSource,
       status: r.status,
       paymentMethod: r.paymentMethod,

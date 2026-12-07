@@ -68,6 +68,8 @@ describe('Brands, Privacy Redaction, Menus & Seller Onboarding', () => {
     const basePayload = {
       brandName: 'Ella Home Bakes',
       handle: uniqueHandle,
+      countryCode: 'GB',
+      currencyCode: 'GBP',
       kitchenType: 'HOME_KITCHEN',
       branchName: 'Ella Islington Kitchen',
       city: 'London',

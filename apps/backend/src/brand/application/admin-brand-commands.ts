@@ -18,6 +18,8 @@ export interface CreateBrandByAdminCommand
     }>
   > {
   readonly brandName: string;
+  readonly countryCode: string;
+  readonly currencyCode: string;
   readonly postcodeSector: string;
   readonly handle: string;
   readonly kitchenType?: KitchenType;
@@ -80,6 +82,8 @@ export class CreateBrandByAdminHandler
     const registerCmd: RegisterBrandCommand = {
       brandName: cmd.brandName,
       handle: cmd.handle,
+      countryCode: cmd.countryCode,
+      currencyCode: cmd.currencyCode,
       kitchenType: cmd.kitchenType ?? 'BRAND_BRANCH',
       isMultiBranchEnterprise: cmd.isMultiBranchEnterprise,
       branchName: cmd.branchName ?? `${cmd.brandName} (${cmd.city})`,

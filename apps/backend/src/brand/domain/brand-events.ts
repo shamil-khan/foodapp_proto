@@ -5,6 +5,8 @@ export interface BrandRegisteredPayload {
   readonly brandId: string;
   readonly brandName: string;
   readonly brandHandle: string;
+  readonly countryCode: string;
+  readonly currencyCode: string;
   readonly branchId: string;
   readonly branchName: string;
   readonly postcodeSector: string;
@@ -47,6 +49,8 @@ export interface BrandOnboardingCompensationPayload {
 export interface BranchCreatedPayload {
   readonly brandId: string;
   readonly brandName: string;
+  readonly countryCode: string;
+  readonly currencyCode: string;
   readonly branchId: string;
   readonly branchName: string;
   readonly postcodeSector: string;

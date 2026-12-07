@@ -1,5 +1,5 @@
 // AUTO-GENERATED FILE — DO NOT EDIT MANUALLY
-// Generated at: 2026-12-06T22:23:58.778Z
+// Generated at: 2026-12-07T01:58:55.098Z
 // Run `pnpm db:codegen` after applying new SQL migrations.
 
 export interface TableMeta<TCols extends Record<string, string>, TRow, TInsert = Partial<TRow>> {
@@ -232,6 +232,8 @@ export interface BrandRow {
   handle: string;
   logoUrl: string | null;
   description: string | null;
+  countryCode: string;
+  currencyCode: string;
 }
 
 export interface BrandInsert {
@@ -254,6 +256,8 @@ export interface BrandInsert {
   handle: string;
   logoUrl?: string | null;
   description?: string | null;
+  countryCode: string;
+  currencyCode: string;
 }
 
 export const BrandTable: TableMeta<
@@ -277,6 +281,8 @@ export const BrandTable: TableMeta<
     handle: '"handle"';
     logoUrl: '"logoUrl"';
     description: '"description"';
+    countryCode: '"countryCode"';
+    currencyCode: '"currencyCode"';
   },
   BrandRow,
   BrandInsert
@@ -302,6 +308,8 @@ export const BrandTable: TableMeta<
     handle: '"handle"',
     logoUrl: '"logoUrl"',
     description: '"description"',
+    countryCode: '"countryCode"',
+    currencyCode: '"currencyCode"',
   },
 } as const;
 
@@ -659,6 +667,8 @@ export interface CatalogBranchProjectionRow {
   updatedBy: string | null;
   deletedAt: Date | null;
   deletedBy: string | null;
+  countryCode: string;
+  currencyCode: string;
 }
 
 export interface CatalogBranchProjectionInsert {
@@ -676,6 +686,8 @@ export interface CatalogBranchProjectionInsert {
   updatedBy?: string | null;
   deletedAt?: Date | null;
   deletedBy?: string | null;
+  countryCode: string;
+  currencyCode: string;
 }
 
 export const CatalogBranchProjectionTable: TableMeta<
@@ -694,6 +706,8 @@ export const CatalogBranchProjectionTable: TableMeta<
     updatedBy: '"updatedBy"';
     deletedAt: '"deletedAt"';
     deletedBy: '"deletedBy"';
+    countryCode: '"countryCode"';
+    currencyCode: '"currencyCode"';
   },
   CatalogBranchProjectionRow,
   CatalogBranchProjectionInsert
@@ -714,6 +728,8 @@ export const CatalogBranchProjectionTable: TableMeta<
     updatedBy: '"updatedBy"',
     deletedAt: '"deletedAt"',
     deletedBy: '"deletedBy"',
+    countryCode: '"countryCode"',
+    currencyCode: '"currencyCode"',
   },
 } as const;
 
@@ -1850,6 +1866,7 @@ export interface OrderRow {
   deliveryProviderCode: string | null;
   externalDeliveryId: string | null;
   providerPayloadSnapshot: Record<string, unknown> | null;
+  currencyCode: string;
 }
 
 export interface OrderInsert {
@@ -1887,6 +1904,7 @@ export interface OrderInsert {
   deliveryProviderCode?: string | null;
   externalDeliveryId?: string | null;
   providerPayloadSnapshot?: Record<string, unknown> | null;
+  currencyCode: string;
 }
 
 export const OrderTable: TableMeta<
@@ -1925,6 +1943,7 @@ export const OrderTable: TableMeta<
     deliveryProviderCode: '"deliveryProviderCode"';
     externalDeliveryId: '"externalDeliveryId"';
     providerPayloadSnapshot: '"providerPayloadSnapshot"';
+    currencyCode: '"currencyCode"';
   },
   OrderRow,
   OrderInsert
@@ -1965,6 +1984,7 @@ export const OrderTable: TableMeta<
     deliveryProviderCode: '"deliveryProviderCode"',
     externalDeliveryId: '"externalDeliveryId"',
     providerPayloadSnapshot: '"providerPayloadSnapshot"',
+    currencyCode: '"currencyCode"',
   },
 } as const;
 

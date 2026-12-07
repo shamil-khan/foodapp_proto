@@ -30,6 +30,7 @@ export interface AuthSession {
   permissions: Permission[];
   brandId?: string;
   brandHandle?: string;
+  currencyCode?: string;
   activeBranchId?: string;
   activeBranchKey?: string;
   roleId?: string;
@@ -43,6 +44,7 @@ export interface TerminalLock {
   brandId: string;
   branchId: string;
   brandHandle: string;
+  currencyCode?: string;
   mode: TerminalMode;
 }
 
@@ -135,6 +137,7 @@ export const authStore = {
     brandId: string;
     branchId: string;
     brandHandle: string;
+    currencyCode?: string;
     mode?: TerminalMode;
   }): Promise<void> {
     const lock: TerminalLock = {
@@ -142,6 +145,7 @@ export const authStore = {
       brandId: params.brandId,
       branchId: params.branchId,
       brandHandle: params.brandHandle,
+      currencyCode: params.currencyCode,
       mode: params.mode ?? TerminalMode.POS,
     };
     memoryTerminalLock = lock;

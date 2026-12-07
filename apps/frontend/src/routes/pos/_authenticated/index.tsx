@@ -65,6 +65,7 @@ function PosRoleAdaptiveHomePage() {
   ).length;
   const billing = billingQuery.data?.data as
     | {
+        currencyCode?: string;
         unsettledOnlinePayable?: string;
         unsettledCashReceivable?: string;
       }
@@ -127,13 +128,13 @@ function PosRoleAdaptiveHomePage() {
               <div className='flex justify-between'>
                 <span>Online Payable</span>
                 <Badge variant='outline'>
-                  {formatPrice(billing?.unsettledOnlinePayable ?? '0.00')}
+                  {formatPrice(billing?.unsettledOnlinePayable ?? '0.00', billing?.currencyCode)}
                 </Badge>
               </div>
               <div className='flex justify-between'>
                 <span>Cash Receivable</span>
                 <Badge variant='secondary'>
-                  {formatPrice(billing?.unsettledCashReceivable ?? '0.00')}
+                  {formatPrice(billing?.unsettledCashReceivable ?? '0.00', billing?.currencyCode)}
                 </Badge>
               </div>
             </CardContent>

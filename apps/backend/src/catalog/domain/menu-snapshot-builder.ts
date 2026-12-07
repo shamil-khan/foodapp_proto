@@ -33,6 +33,8 @@ export interface CompiledMenuSnapshot {
   brandId: string;
   branchId: string;
   brandName: string;
+  countryCode: string;
+  currencyCode: string;
   branchName: string;
   postcodeSector: string;
   versionHash: string;
@@ -47,6 +49,8 @@ export class MenuSnapshotBuilder {
   private brandId = '';
   private branchId = '';
   private brandName = '';
+  private countryCode = 'GB';
+  private currencyCode = 'GBP';
   private branchName = '';
   private postcodeSector = '';
   private readonly categories = new Map<string, SnapshotCategoryDto>();
@@ -55,12 +59,16 @@ export class MenuSnapshotBuilder {
     brandId: string;
     branchId: string;
     brandName: string;
+    countryCode?: string;
+    currencyCode?: string;
     branchName: string;
     postcodeSector: string;
   }): this {
     this.brandId = params.brandId;
     this.branchId = params.branchId;
     this.brandName = params.brandName;
+    if (params.countryCode) this.countryCode = params.countryCode;
+    if (params.currencyCode) this.currencyCode = params.currencyCode;
     this.branchName = params.branchName;
     this.postcodeSector = params.postcodeSector;
     return this;
@@ -107,6 +115,8 @@ export class MenuSnapshotBuilder {
       brandId: this.brandId,
       branchId: this.branchId,
       brandName: this.brandName,
+      countryCode: this.countryCode,
+      currencyCode: this.currencyCode,
       branchName: this.branchName,
       postcodeSector: this.postcodeSector,
       versionHash,

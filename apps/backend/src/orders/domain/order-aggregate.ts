@@ -41,6 +41,7 @@ export interface HydratedCartLineInput {
 export interface OrderAggregateState {
   branchId: string;
   brandId: string;
+  currencyCode: string;
   customerId?: string;
   diningTableId?: string;
   orderSource: OrderChannel;
@@ -73,6 +74,7 @@ export interface OrderAggregateState {
 const INITIAL_ORDER_STATE: OrderAggregateState = {
   branchId: '',
   brandId: '',
+  currencyCode: '',
   orderSource: 'DINE_IN',
   status: 'PLACED',
   stateMachineCode: 'STANDARD_BRANCH',
@@ -234,6 +236,7 @@ export class OrderAggregate
     params: {
       readonly branchId: string;
       readonly brandId: string;
+      readonly currencyCode: string;
       readonly customerId?: string;
       readonly diningTableId?: string;
       readonly orderSource: OrderChannel;
@@ -282,6 +285,7 @@ export class OrderAggregate
         orderId: id,
         branchId: params.branchId,
         brandId: params.brandId,
+        currencyCode: params.currencyCode,
         customerId: params.customerId,
         diningTableId: params.diningTableId,
         orderSource: params.orderSource,
@@ -372,6 +376,7 @@ export class OrderAggregate
         orderId: this.id,
         branchId: this.state.branchId,
         brandId: this.state.brandId,
+        currencyCode: this.state.currencyCode,
         customerId: this.state.customerId,
         paymentMethod: this.state.paymentMethod,
         gatewayReference,
@@ -496,6 +501,7 @@ export class OrderAggregate
         orderId: this.id,
         branchId: this.state.branchId,
         brandId: this.state.brandId,
+        currencyCode: this.state.currencyCode,
         customerId: this.state.customerId,
         paymentMethod: params.paymentMethod,
         gatewayReference: params.gatewayReference,
@@ -546,6 +552,7 @@ export class OrderAggregate
         const p = event.payload as OrderPlacedPayload;
         this.state.branchId = p.branchId;
         this.state.brandId = p.brandId;
+        this.state.currencyCode = p.currencyCode;
         this.state.customerId = p.customerId;
         this.state.diningTableId = p.diningTableId;
         this.state.orderSource = p.orderSource;

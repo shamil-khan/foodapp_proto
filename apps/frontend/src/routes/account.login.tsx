@@ -68,14 +68,14 @@ function CustomerLoginPage() {
           <CardHeader>
             <CardTitle>Customer Sign In</CardTitle>
             <CardDescription>
-              Sign in with your UK mobile number to manage your basket, checkout, and track live
+              Sign in with your mobile number to manage your basket, checkout, and track live
               orders.
             </CardDescription>
           </CardHeader>
           <CardContent className='space-y-4'>
             <div className='space-y-1.5'>
               <label className='font-medium text-xs' htmlFor='cust-phone'>
-                UK Mobile Number
+                Mobile Number
               </label>
               <Input
                 id='cust-phone'

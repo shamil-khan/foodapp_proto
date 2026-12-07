@@ -1,4 +1,4 @@
-import { FinancialLedgerTable, MerchantSettlementTable, sqlSelect } from '@foodapp/db';
+import { BrandTable, FinancialLedgerTable, MerchantSettlementTable, sqlSelect } from '@foodapp/db';
 import type { BillingRepository } from '@/billing/infrastructure/billing-repository';
 import type { AuthorizationPolicy } from '@/core/application/authorization';
 import type { Query, QueryHandler } from '@/core/application/cqrs';
@@ -7,6 +7,7 @@ import type { ReadRepository } from '@/core/infrastructure/read-repository';
 
 export interface BrandBillingSummaryDto {
   readonly brandId: string;
+  readonly currencyCode: string;
   readonly unsettledOnlinePayable: string;
   readonly unsettledCashReceivable: string;
   readonly recentJournalLines: {
@@ -54,6 +55,20 @@ export class GetBrandBillingHandler
       }
     }
 
+    const rCols = BrandTable.cols;
+    const brandRow = await this.readRepo.findOne(
+      sqlSelect(BrandTable)
+        .select([
+          rCols.currencyCode,
+        ])
+        .whereEq(rCols.id, query.brandId)
+        .activeOnly()
+        .compile(),
+    );
+    if (!brandRow) {
+      throw new DomainError('BRAND_NOT_FOUND', 'Brand not found.', 404);
+    }
+
     const state = await this.repo.loadBrandLedgerState(query.brandId);
     const fCols = FinancialLedgerTable.cols;
     const jQ = sqlSelect(FinancialLedgerTable)
@@ -87,6 +102,7 @@ export class GetBrandBillingHandler
 
     return {
       brandId: query.brandId,
+      currencyCode: brandRow.currencyCode,
       unsettledOnlinePayable: state.merchantPayable,
       unsettledCashReceivable: state.cashCommissionReceivable,
       recentJournalLines: jRows.map((r) => {

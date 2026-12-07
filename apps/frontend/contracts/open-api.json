@@ -581,6 +581,16 @@
           "handle": {
             "type": "string"
           },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "example": "GB"
+          },
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "example": "GBP"
+          },
           "logoUrl": {
             "type": ["string", "null"]
           },
@@ -611,6 +621,8 @@
           "id",
           "name",
           "handle",
+          "countryCode",
+          "currencyCode",
           "logoUrl",
           "description",
           "foodHygieneRating",
@@ -630,6 +642,16 @@
             "minLength": 2,
             "maxLength": 63,
             "pattern": "^[a-z0-9-]+$/i"
+          },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "example": "GB"
+          },
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "example": "GBP"
           },
           "logoUrl": {
             "type": "string"
@@ -753,6 +775,8 @@
         "required": [
           "brandName",
           "handle",
+          "countryCode",
+          "currencyCode",
           "kitchenType",
           "branchName",
           "city",
@@ -906,6 +930,16 @@
           "brandLogoUrl": {
             "type": ["string", "null"]
           },
+          "countryCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "example": "GB"
+          },
+          "currencyCode": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "example": "GBP"
+          },
           "branchId": {
             "type": "string",
             "format": "uuid"
@@ -955,6 +989,8 @@
           "brandName",
           "brandHandle",
           "brandLogoUrl",
+          "countryCode",
+          "currencyCode",
           "branchId",
           "branchName",
           "branchKey",
@@ -1428,6 +1464,9 @@
                     "postcodeSector": {
                       "type": "string"
                     },
+                    "countryCode": {
+                      "type": "string"
+                    },
                     "country": {
                       "type": "string"
                     },
@@ -1436,7 +1475,14 @@
                       "enum": ["IP_HEADER", "DEFAULT_FALLBACK"]
                     }
                   },
-                  "required": ["city", "county", "postcodeSector", "country", "source"]
+                  "required": [
+                    "city",
+                    "county",
+                    "postcodeSector",
+                    "countryCode",
+                    "country",
+                    "source"
+                  ]
                 }
               }
             }
@@ -3571,6 +3617,16 @@
           },
           {
             "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$",
+              "example": "GB"
+            },
+            "required": false,
+            "name": "countryCode",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string"
             },
             "required": false,
@@ -4643,6 +4699,16 @@
             },
             "required": false,
             "name": "take",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$",
+              "example": "GB"
+            },
+            "required": false,
+            "name": "countryCode",
             "in": "query"
           },
           {

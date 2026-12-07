@@ -13,6 +13,7 @@ import { formatPrice } from '@/lib/format';
 
 interface PosOrderSummary {
   id: string;
+  currencyCode?: string;
   orderSource: string;
   status: string;
   paymentMethod: string;
@@ -79,6 +80,7 @@ function PosOrdersPage() {
       });
     },
   });
+
   const settleMutation = useMutation({
     mutationFn: async (params: {
       orderId: string;
@@ -145,7 +147,7 @@ function PosOrdersPage() {
                     {order.orderSource} • {order.paymentMethod}
                   </span>
                   <span className='text-sm font-bold text-foreground'>
-                    {formatPrice(order.totalAmount)}
+                    {formatPrice(order.totalAmount, order.currencyCode)}
                   </span>
                 </div>
 
@@ -180,7 +182,7 @@ function PosOrdersPage() {
                               [order.id]: e.target.value,
                             }))
                           }
-                          placeholder='Tip £'
+                          placeholder='Tip'
                           className='h-6 w-20 text-xs'
                         />
                         <Button

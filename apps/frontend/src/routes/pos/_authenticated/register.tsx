@@ -15,6 +15,7 @@ import { usePosOfflineSync } from '@/lib/use-pos-sync';
 interface BranchMenuSnapshot {
   branchId: string;
   brandName?: string;
+  currencyCode?: string;
   branchName?: string;
   categories: Array<{
     id: string;
@@ -106,6 +107,7 @@ async function submitRegisterOrder(params: {
 
 function RegisterTicketSidebar(props: {
   readonly effectiveOffline: boolean;
+  readonly currencyCode?: string;
   readonly orderSource: 'DINE_IN' | 'TAKEAWAY' | 'POS';
   readonly onChangeSource: (src: 'DINE_IN' | 'TAKEAWAY' | 'POS') => void;
   readonly paymentMethod: 'CARD_TERMINAL' | 'CASH';
@@ -179,12 +181,14 @@ function RegisterTicketSidebar(props: {
                   <span>
                     {line.quantity}× {line.name}
                   </span>
-                  <span className='font-medium'>{formatPrice(line.unitPrice * line.quantity)}</span>
+                  <span className='font-medium'>
+                    {formatPrice(line.unitPrice * line.quantity, props.currencyCode)}
+                  </span>
                 </div>
               ))}
               <div className='flex justify-between pt-1 text-sm font-bold'>
                 <span>Est. Subtotal</span>
-                <span>{formatPrice(props.subtotalEstimate)}</span>
+                <span>{formatPrice(props.subtotalEstimate, props.currencyCode)}</span>
               </div>
             </div>
           )}
@@ -394,7 +398,7 @@ function PosRegisterPage() {
                     }>
                     <span className='font-semibold'>{item.name}</span>
                     <span className='text-xs text-muted-foreground'>
-                      {soldOut ? 'Sold Out' : formatPrice(price)}
+                      {soldOut ? 'Sold Out' : formatPrice(price, menu?.currencyCode)}
                     </span>
                   </Button>
                 );
@@ -406,6 +410,7 @@ function PosRegisterPage() {
 
       <RegisterTicketSidebar
         effectiveOffline={effectiveOffline}
+        currencyCode={menu?.currencyCode}
         orderSource={orderSource}
         onChangeSource={setOrderSource}
         paymentMethod={paymentMethod}

@@ -1,5 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import {
+  CountryCodeSchema,
+  CurrencyCodeSchema,
   DomainErrorResponseSchema,
   PaginationQuerySchema,
   SuccessFlagResponseSchema,
@@ -92,6 +94,8 @@ export const DiscoveryDishItemSchema = z
     brandName: z.string(),
     brandHandle: z.string(),
     brandLogoUrl: z.string().nullable(),
+    countryCode: CountryCodeSchema,
+    currencyCode: CurrencyCodeSchema,
     branchId: z.uuid(),
     branchName: z.string(),
     branchKey: z.string(),
@@ -116,6 +120,12 @@ export const discoverDishesRoute = createRoute({
     'Discover online-serving dishes across brands with skip/take pagination, location filters, #tags, and branch lock',
   request: {
     query: PaginationQuerySchema.extend({
+      countryCode: CountryCodeSchema.optional().openapi({
+        param: {
+          name: 'countryCode',
+          in: 'query',
+        },
+      }),
       city: z
         .string()
         .optional()

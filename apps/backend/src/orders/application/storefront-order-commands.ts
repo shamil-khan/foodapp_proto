@@ -1,5 +1,5 @@
 import * as crypto from 'node:crypto';
-import { OrderTable, sqlSelect, type UnitOfWork } from '@foodapp/db';
+import { OrderTable, sqlSelect, type UnitOfWork, UserTable } from '@foodapp/db';
 import Decimal from 'decimal.js';
 import type { RequestContext } from '@/core/application/authorization';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
@@ -28,6 +28,7 @@ export interface PreviewOrderCommand
   extends Command<
     Result<{
       readonly branchId: string;
+      readonly currencyCode: string;
       readonly subtotal: string;
       readonly vatTotal: string;
       readonly deliveryFee: string;
@@ -49,6 +50,7 @@ export class PreviewOrderHandler
       PreviewOrderCommand,
       Result<{
         readonly branchId: string;
+        readonly currencyCode: string;
         readonly subtotal: string;
         readonly vatTotal: string;
         readonly deliveryFee: string;
@@ -101,6 +103,7 @@ export class PreviewOrderHandler
 
     return ok({
       branchId: branch.id,
+      currencyCode: branch.currencyCode,
       subtotal: formatMoney(snap.subtotal),
       vatTotal: formatMoney(snap.vatTotal),
       deliveryFee: formatMoney(snap.deliveryFee),
@@ -116,6 +119,7 @@ export interface CheckoutOrderCommand
   extends Command<
     Result<{
       readonly orderId: string;
+      readonly currencyCode: string;
       readonly status: OrderStatus;
       readonly totalAmount: string;
       readonly gatewayReference?: string;
@@ -138,6 +142,7 @@ export class CheckoutOrderHandler
       CheckoutOrderCommand,
       Result<{
         readonly orderId: string;
+        readonly currencyCode: string;
         readonly status: OrderStatus;
         readonly totalAmount: string;
         readonly gatewayReference?: string;
@@ -210,7 +215,7 @@ export class CheckoutOrderHandler
     const charge = await this.gateway.captureCharge({
       orderId: order.id,
       amount: money(order.snapshot.totalAmount),
-      currency: 'GBP',
+      currency: order.snapshot.currencyCode,
       paymentToken: cmd.paymentToken ?? 'tok_ok',
       idempotencyKey: cmd.idempotencyKey ?? order.id,
     });
@@ -261,14 +266,7 @@ export class CheckoutOrderHandler
     });
   }
 
-  async execute(cmd: CheckoutOrderCommand): Promise<
-    Result<{
-      readonly orderId: string;
-      readonly status: OrderStatus;
-      readonly totalAmount: string;
-      readonly gatewayReference?: string;
-    }>
-  > {
+  private async assertCustomerExists(): Promise<Result<void>> {
     if (this.request.actorSource === 'ANONYMOUS') {
       return err(new DomainError('UNAUTHORIZED', 'Authenticated customer session required.', 401));
     }
@@ -281,6 +279,39 @@ export class CheckoutOrderHandler
         ),
       );
     }
+    const uCols = UserTable.cols;
+    const userExists = await this.uow.exists(
+      sqlSelect(UserTable)
+        .select([
+          uCols.id,
+        ])
+        .whereEq(uCols.id, this.request.actorId)
+        .activeOnly()
+        .compile(),
+    );
+    if (!userExists) {
+      return err(
+        new DomainError(
+          'UNAUTHORIZED',
+          'Customer session is no longer valid. Please sign in again.',
+          401,
+        ),
+      );
+    }
+    return ok(undefined);
+  }
+
+  async execute(cmd: CheckoutOrderCommand): Promise<
+    Result<{
+      readonly orderId: string;
+      readonly currencyCode: string;
+      readonly status: OrderStatus;
+      readonly totalAmount: string;
+      readonly gatewayReference?: string;
+    }>
+  > {
+    const authCheck = await this.assertCustomerExists();
+    if (!authCheck.ok) return authCheck;
 
     const branch = await loadBranchPolicy(this.uow, cmd.branchId);
     if (!branch) return err(new DomainError('BRANCH_NOT_FOUND', 'Branch not found.', 404));
@@ -320,6 +351,7 @@ export class CheckoutOrderHandler
       {
         branchId: branch.id,
         brandId: branch.brandId,
+        currencyCode: branch.currencyCode,
         customerId: this.request.actorId,
         orderSource: cmd.orderSource,
         stateMachineCode: branch.stateMachineCode,
@@ -349,6 +381,7 @@ export class CheckoutOrderHandler
     await this.cartStore.clearCart(this.request.actorId, cmd.branchId);
     return ok({
       orderId,
+      currencyCode: branch.currencyCode,
       status: order.snapshot.status,
       totalAmount: order.snapshot.totalAmount,
       gatewayReference: gwRes.value,

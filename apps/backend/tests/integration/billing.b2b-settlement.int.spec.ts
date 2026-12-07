@@ -13,8 +13,8 @@ async function insertStubOrder(
   actorId: string,
 ): Promise<void> {
   await pgPool.query(
-    `INSERT INTO "Order" ("id", "branchId", "status", "subtotal", "totalAmount", "createdBy", "updatedBy")
-     VALUES ($1, $2, 'COMPLETED', $3, $4, $5, $5)`,
+    `INSERT INTO "Order" ("id", "branchId", "currencyCode", "status", "subtotal", "totalAmount", "createdBy", "updatedBy")
+     VALUES ($1, $2, 'GBP', 'COMPLETED', $3, $4, $5, $5)`,
     [
       orderId,
       branchId,

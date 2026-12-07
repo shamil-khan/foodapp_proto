@@ -18,6 +18,7 @@ export interface IpGeoLocationDto {
   readonly city: string;
   readonly county: string | null;
   readonly postcodeSector: string;
+  readonly countryCode: string;
   readonly country: string;
   readonly source: 'IP_HEADER' | 'DEFAULT_FALLBACK';
 }
@@ -36,45 +37,59 @@ export class ResolveIpGeoLocationHandler
       city: string;
       county: string;
       postcodeSector: string;
+      countryCode: string;
+      country: string;
     }
   > = {
     london: {
       city: 'London',
       county: 'Greater London',
       postcodeSector: 'E1',
+      countryCode: 'GB',
+      country: 'United Kingdom',
     },
     manchester: {
       city: 'Manchester',
       county: 'Greater Manchester',
       postcodeSector: 'M1',
+      countryCode: 'GB',
+      country: 'United Kingdom',
     },
     bristol: {
       city: 'Bristol',
       county: 'Bristol',
       postcodeSector: 'BS8',
+      countryCode: 'GB',
+      country: 'United Kingdom',
     },
     birmingham: {
       city: 'Birmingham',
       county: 'West Midlands',
       postcodeSector: 'B15',
+      countryCode: 'GB',
+      country: 'United Kingdom',
     },
     leeds: {
       city: 'Leeds',
       county: 'West Yorkshire',
       postcodeSector: 'LS1',
+      countryCode: 'GB',
+      country: 'United Kingdom',
     },
   };
 
   async execute(query: ResolveIpGeoLocationQuery): Promise<IpGeoLocationDto> {
     const rawCity = query.forwardedCity?.trim().toLowerCase() ?? '';
-    const resolvedCountry = query.forwardedCountry?.trim() || 'United Kingdom';
+    const rawCountry = query.forwardedCountry?.trim() ?? '';
+    const resolvedCountryCode = /^[A-Za-z]{2}$/.test(rawCountry) ? rawCountry.toUpperCase() : 'GB';
     if (rawCity && ResolveIpGeoLocationHandler.DEFAULT_CITY_PRESETS[rawCity]) {
       const matched = ResolveIpGeoLocationHandler.DEFAULT_CITY_PRESETS[rawCity];
       return {
         city: matched.city,
         county: matched.county,
         postcodeSector: matched.postcodeSector,
-        country: resolvedCountry,
+        countryCode: resolvedCountryCode,
+        country: rawCountry.length > 2 ? rawCountry : matched.country,
         source: 'IP_HEADER',
       };
     }
@@ -83,7 +98,8 @@ export class ResolveIpGeoLocationHandler
       city: 'London',
       county: 'Greater London',
       postcodeSector: 'SW1A',
-      country: resolvedCountry,
+      countryCode: resolvedCountryCode,
+      country: rawCountry.length > 2 ? rawCountry : 'United Kingdom',
       source: 'DEFAULT_FALLBACK',
     };
   }

@@ -21,7 +21,7 @@ function CustomerFavoritesPage() {
         <div>
           <h1 className='font-bold text-2xl'>Saved Kitchens &amp; Branches</h1>
           <p className='text-muted-foreground text-sm'>
-            Quickly jump back to your favourite UK restaurants and home kitchens.
+            Quickly jump back to your favourite restaurants and home kitchens.
           </p>
         </div>
 

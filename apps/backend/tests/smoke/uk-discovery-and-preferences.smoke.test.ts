@@ -95,6 +95,7 @@ describe('UK Cross-Brand Dish Discovery, IP Geo & Customer Preferences', () => {
     expect(headerBody.postcodeSector).toBe('M1');
     expect(headerBody.source).toBe('IP_HEADER');
   });
+
   it('enforces 401 on unauthenticated customer preferences and persists addresses, searches, favorites & guest sync', async () => {
     const unauthPrefs = await app.request('/api/customer/preferences');
     expect(unauthPrefs.status).toBe(401);
@@ -158,7 +159,6 @@ describe('UK Cross-Brand Dish Discovery, IP Geo & Customer Preferences', () => {
       }),
     });
     expect(syncRes.status).toBe(200);
-
     const createAddr = await app.request('/api/customer/addresses', {
       method: 'POST',
       headers: {
@@ -236,5 +236,74 @@ describe('UK Cross-Brand Dish Discovery, IP Geo & Customer Preferences', () => {
       },
     });
     expect(delAddr.status).toBe(200);
+  });
+
+  it('registers a non-GBP brand (US / USD), filters discovery by countryCode, and exposes USD on storefront resolution', async () => {
+    const usHandle = `nyc-smash-${Date.now()}`;
+    const regRes = await app.request('/api/brands/register', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        brandName: 'NYC Smash Co',
+        handle: usHandle,
+        countryCode: 'US',
+        currencyCode: 'USD',
+        kitchenType: 'BRAND_BRANCH',
+        branchName: 'Manhattan Flagship',
+        city: 'New York',
+        postcodeSector: '10001',
+        streetAddress: '350 5th Ave, New York, NY 10118',
+        contactPersonName: 'Alex',
+        contactPersonPhone: '+12125550199',
+        ownerName: 'Alex',
+        ownerEmail: `alex-${Date.now()}@example.com`,
+        ownerPassword: 'Password123!',
+      }),
+    });
+    expect(regRes.status).toBe(201);
+    const regBody = (await regRes.json()) as {
+      brandId: string;
+      branchId: string;
+      countryCode: string;
+      currencyCode: string;
+    };
+    expect(regBody.countryCode).toBe('US');
+    expect(regBody.currencyCode).toBe('USD');
+
+    const usBrands = await app.request('/api/brands?countryCode=US');
+    expect(usBrands.status).toBe(200);
+    const usBrandsBody = (await usBrands.json()) as {
+      brands: Array<{
+        handle: string;
+        countryCode: string;
+        currencyCode: string;
+      }>;
+    };
+    expect(usBrandsBody.brands.some((b) => b.handle === usHandle && b.currencyCode === 'USD')).toBe(
+      true,
+    );
+
+    const resolveUsBrand = await app.request(`/api/brands/${usHandle}`);
+    expect(resolveUsBrand.status).toBe(200);
+    const resolvedBody = (await resolveUsBrand.json()) as {
+      brand: {
+        countryCode: string;
+        currencyCode: string;
+      };
+    };
+    expect(resolvedBody.brand.countryCode).toBe('US');
+    expect(resolvedBody.brand.currencyCode).toBe('USD');
+
+    const usDishesRes = await app.request('/api/catalog/discovery/items?countryCode=US&take=10');
+    expect(usDishesRes.status).toBe(200);
+    const usDishesBody = (await usDishesRes.json()) as {
+      items: Array<{
+        countryCode: string;
+        currencyCode: string;
+      }>;
+    };
+    expect(Array.isArray(usDishesBody.items)).toBe(true);
   });
 });

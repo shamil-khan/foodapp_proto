@@ -10,6 +10,7 @@ import { authStore } from '@/lib/auth-store';
 import { formatPrice } from '@/lib/format';
 
 interface MenuSnapshot {
+  currencyCode?: string;
   categories: Array<{
     id: string;
     name: string;
@@ -139,8 +140,10 @@ function PosCatalogPage() {
       });
     },
   });
+
   const canCreateItem = authStore.hasPermission('catalog:items:manage');
   const canUpdatePrice = authStore.hasPermission('catalog:price:update');
+  const currencyCode = menuQuery.data?.currencyCode;
 
   return (
     <div className='mx-auto max-w-5xl space-y-6'>
@@ -169,7 +172,7 @@ function PosCatalogPage() {
               step='0.50'
               value={itemPrice}
               onChange={(e) => setItemPrice(e.target.value)}
-              placeholder='Price GBP'
+              placeholder='Price'
               className='w-28'
             />
             <Input
@@ -198,7 +201,7 @@ function PosCatalogPage() {
                   <div className='flex items-center justify-between'>
                     <CardTitle>{item.name}</CardTitle>
                     <Badge variant='secondary'>
-                      {formatPrice(item.effectivePrice ?? item.basePrice)}
+                      {formatPrice(item.effectivePrice ?? item.basePrice, currencyCode)}
                     </Badge>
                   </div>
                 </CardHeader>
@@ -215,7 +218,7 @@ function PosCatalogPage() {
                             [item.id]: e.target.value,
                           }))
                         }
-                        placeholder='New £'
+                        placeholder='New price'
                         className='h-7 w-24 text-xs'
                       />
                       <Button

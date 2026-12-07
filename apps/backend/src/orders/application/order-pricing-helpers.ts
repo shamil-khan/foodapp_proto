@@ -2,6 +2,7 @@ import * as crypto from 'node:crypto';
 import {
   BranchMenuOverrideTable,
   BrandBranchTable,
+  BrandTable,
   CategoryTable,
   type DbReader,
   ItemModifierTable,
@@ -24,6 +25,7 @@ import type {
 export interface BranchRuntimePolicy {
   readonly id: string;
   readonly brandId: string;
+  readonly currencyCode: string;
   readonly operationalStatus: string;
   readonly isActive: boolean;
   readonly supportsDineIn: boolean;
@@ -46,9 +48,22 @@ export async function loadBranchPolicy(
   const row = await db.queryOne(q);
   if (!row) return null;
 
+  const rCols = BrandTable.cols;
+  const brandRow = await db.queryOne(
+    sqlSelect(BrandTable)
+      .select([
+        rCols.currencyCode,
+      ])
+      .whereEq(rCols.id, row.brandId)
+      .activeOnly()
+      .compile(),
+  );
+  if (!brandRow) return null;
+
   return {
     id: row.id,
     brandId: row.brandId,
+    currencyCode: brandRow.currencyCode,
     operationalStatus: row.operationalStatus,
     isActive: row.isActive,
     supportsDineIn: row.supportsDineIn,

@@ -77,6 +77,7 @@ export class PlacePosOrderHandler
       {
         branchId: branch.id,
         brandId: branch.brandId,
+        currencyCode: branch.currencyCode,
         customerId: cmd.customerId,
         diningTableId: cmd.diningTableId,
         orderSource: cmd.orderSource,

@@ -16,6 +16,7 @@ export interface CustomerBasketState {
   readonly branchId: string | null;
   readonly brandHandle: string | null;
   readonly brandName: string | null;
+  readonly currencyCode: string | null;
   readonly branchName: string | null;
   readonly cityKey: string | null;
   readonly branchKey: string | null;
@@ -27,6 +28,7 @@ export interface BasketBranchTarget {
   readonly branchId: string;
   readonly brandHandle: string;
   readonly brandName: string;
+  readonly currencyCode?: string | null;
   readonly branchName: string;
   readonly cityKey: string;
   readonly branchKey: string;
@@ -38,6 +40,7 @@ const EMPTY_BASKET: CustomerBasketState = {
   branchId: null,
   brandHandle: null,
   brandName: null,
+  currencyCode: null,
   branchName: null,
   cityKey: null,
   branchKey: null,
@@ -174,6 +177,7 @@ export const customerBasketStore = {
       branchId: params.branch.branchId,
       brandHandle: params.branch.brandHandle,
       brandName: params.branch.brandName,
+      currencyCode: params.branch.currencyCode ?? basketMemory.currencyCode ?? null,
       branchName: params.branch.branchName,
       cityKey: params.branch.cityKey,
       branchKey: params.branch.branchKey,

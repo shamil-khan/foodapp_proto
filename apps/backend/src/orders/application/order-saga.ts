@@ -81,6 +81,7 @@ export class OrderSettlementSaga {
             orderId: event.payload.orderId,
             branchId: event.payload.branchId,
             brandId: event.payload.brandId,
+            currencyCode: event.payload.currencyCode,
             customerId: event.payload.customerId,
             paymentMethod: event.payload.paymentMethod,
             gatewayReference: event.payload.gatewayReference,

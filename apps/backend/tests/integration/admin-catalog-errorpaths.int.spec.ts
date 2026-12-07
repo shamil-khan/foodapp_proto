@@ -52,6 +52,8 @@ describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price S
       }>('CreateBrandByAdmin', {
         brandName: 'Admin Provisioned Grill',
         handle,
+        countryCode: 'GB',
+        currencyCode: 'GBP',
         kitchenType: 'CLOUD_KITCHEN',
         city: 'Manchester',
         postcodeSector: 'M1',
