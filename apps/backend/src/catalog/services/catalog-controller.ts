@@ -1,21 +1,11 @@
+import type { KdsRoutingTarget, MenuPricingPolicyMode, PriceApprovalStatus } from '@foodapp/db';
 import type { Context } from 'hono';
 import type { BrandCategoryDto, DiscoverDishesResultDto } from '@/catalog/application/queries';
 import type { CompiledMenuSnapshot } from '@/catalog/domain/menu-snapshot-builder';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
 import type { DomainError, Result } from '@/core/domain/result';
-
-function mapDomainError(c: Context<AppEnv>, error: DomainError) {
-  const payload = {
-    code: error.code,
-    error: error.message,
-  };
-  if (error.statusCode === 401) return c.json(payload, 401);
-  if (error.statusCode === 403) return c.json(payload, 403);
-  if (error.statusCode === 404) return c.json(payload, 404);
-  if (error.statusCode === 409) return c.json(payload, 409);
-  return c.json(payload, 400);
-}
+import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 
 export class CatalogController {
   private readonly commandBus: CommandBus;
@@ -116,8 +106,21 @@ export class CatalogController {
     );
   }
 
-  async upsertPricingPolicy(c: Context<AppEnv>, body: Record<string, unknown>) {
-    const brandId = (body.brandId as string | undefined) ?? this.request.brandId;
+  async upsertPricingPolicy(
+    c: Context<AppEnv>,
+    body: {
+      brandId?: string;
+      branchId?: string | null;
+      menuPricingMode: MenuPricingPolicyMode;
+      maxDirectPriceDeltaPercent: number;
+      allowBranchLocalItems: boolean;
+      maxDirectOrderDiscountPercent: number;
+      allowFullCompWaiveOff: boolean;
+      requireReasonForCompOrDiscount: boolean;
+      maxDirectRefundAmount: number;
+    },
+  ) {
+    const brandId = body.brandId ?? this.request.brandId;
     if (!brandId)
       return c.json(
         {
@@ -133,7 +136,7 @@ export class CatalogController {
         brandId,
       },
     );
-    if (!result.ok) return mapDomainError(c, result.error);
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
     return c.json(
       {
         success: true as const,
@@ -148,17 +151,27 @@ export class CatalogController {
       branchId: string;
       itemId: string;
     },
-    body: Record<string, unknown>,
+    body: {
+      isIncluded?: boolean;
+      isAvailable?: boolean;
+      proposedPrice?: number | null;
+    },
   ) {
-    const result = await this.commandBus.dispatch<Result<Record<string, unknown>, DomainError>>(
-      'UpsertBranchMenuOverride',
-      {
-        branchId: params.branchId,
-        menuItemId: params.itemId,
-        ...body,
-      },
-    );
-    if (!result.ok) return mapDomainError(c, result.error);
+    const result = await this.commandBus.dispatch<
+      Result<
+        {
+          approvalStatus: PriceApprovalStatus;
+          priceOverride: number | null;
+          pendingPriceOverride: number | null;
+        },
+        DomainError
+      >
+    >('UpsertBranchMenuOverride', {
+      branchId: params.branchId,
+      menuItemId: params.itemId,
+      ...body,
+    });
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
     return c.json(result.value, 200);
   }
 
@@ -168,7 +181,10 @@ export class CatalogController {
       branchId: string;
       itemId: string;
     },
-    body: Record<string, unknown>,
+    body: {
+      decision: 'APPROVED' | 'REJECTED';
+      reviewNote?: string;
+    },
   ) {
     const result = await this.commandBus.dispatch<Result<void, DomainError>>(
       'ReviewPriceOverride',
@@ -178,7 +194,7 @@ export class CatalogController {
         ...body,
       },
     );
-    if (!result.ok) return mapDomainError(c, result.error);
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
     return c.json(
       {
         success: true as const,
@@ -187,8 +203,23 @@ export class CatalogController {
     );
   }
 
-  async createMenuItem(c: Context<AppEnv>, body: Record<string, unknown>) {
-    const brandId = (body.brandId as string | undefined) ?? this.request.brandId;
+  async createMenuItem(
+    c: Context<AppEnv>,
+    body: {
+      brandId?: string;
+      categoryId: string;
+      branchId?: string | null;
+      name: string;
+      description?: string;
+      basePrice: number;
+      vatRate?: number;
+      imageUrl?: string | null;
+      allergenFlags?: string[];
+      ingredientTags?: string[];
+      kdsTarget?: KdsRoutingTarget;
+    },
+  ) {
+    const brandId = body.brandId ?? this.request.brandId;
     if (!brandId)
       return c.json(
         {
@@ -197,14 +228,18 @@ export class CatalogController {
         },
         403,
       );
-    const result = await this.commandBus.dispatch<Result<Record<string, unknown>, DomainError>>(
-      'CreateMenuItem',
-      {
-        ...body,
-        brandId,
-      },
-    );
-    if (!result.ok) return mapDomainError(c, result.error);
+    const result = await this.commandBus.dispatch<
+      Result<
+        {
+          menuItemId: string;
+        },
+        DomainError
+      >
+    >('CreateMenuItem', {
+      ...body,
+      brandId,
+    });
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
     return c.json(result.value, 201);
   }
 }

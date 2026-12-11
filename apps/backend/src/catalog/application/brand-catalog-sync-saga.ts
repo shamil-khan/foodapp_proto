@@ -1,14 +1,18 @@
+import * as crypto from 'node:crypto';
 import {
-  CatalogBranchProjectionTable,
   type DbExecutor,
-  type MenuSelectionMode,
   ProcessedEventTable,
   type redisClient,
   sqlInsert,
-  sqlSelect,
-  sqlUpdate,
   type UnitOfWork,
 } from '@foodapp/db';
+import type {
+  BranchCreatedCatalogEvent,
+  BranchMenuUpdatedEvent,
+  BranchMenuUpdatedPayload,
+  BranchSettingsUpdatedCatalogEvent,
+  BrandMenuUpdatedEvent,
+} from '@/catalog/domain/catalog-events';
 import type { CatalogRepository } from '@/catalog/infrastructure/catalog-repository';
 import type { EventBus } from '@/core/application/event-bus';
 import type { PgSagaRepository } from '@/core/infrastructure/pg-saga-repository';
@@ -16,6 +20,10 @@ import { AppLogger } from '@/logger';
 
 type RedisClientType = typeof redisClient;
 
+/**
+ * Coordinates asynchronous MenuSnapshot compilation & Redis cache invalidation
+ * across single-branch and brand-wide catalog changes using durable Saga state.
+ */
 export class BranchCatalogSyncSaga {
   private static readonly SAGA_TYPE = 'BranchCatalogSnapshotSyncSaga';
   private readonly log = new AppLogger('branch-catalog-sync-saga');
@@ -23,17 +31,20 @@ export class BranchCatalogSyncSaga {
   private readonly catalogRepo: CatalogRepository;
   private readonly redis: RedisClientType;
   private readonly sagaRepo: PgSagaRepository;
+  private readonly eventBus: EventBus;
 
   constructor(
     uow: UnitOfWork,
     catalogRepo: CatalogRepository,
     redis: RedisClientType,
     sagaRepo: PgSagaRepository,
+    eventBus: EventBus,
   ) {
     this.uow = uow;
     this.catalogRepo = catalogRepo;
     this.redis = redis;
     this.sagaRepo = sagaRepo;
+    this.eventBus = eventBus;
   }
 
   private async claimEventOnce(eventId: string, tx: DbExecutor): Promise<boolean> {
@@ -109,58 +120,55 @@ export class BranchCatalogSyncSaga {
     }
   }
 
+  /**
+   * Fans out a brand-level catalog update into explicit per-branch BranchMenuUpdated
+   * domain events so every branch snapshot rebuilds with its own correlation eventId.
+   */
+  private async dispatchBranchMenuUpdatesForBrand(event: BrandMenuUpdatedEvent): Promise<void> {
+    const claimed = await this.uow.transaction((tx) => this.claimEventOnce(event.eventId, tx));
+    if (!claimed) return;
+
+    const brandId = event.payload.brandId ?? event.aggregateId;
+    const branchIds = await this.catalogRepo.listActiveBranchIdsForBrand(brandId);
+    if (branchIds.length === 0) return;
+
+    const now = new Date();
+    const branchEvents: BranchMenuUpdatedEvent[] = branchIds.map((branchId) => ({
+      eventId: crypto.randomUUID(),
+      aggregateId: branchId,
+      aggregateType: 'BranchCatalog',
+      eventType: 'BranchMenuUpdated',
+      version: 1,
+      occurredAt: now,
+      payload: {
+        branchId,
+        brandId,
+        causationEventId: event.eventId,
+      } satisfies BranchMenuUpdatedPayload,
+      metadata: event.metadata,
+    }));
+
+    await this.eventBus.publish(branchEvents);
+  }
+
   public register(eventBus: EventBus): void {
-    eventBus.subscribe('BranchCreated', async (event) => {
-      const p = event.payload as {
-        readonly brandId: string;
-        readonly brandName: string;
-        readonly countryCode: string;
-        readonly currencyCode: string;
-        readonly branchId: string;
-        readonly branchName: string;
-        readonly postcodeSector: string;
-        readonly menuSelectionMode: MenuSelectionMode;
-      };
+    eventBus.subscribe('BranchCreated', async (rawEvent) => {
+      const event = rawEvent as BranchCreatedCatalogEvent;
+      const p = event.payload;
 
       await this.refreshBranchSnapshot(
         p.branchId,
         event.metadata.actorId,
         event.eventId,
         async (tx) => {
-          const cCols = CatalogBranchProjectionTable.cols;
-          const existing = sqlSelect(CatalogBranchProjectionTable)
-            .select([
-              cCols.id,
-            ])
-            .whereEq(cCols.branchId, p.branchId)
-            .compile();
-
-          if (!(await tx.exists(existing))) {
-            const ins = sqlInsert(CatalogBranchProjectionTable)
-              .values({
-                branchId: p.branchId,
-                brandId: p.brandId,
-                brandName: p.brandName,
-                countryCode: p.countryCode,
-                currencyCode: p.currencyCode,
-                branchName: p.branchName,
-                postcodeSector: p.postcodeSector,
-                menuSelectionMode: p.menuSelectionMode,
-                createdBy: event.metadata.actorId,
-                updatedBy: event.metadata.actorId,
-              })
-              .compile();
-            await tx.execute(ins);
-          }
+          await this.catalogRepo.ensureBranchProjection(p, event.metadata.actorId, tx);
         },
       );
     });
 
-    eventBus.subscribe('BranchSettingsUpdated', async (event) => {
-      const p = event.payload as {
-        readonly branchId: string;
-        readonly menuSelectionMode?: MenuSelectionMode;
-      };
+    eventBus.subscribe('BranchSettingsUpdated', async (rawEvent) => {
+      const event = rawEvent as BranchSettingsUpdatedCatalogEvent;
+      const p = event.payload;
       if (!p.menuSelectionMode) return;
       const nextMode = p.menuSelectionMode;
 
@@ -169,22 +177,27 @@ export class BranchCatalogSyncSaga {
         event.metadata.actorId,
         event.eventId,
         async (tx) => {
-          const cCols = CatalogBranchProjectionTable.cols;
-          const upd = sqlUpdate(CatalogBranchProjectionTable)
-            .set({
-              menuSelectionMode: nextMode,
-            })
-            .withAuditBump(event.metadata.actorId)
-            .whereEq(cCols.branchId, p.branchId)
-            .whereNull(cCols.deletedAt)
-            .compile();
-          await tx.execute(upd);
+          await this.catalogRepo.updateBranchProjectionSelectionMode(
+            p.branchId,
+            nextMode,
+            event.metadata.actorId,
+            tx,
+          );
         },
       );
     });
 
-    eventBus.subscribe('BranchMenuUpdated', async (event) => {
-      await this.refreshBranchSnapshot(event.aggregateId, event.metadata.actorId, event.eventId);
+    eventBus.subscribe('BranchMenuUpdated', async (rawEvent) => {
+      const event = rawEvent as BranchMenuUpdatedEvent;
+      await this.refreshBranchSnapshot(
+        event.payload.branchId ?? event.aggregateId,
+        event.metadata.actorId,
+        event.eventId,
+      );
+    });
+
+    eventBus.subscribe('BrandMenuUpdated', async (rawEvent) => {
+      await this.dispatchBranchMenuUpdatesForBrand(rawEvent as BrandMenuUpdatedEvent);
     });
   }
 }

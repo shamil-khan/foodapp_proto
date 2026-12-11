@@ -11,6 +11,19 @@ export interface PricingPolicyConfig {
   readonly maxDirectRefundAmount: number;
 }
 
+/**
+ * Canonical fail-closed fallback policy used whenever no brand or branch override row exists.
+ */
+export const DEFAULT_PRICING_POLICY: PricingPolicyConfig = {
+  menuPricingMode: 'CENTRAL_LOCKED',
+  maxDirectPriceDeltaPercent: 0,
+  allowBranchLocalItems: false,
+  maxDirectOrderDiscountPercent: 10,
+  allowFullCompWaiveOff: false,
+  requireReasonForCompOrDiscount: true,
+  maxDirectRefundAmount: 25,
+};
+
 export interface PriceOverrideDecision {
   readonly approvalStatus: PriceApprovalStatus;
   readonly priceOverride: number | null;

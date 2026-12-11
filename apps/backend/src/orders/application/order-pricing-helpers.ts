@@ -39,6 +39,9 @@ export interface BranchRuntimePolicy {
   readonly maxReceivableCreditLimit: Decimal;
 }
 
+/**
+ * Loads runtime operational status, channel flags, and payment capabilities for a branch.
+ */
 export async function loadBranchPolicy(
   db: DbReader,
   branchId: string,
@@ -78,6 +81,10 @@ export async function loadBranchPolicy(
   };
 }
 
+/**
+ * Validates that the branch is OPEN, supports the requested fulfillment channel,
+ * and allows the selected payment method for that channel.
+ */
 export function validateChannelCapability(
   branch: BranchRuntimePolicy,
   orderSource: OrderChannel,
@@ -122,18 +129,25 @@ export function validateChannelCapability(
   return ok(undefined);
 }
 
-async function resolveItemModifiers(
+/**
+ * Authoritatively resolves active ItemModifier rows for a specific menu item.
+ * Rejects any modifier ID that is soft-deleted or belongs to a different menu item.
+ */
+export async function resolveItemModifiers(
   db: DbReader,
   menuItemId: string,
   modifierIds?: readonly string[],
 ): Promise<
-  {
-    modifierId: string;
-    name: string;
-    extraPrice: Decimal;
-  }[]
+  Result<
+    {
+      modifierId: string;
+      name: string;
+      extraPrice: Decimal;
+    }[]
+  >
 > {
-  if (!modifierIds || modifierIds.length === 0) return [];
+  if (!modifierIds || modifierIds.length === 0) return ok([]);
+  const uniqueIds = Array.from(new Set(modifierIds));
   const modCols = ItemModifierTable.cols;
   const modQ = sqlSelect(ItemModifierTable)
     .select([
@@ -141,16 +155,27 @@ async function resolveItemModifiers(
       modCols.name,
       modCols.extraPrice,
     ])
-    .whereIn(modCols.id, modifierIds)
+    .whereIn(modCols.id, uniqueIds)
     .whereEq(modCols.menuItemId, menuItemId)
     .activeOnly()
     .compile();
   const modRows = await db.queryMany(modQ);
-  return modRows.map((m) => ({
-    modifierId: m.id,
-    name: m.name,
-    extraPrice: new Decimal(m.extraPrice),
-  }));
+  if (modRows.length !== uniqueIds.length) {
+    return err(
+      new DomainError(
+        'INVALID_MODIFIER',
+        `One or more modifiers do not belong to menu item ${menuItemId}.`,
+        400,
+      ),
+    );
+  }
+  return ok(
+    modRows.map((m) => ({
+      modifierId: m.id,
+      name: m.name,
+      extraPrice: new Decimal(m.extraPrice),
+    })),
+  );
 }
 
 async function hydrateSingleOrderLine(
@@ -220,7 +245,8 @@ async function hydrateSingleOrderLine(
   }
 
   const effectivePrice = new Decimal(ov?.priceOverride ?? menuRow.basePrice);
-  const resolvedMods = await resolveItemModifiers(db, item.menuItemId, item.modifierIds);
+  const resolvedModsRes = await resolveItemModifiers(db, item.menuItemId, item.modifierIds);
+  if (!resolvedModsRes.ok) return resolvedModsRes;
 
   return ok({
     lineId: crypto.randomUUID(),
@@ -231,10 +257,13 @@ async function hydrateSingleOrderLine(
     vatRatePercent: new Decimal(menuRow.vatRate),
     allergenFlags: menuRow.allergenFlags ?? [],
     kdsTarget: menuRow.kdsTarget as KdsRoutingTarget,
-    modifiers: resolvedMods,
+    modifiers: resolvedModsRes.value,
   });
 }
 
+/**
+ * Hydrates cart lines against authoritative DB menu prices, branch overrides, and modifiers.
+ */
 export async function hydrateOrderLines(
   db: DbReader,
   branch: BranchRuntimePolicy,
@@ -268,6 +297,9 @@ export async function hydrateOrderLines(
   return ok(hydrated);
 }
 
+/**
+ * Evaluates a promo code against brand scope, active date window, day-of-week, and minimum spend.
+ */
 export async function evaluatePromoCode(params: {
   readonly db: DbReader;
   readonly brandId: string;
@@ -325,7 +357,6 @@ export async function evaluatePromoCode(params: {
   if (promo.maxDiscount !== null) {
     discount = Decimal.min(discount, new Decimal(promo.maxDiscount));
   }
-
   return ok({
     promoDiscount: roundMoney(discount),
     allowLoyaltyEarn: promo.allowLoyaltyEarn,

@@ -14,6 +14,29 @@ const COURIER_EVENT_MAP: Record<string, OrderStatus> = {
   DELIVERY_FAILED: 'CANCELLED',
 };
 
+const DEFAULT_WEBHOOK_SECRET = 'dev_delivery_webhook_secret_change_in_prod';
+
+export function getDeliveryWebhookSecret(): string {
+  return process.env.DELIVERY_WEBHOOK_SECRET?.trim() || DEFAULT_WEBHOOK_SECRET;
+}
+
+export function signDeliveryWebhookPayload(rawBody: string): string {
+  return crypto.createHmac('sha256', getDeliveryWebhookSecret()).update(rawBody).digest('hex');
+}
+
+function isValidWebhookSignature(rawBody: string, providedSig?: string): boolean {
+  if (!providedSig) return false;
+  const cleanSig = providedSig.trim().replace(/^sha256=/i, '');
+  const expected = signDeliveryWebhookPayload(rawBody);
+  const a = Buffer.from(cleanSig, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/**
+ * Simulated 3PL courier adapter with HMAC-SHA256 webhook signature authentication
+ * so unauthenticated callers cannot spoof courier delivery status transitions.
+ */
 export class SimulatedCourierAdapter implements DeliveryProviderPort {
   public readonly providerCode: string;
 
@@ -43,9 +66,13 @@ export class SimulatedCourierAdapter implements DeliveryProviderPort {
   }
 
   async parseWebhook(
-    _headers: Record<string, string | undefined>,
+    headers: Record<string, string | undefined>,
     rawBody: string,
   ): Promise<NormalizedDeliveryWebhook | null> {
+    if (!isValidWebhookSignature(rawBody, headers['x-webhook-signature'])) {
+      return null;
+    }
+
     try {
       const parsed = JSON.parse(rawBody) as Record<string, unknown>;
       const orderId = typeof parsed.orderId === 'string' ? parsed.orderId : '';

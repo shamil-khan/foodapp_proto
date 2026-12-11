@@ -128,7 +128,7 @@ describe('catalog.pricing-workflow & MenuSnapshotBuilder — Strategy & Builder 
   });
 });
 describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & Compensation Flows', () => {
-  it('publishes LoyaltyHoldConfirmed & LoyaltyHoldFailed and compensates order on LoyaltyHoldFailed', async () => {
+  it('publishes LoyaltyHoldConfirmed & LoyaltyHoldFailed and compensates order once on duplicate LoyaltyHoldFailed', async () => {
     const bus = new InMemoryEventBus();
     const publishedTypes: string[] = [];
     bus.subscribe('LoyaltyHoldConfirmed', async () => {
@@ -194,6 +194,7 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
       {
         branchId: 'branch-1',
         brandId: 'brand-1',
+        currencyCode: 'GBP',
         customerId: 'user-1',
         orderSource: 'ONLINE_DELIVERY',
         stateMachineCode: 'STANDARD_BRANCH',
@@ -223,6 +224,22 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
     const orderAgg = created.value;
     orderAgg.pullDomainEvents();
 
+    const claimedIds = new Set<string>();
+    const sagaUow = {
+      transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> =>
+        work({
+          queryOne: async (compiled: { params?: unknown[] }) => {
+            const id = String(compiled.params?.[0] ?? '');
+            if (claimedIds.has(id)) return null;
+            claimedIds.add(id);
+            return {
+              eventId: id,
+            };
+          },
+          execute: async () => 1,
+        }),
+    } as unknown as UnitOfWork;
+
     const fakeSagaRepo = {
       findOrCreate: async () => ({
         id: 'saga-1',
@@ -237,16 +254,19 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
       advanceStep: async () => true,
     };
 
+    let orderSaveCalls = 0;
     const fakeOrderRepo = {
       findById: async () => orderAgg,
       save: async (agg: OrderAggregate) => {
+        orderSaveCalls += 1;
         await bus.publish(agg.pullDomainEvents());
       },
     };
 
-    new OrderCheckoutSaga(fakeUow, bus, fakeSagaRepo as never, fakeOrderRepo as never).register(
-      bus,
-    );
+    new OrderCheckoutSaga(sagaUow, bus, fakeSagaRepo as never, () => ({
+      service: fakeOrderRepo as never,
+      dispose: async () => {},
+    })).register(bus);
 
     await bus.publish([
       {
@@ -272,83 +292,36 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
     expect(publishedTypes).toContain('LoyaltyHoldConfirmed');
 
     failHold = true;
-    await bus.publish([
-      {
-        eventId: 'evt-hold-fail',
-        aggregateId: 'ord-loy-1',
-        aggregateType: 'OrderCheckoutSaga',
-        eventType: 'LoyaltyHoldRequested',
-        version: 1,
-        occurredAt: new Date(),
-        payload: {
-          orderId: 'ord-loy-1',
-          userId: 'user-1',
-          brandId: 'brand-1',
-          issuerScope: 'PLATFORM',
-          pointsToHold: 100,
-          allowLoyaltyRedeem: true,
-        },
-        metadata: {
-          actorId: 'user-1',
-        },
+    const failEvent = {
+      eventId: 'evt-hold-fail',
+      aggregateId: 'ord-loy-1',
+      aggregateType: 'OrderCheckoutSaga',
+      eventType: 'LoyaltyHoldRequested',
+      version: 1,
+      occurredAt: new Date(),
+      payload: {
+        orderId: 'ord-loy-1',
+        userId: 'user-1',
+        brandId: 'brand-1',
+        issuerScope: 'PLATFORM',
+        pointsToHold: 100,
+        allowLoyaltyRedeem: true,
       },
+      metadata: {
+        actorId: 'user-1',
+      },
+    };
+
+    await bus.publish([
+      failEvent,
     ]);
     expect(publishedTypes).toContain('LoyaltyHoldFailed');
     expect(publishedTypes).toContain('OrderCancelledOrRejected');
+    expect(orderSaveCalls).toBe(1);
 
     await bus.publish([
-      {
-        eventId: 'evt-bill-settle-1',
-        aggregateId: 'ord-loy-1',
-        aggregateType: 'FinancialLedgerAggregate',
-        eventType: 'BillingSettlementRecorded',
-        version: 1,
-        occurredAt: new Date(),
-        payload: {
-          orderId: 'ord-loy-1',
-          brandId: 'brand-1',
-          customerId: 'user-1',
-          subtotal: '20.00',
-          allowLoyaltyEarn: true,
-        },
-        metadata: {
-          actorId: 'staff-1',
-        },
-      },
-      {
-        eventId: 'evt-order-cancel-1',
-        aggregateId: 'ord-loy-1',
-        aggregateType: 'OrderAggregate',
-        eventType: 'OrderCancelledOrRejected',
-        version: 2,
-        occurredAt: new Date(),
-        payload: {
-          orderId: 'ord-loy-1',
-          customerId: 'user-1',
-          reason: 'Customer cancelled',
-        },
-        metadata: {
-          actorId: 'user-1',
-        },
-      },
-      {
-        eventId: 'evt-merchant-offset-1',
-        aggregateId: 'settle-1',
-        aggregateType: 'MerchantSettlement',
-        eventType: 'MerchantLoyaltyOffsetRequested',
-        version: 1,
-        occurredAt: new Date(),
-        payload: {
-          settlementId: 'settle-1',
-          brandId: 'brand-1',
-          maxOffset: '5.00',
-          markPaidReference: 'FPS-101',
-        },
-        metadata: {
-          actorId: 'staff-1',
-        },
-      },
+      failEvent,
     ]);
-    expect(publishedTypes).toBeDefined();
+    expect(orderSaveCalls).toBe(1);
   });
 });

@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '@/app';
 import { rootContainer } from '@/container';
 import { AppLogger } from '@/logger';
+import { signDeliveryWebhookPayload } from '@/orders/infrastructure/mocks/simulated-courier';
 
 const app = createApp();
 
@@ -354,20 +355,22 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
     );
     expect(sseReplay.status).toBe(200);
 
+    const validWebhookBody = JSON.stringify({
+      orderId,
+      externalDeliveryId: 'stuart_job_cov_1',
+      eventType: 'DELIVERY_FAILED',
+    });
     const okWebhook = await app.request('/api/webhooks/delivery/stuart', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
+        'x-webhook-signature': signDeliveryWebhookPayload(validWebhookBody),
       },
-      body: JSON.stringify({
-        orderId,
-        externalDeliveryId: 'stuart_job_cov_1',
-        eventType: 'DELIVERY_FAILED',
-      }),
+      body: validWebhookBody,
     });
     expect(okWebhook.status).toBe(200);
 
-    const badWebhook = await app.request('/api/webhooks/delivery/stuart', {
+    const unsignedWebhook = await app.request('/api/webhooks/delivery/stuart', {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -376,7 +379,19 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
         invalid: true,
       }),
     });
-    expect(badWebhook.status).toBe(400);
+    expect(unsignedWebhook.status).toBe(401);
+
+    const badSigWebhook = await app.request('/api/webhooks/delivery/stuart', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-webhook-signature': 'invalid-hmac-signature',
+      },
+      body: JSON.stringify({
+        invalid: true,
+      }),
+    });
+    expect(badSigWebhook.status).toBe(401);
   });
 
   it('exercises pending price override review (APPROVED/REJECTED) & EXTERNAL_3PL courier dispatch workflow', async () => {

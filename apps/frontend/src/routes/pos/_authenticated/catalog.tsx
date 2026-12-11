@@ -1,29 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, redirect } from '@tanstack/react-router';
+import { FolderTree, Plus, Search, ShieldCheck, UtensilsCrossed } from 'lucide-react';
 import { useState } from 'react';
+import { apiQueries } from '@/api/endpoints.generated';
+import { CatalogCategoriesTab } from '@/components/pos/catalog/catalog-categories-tab';
+import { CatalogItemCard } from '@/components/pos/catalog/catalog-item-card';
+import { CatalogPolicyTab } from '@/components/pos/catalog/catalog-policy-tab';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { api } from '@/lib/api-client';
 import { authStore } from '@/lib/auth-store';
-import { formatPrice } from '@/lib/format';
-
-interface MenuSnapshot {
-  currencyCode?: string;
-  categories: Array<{
-    id: string;
-    name: string;
-    items: Array<{
-      id: string;
-      name: string;
-      basePrice: number | string;
-      effectivePrice?: number | string;
-      isAvailable?: boolean;
-      ingredientTags?: string[];
-    }>;
-  }>;
-}
 
 export const Route = createFileRoute('/pos/_authenticated/catalog')({
   beforeLoad: () => {
@@ -40,6 +29,16 @@ export const Route = createFileRoute('/pos/_authenticated/catalog')({
       });
     }
   },
+  loader: ({ context }) => {
+    const branchId = context.auth.getSession()?.activeBranchId ?? '';
+    return context.queryClient.ensureQueryData(
+      apiQueries.getApiPosCatalogBranchesByBranchIdItems({
+        path: {
+          branchId,
+        },
+      }),
+    );
+  },
   component: PosCatalogPage,
 });
 
@@ -48,53 +47,39 @@ function PosCatalogPage() {
   const qc = useQueryClient();
   const branchId = session.activeBranchId ?? '';
 
-  const [itemName, setItemName] = useState('');
-  const [itemPrice, setItemPrice] = useState('12.50');
-  const [itemTags, setItemTags] = useState('#halal,#fresh');
-  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const { data: resp } = useSuspenseQuery(
+    apiQueries.getApiPosCatalogBranchesByBranchIdItems({
+      path: {
+        branchId,
+      },
+    }),
+  );
 
-  const categoriesQuery = useQuery({
-    queryKey: [
-      '/api/pos/catalog/categories',
-    ],
-    queryFn: async () => {
-      const { data } = await api.GET('/api/pos/catalog/categories');
-      return (data?.categories ?? []) as Array<{
-        id: string;
-        name: string;
-      }>;
-    },
-  });
-
-  const menuQuery = useQuery({
-    queryKey: [
-      'pos-catalog-menu',
-      branchId,
-    ],
-    enabled: Boolean(branchId),
-    queryFn: async () => {
-      const { data } = await api.GET('/api/catalog/branches/{branchId}/menu', {
-        params: {
-          path: {
-            branchId,
-          },
-        },
-      });
-      return data as unknown as MenuSnapshot;
-    },
-  });
+  const catalog = resp.data;
+  const [search, setSearch] = useState('');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
+  const [newName, setNewName] = useState('');
+  const [newPrice, setNewPrice] = useState('12.50');
+  const [newCategoryId, setNewCategoryId] = useState('');
+  const [newTags, setNewTags] = useState('#halal, #fresh');
+  const [itemScope, setItemScope] = useState<'LOCAL' | 'BRAND'>('LOCAL');
 
   const createItemMutation = useMutation({
     mutationFn: async () => {
-      const firstCatId = categoriesQuery.data?.[0]?.id;
-      if (!firstCatId) throw new Error('No menu category available');
+      if (!catalog) return;
+      const targetCategoryId = newCategoryId || catalog.categories[0]?.id;
+      if (!targetCategoryId) throw new Error('Create a menu category first.');
+      const targetBranchId =
+        catalog.canManageBrandCatalog && itemScope === 'BRAND' ? null : branchId;
+
       await api.POST('/api/pos/catalog/items', {
         body: {
-          categoryId: firstCatId,
-          branchId,
-          name: itemName.trim(),
-          basePrice: Number(itemPrice) || 10,
-          ingredientTags: itemTags
+          brandId: catalog.brandId,
+          categoryId: targetCategoryId,
+          branchId: targetBranchId,
+          name: newName.trim(),
+          basePrice: Math.max(0, Number(newPrice) || 0),
+          ingredientTags: newTags
             .split(',')
             .map((t) => t.trim())
             .filter(Boolean),
@@ -102,155 +87,202 @@ function PosCatalogPage() {
       });
     },
     onSuccess: () => {
-      setItemName('');
+      setNewName('');
       void qc.invalidateQueries({
         queryKey: [
-          'pos-catalog-menu',
-          branchId,
-        ],
-      });
-    },
-  });
-
-  const overrideMutation = useMutation({
-    mutationFn: async (params: {
-      itemId: string;
-      proposedPrice?: number;
-      isAvailable?: boolean;
-    }) => {
-      await api.PUT('/api/pos/catalog/branches/{branchId}/menu/{itemId}', {
-        params: {
-          path: {
-            branchId,
-            itemId: params.itemId,
+          '/api/pos/catalog/branches/{branchId}/items',
+          {
+            path: {
+              branchId,
+            },
           },
-        },
-        body: {
-          proposedPrice: params.proposedPrice,
-          isAvailable: params.isAvailable,
-        },
-      });
-    },
-    onSuccess: () => {
-      void qc.invalidateQueries({
-        queryKey: [
-          'pos-catalog-menu',
-          branchId,
         ],
       });
     },
   });
 
-  const canCreateItem = authStore.hasPermission('catalog:items:manage');
-  const canUpdatePrice = authStore.hasPermission('catalog:price:update');
-  const currencyCode = menuQuery.data?.currencyCode;
+  if (!catalog) return null;
+
+  const canCreateItem = catalog.canManageBrandCatalog || catalog.canManageBranchLocalItems;
+  const pendingCount = catalog.items.filter((i) => i.override.approvalStatus === 'PENDING').length;
+
+  const filteredItems = catalog.items.filter((item) => {
+    if (selectedCategoryId !== 'ALL' && item.categoryId !== selectedCategoryId) return false;
+    if (!search.trim()) return true;
+    const q = search.trim().toLowerCase();
+    return (
+      item.name.toLowerCase().includes(q) ||
+      item.categoryName.toLowerCase().includes(q) ||
+      item.ingredientTags.some((t) => t.toLowerCase().includes(q))
+    );
+  });
 
   return (
-    <div className='mx-auto max-w-5xl space-y-6'>
-      <h1 className='text-xl font-bold'>Branch Catalog & Pricing Overrides</h1>
+    <div className='mx-auto max-w-6xl space-y-4'>
+      <header className='flex flex-wrap items-center justify-between gap-2'>
+        <div>
+          <h1 className='font-bold text-xl'>Menu &amp; Pricing — {catalog.branchName}</h1>
+          <p className='text-muted-foreground text-xs'>
+            Mode: {catalog.menuSelectionMode.replaceAll('_', ' ')} • Policy:{' '}
+            {catalog.pricingPolicy.menuPricingMode}
+          </p>
+        </div>
+        {pendingCount > 0 && <Badge variant='secondary'>{pendingCount} Pending Price Review</Badge>}
+      </header>
 
-      {(createItemMutation.isError || overrideMutation.isError) && (
-        <p className='text-xs text-destructive'>
-          {createItemMutation.error?.message ?? overrideMutation.error?.message}
-        </p>
-      )}
-
-      {canCreateItem && (
-        <Card size='sm'>
-          <CardHeader>
-            <CardTitle>Add Branch Menu Item</CardTitle>
-          </CardHeader>
-          <CardContent className='flex flex-wrap items-center gap-2'>
-            <Input
-              value={itemName}
-              onChange={(e) => setItemName(e.target.value)}
-              placeholder='Item name'
-              className='max-w-xs'
-            />
-            <Input
-              type='number'
-              step='0.50'
-              value={itemPrice}
-              onChange={(e) => setItemPrice(e.target.value)}
-              placeholder='Price'
-              className='w-28'
-            />
-            <Input
-              value={itemTags}
-              onChange={(e) => setItemTags(e.target.value)}
-              placeholder='#tags'
-              className='max-w-xs'
-            />
-            <Button
-              size='sm'
-              onPress={() => createItemMutation.mutate()}
-              isDisabled={!itemName.trim() || createItemMutation.isPending}>
-              Create Item
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {(menuQuery.data?.categories ?? []).map((cat) => (
-        <section key={cat.id} className='space-y-2.5'>
-          <h2 className='text-sm font-semibold text-muted-foreground'>{cat.name}</h2>
-          <div className='grid gap-3 md:grid-cols-2'>
-            {cat.items.map((item) => (
-              <Card key={item.id} size='sm'>
-                <CardHeader>
-                  <div className='flex items-center justify-between'>
-                    <CardTitle>{item.name}</CardTitle>
-                    <Badge variant='secondary'>
-                      {formatPrice(item.effectivePrice ?? item.basePrice, currencyCode)}
-                    </Badge>
-                  </div>
-                </CardHeader>
-                <CardContent className='flex flex-wrap items-center gap-2'>
-                  {canUpdatePrice && (
-                    <>
-                      <Input
-                        type='number'
-                        step='0.50'
-                        value={priceDrafts[item.id] ?? ''}
-                        onChange={(e) =>
-                          setPriceDrafts((prev) => ({
-                            ...prev,
-                            [item.id]: e.target.value,
-                          }))
-                        }
-                        placeholder='New price'
-                        className='h-7 w-24 text-xs'
-                      />
-                      <Button
-                        size='xs'
-                        onPress={() =>
-                          overrideMutation.mutate({
-                            itemId: item.id,
-                            proposedPrice: Number(priceDrafts[item.id]),
-                          })
-                        }
-                        isDisabled={!priceDrafts[item.id] || overrideMutation.isPending}>
-                        Update Price
-                      </Button>
-                    </>
+      <Tabs defaultSelectedKey='items'>
+        <TabsList className='w-full overflow-x-auto sm:w-fit'>
+          <TabsTrigger id='items' className='gap-1.5'>
+            <UtensilsCrossed className='size-3.5' />
+            <span>Items ({catalog.items.length})</span>
+          </TabsTrigger>
+          <TabsTrigger id='categories' className='gap-1.5'>
+            <FolderTree className='size-3.5' />
+            <span>Categories ({catalog.categories.length})</span>
+          </TabsTrigger>
+          <TabsTrigger id='policy' className='gap-1.5'>
+            <ShieldCheck className='size-3.5' />
+            <span>Policy</span>
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent id='items' className='space-y-4 pt-2'>
+          {canCreateItem && (
+            <Card size='sm'>
+              <CardHeader>
+                <CardTitle>Add Menu Item</CardTitle>
+              </CardHeader>
+              <CardContent className='space-y-3'>
+                {createItemMutation.isError && (
+                  <p className='text-destructive text-xs'>{createItemMutation.error.message}</p>
+                )}
+                <div className='flex flex-wrap items-center gap-2'>
+                  <Input
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    placeholder='Dish name'
+                    className='max-w-48'
+                  />
+                  <select
+                    aria-label='Category'
+                    value={newCategoryId || catalog.categories[0]?.id || ''}
+                    onChange={(e) => setNewCategoryId(e.target.value)}
+                    className='h-9 rounded-full border border-input bg-background px-3 text-xs'>
+                    {catalog.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <Input
+                    type='number'
+                    step='0.50'
+                    value={newPrice}
+                    onChange={(e) => setNewPrice(e.target.value)}
+                    placeholder='Price'
+                    className='w-24'
+                  />
+                  <Input
+                    value={newTags}
+                    onChange={(e) => setNewTags(e.target.value)}
+                    placeholder='#tags'
+                    className='max-w-40'
+                  />
+                  {catalog.canManageBrandCatalog && (
+                    <div className='flex gap-1'>
+                      {(
+                        [
+                          'LOCAL',
+                          'BRAND',
+                        ] as const
+                      ).map((sc) => (
+                        <Button
+                          key={sc}
+                          size='xs'
+                          variant={itemScope === sc ? 'default' : 'outline'}
+                          onPress={() => setItemScope(sc)}>
+                          {sc === 'LOCAL' ? 'Branch Local' : 'Brand-Wide'}
+                        </Button>
+                      ))}
+                    </div>
                   )}
                   <Button
-                    size='xs'
-                    variant='outline'
-                    onPress={() =>
-                      overrideMutation.mutate({
-                        itemId: item.id,
-                        isAvailable: item.isAvailable === false,
-                      })
-                    }>
-                    {item.isAvailable === false ? 'Mark Available' : 'Mark Sold Out'}
+                    size='sm'
+                    className='gap-1'
+                    onPress={() => createItemMutation.mutate()}
+                    isDisabled={newName.trim().length < 2 || createItemMutation.isPending}>
+                    <Plus className='size-3.5' />
+                    <span>Add Item</span>
                   </Button>
-                </CardContent>
-              </Card>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          <div className='flex flex-col gap-2 sm:flex-row sm:items-center'>
+            <div className='relative max-w-xs flex-1'>
+              <Search className='pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground' />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder='Search items or #tags...'
+                className='pl-9'
+              />
+            </div>
+            <div className='flex gap-1.5 overflow-x-auto pb-1'>
+              <Button
+                size='xs'
+                variant={selectedCategoryId === 'ALL' ? 'default' : 'outline'}
+                onPress={() => setSelectedCategoryId('ALL')}>
+                All ({catalog.items.length})
+              </Button>
+              {catalog.categories.map((cat) => (
+                <Button
+                  key={cat.id}
+                  size='xs'
+                  variant={selectedCategoryId === cat.id ? 'default' : 'outline'}
+                  onPress={() => setSelectedCategoryId(cat.id)}>
+                  {cat.name}
+                </Button>
+              ))}
+            </div>
+          </div>
+
+          <div className='grid gap-3 md:grid-cols-2'>
+            {filteredItems.map((item) => (
+              <CatalogItemCard
+                key={item.id}
+                branchId={branchId}
+                item={item}
+                categories={catalog.categories}
+                currencyCode={catalog.currencyCode}
+                canEditItem={
+                  catalog.canManageBrandCatalog ||
+                  (item.isBranchLocal && catalog.canManageBranchLocalItems)
+                }
+                canApprovePrices={catalog.canApprovePrices}
+              />
             ))}
           </div>
-        </section>
-      ))}
+        </TabsContent>
+
+        <TabsContent id='categories' className='pt-2'>
+          <CatalogCategoriesTab
+            brandId={catalog.brandId}
+            branchId={branchId}
+            categories={catalog.categories}
+            canManageBrandCatalog={catalog.canManageBrandCatalog}
+          />
+        </TabsContent>
+
+        <TabsContent id='policy' className='pt-2'>
+          <CatalogPolicyTab
+            brandId={catalog.brandId}
+            branchId={branchId}
+            currencyCode={catalog.currencyCode}
+            policy={catalog.pricingPolicy}
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import type { Spec, WithRequirements } from '@inferdi/inferdi';
+import type { ScopedFactory } from '@/core/application/scoped-factory';
 import { CORE_TOKENS, defineBoundedContext } from '@/core/di/core-container';
+import { AppLogger } from '@/logger';
 import { RedisCartService } from '@/orders/application/cart-service';
 import {
   CheckoutOrderHandler,
@@ -8,6 +10,7 @@ import {
   SettlePosOrderHandler,
   TransitionOrderStatusHandler,
 } from '@/orders/application/commands';
+import { ProcessDeliveryWebhookHandler } from '@/orders/application/delivery-webhook-command';
 import { OrderCheckoutSaga } from '@/orders/application/order-checkout-saga';
 import { OrderSettlementSaga } from '@/orders/application/order-saga';
 import { SyncPosOrdersHandler } from '@/orders/application/pos-sync-command';
@@ -30,6 +33,7 @@ import {
 
 const ORDERS_TOKENS = {
   REPO: 'orderRepo',
+  REPO_FACTORY: 'orderRepoFactory',
   CART_SERVICE: 'cartService',
   GATEWAY: 'orderGateway',
   DELIVERY_PROVIDER: 'deliveryProvider',
@@ -42,6 +46,7 @@ const ORDERS_TOKENS = {
   TRANSITION_ORDER_HANDLER: 'transitionOrderStatusHandler',
   SETTLE_ORDER_HANDLER: 'settlePosOrderHandler',
   SYNC_POS_ORDERS_HANDLER: 'syncPosOrdersHandler',
+  PROCESS_DELIVERY_WEBHOOK_HANDLER: 'processDeliveryWebhookHandler',
   GET_ORDERS_HANDLER: 'getBranchOrdersHandler',
   LIST_CUSTOMER_ORDERS_HANDLER: 'listCustomerOrdersHandler',
   GET_ORDER_BY_ID_HANDLER: 'getOrderByIdHandler',
@@ -51,12 +56,13 @@ const ORDERS_TOKENS = {
 
 export type OrdersProvides = {
   orderRepo: WithRequirements<Spec<OrderRepository, 'scoped'>, 'request'>;
+  orderRepoFactory: Spec<ScopedFactory<OrderRepository>, 'singleton'>;
   cartService: Spec<RedisCartService, 'singleton'>;
   orderGateway: Spec<DeterministicOrderGatewayAdapter, 'singleton'>;
   deliveryProvider: Spec<SimulatedCourierAdapter, 'singleton'>;
   notifier: Spec<ConsoleCaptureNotifier, 'singleton'>;
   orderSaga: Spec<OrderSettlementSaga, 'singleton'>;
-  orderCheckoutSaga: WithRequirements<Spec<OrderCheckoutSaga, 'scoped'>, 'request'>;
+  orderCheckoutSaga: Spec<OrderCheckoutSaga, 'singleton'>;
   previewOrderHandler: Spec<PreviewOrderHandler, 'singleton'>;
   checkoutOrderHandler: WithRequirements<Spec<CheckoutOrderHandler, 'scoped'>, 'request'>;
   placePosOrderHandler: WithRequirements<Spec<PlacePosOrderHandler, 'scoped'>, 'request'>;
@@ -66,20 +72,30 @@ export type OrdersProvides = {
   >;
   settlePosOrderHandler: WithRequirements<Spec<SettlePosOrderHandler, 'scoped'>, 'request'>;
   syncPosOrdersHandler: WithRequirements<Spec<SyncPosOrdersHandler, 'scoped'>, 'request'>;
+  processDeliveryWebhookHandler: WithRequirements<
+    Spec<ProcessDeliveryWebhookHandler, 'scoped'>,
+    'request'
+  >;
   getBranchOrdersHandler: WithRequirements<Spec<GetBranchOrdersHandler, 'scoped'>, 'request'>;
-  listCustomerOrdersHandler: Spec<ListCustomerOrdersHandler, 'singleton'>;
+  listCustomerOrdersHandler: WithRequirements<Spec<ListCustomerOrdersHandler, 'scoped'>, 'request'>;
   getOrderByIdHandler: WithRequirements<Spec<GetOrderByIdHandler, 'scoped'>, 'request'>;
-  getOrderEventsSinceHandler: Spec<GetOrderEventsSinceHandler, 'singleton'>;
+  getOrderEventsSinceHandler: WithRequirements<
+    Spec<GetOrderEventsSinceHandler, 'scoped'>,
+    'request'
+  >;
   orderController: WithRequirements<Spec<OrderController, 'scoped'>, 'log' | 'request'>;
 };
 
 export type OrdersResolved = {
+  orderSaga: OrderSettlementSaga;
+  orderCheckoutSaga: OrderCheckoutSaga;
   previewOrderHandler: PreviewOrderHandler;
   checkoutOrderHandler: CheckoutOrderHandler;
   placePosOrderHandler: PlacePosOrderHandler;
   transitionOrderStatusHandler: TransitionOrderStatusHandler;
   settlePosOrderHandler: SettlePosOrderHandler;
   syncPosOrdersHandler: SyncPosOrdersHandler;
+  processDeliveryWebhookHandler: ProcessDeliveryWebhookHandler;
   getBranchOrdersHandler: GetBranchOrdersHandler;
   listCustomerOrdersHandler: ListCustomerOrdersHandler;
   getOrderByIdHandler: GetOrderByIdHandler;
@@ -95,6 +111,7 @@ export const ordersModule = defineBoundedContext<OrdersProvides, OrdersResolved>
     ORDERS_TOKENS.TRANSITION_ORDER_HANDLER,
     ORDERS_TOKENS.SETTLE_ORDER_HANDLER,
     ORDERS_TOKENS.SYNC_POS_ORDERS_HANDLER,
+    ORDERS_TOKENS.PROCESS_DELIVERY_WEBHOOK_HANDLER,
   ],
   queryDeps: [
     ORDERS_TOKENS.GET_ORDERS_HANDLER,
@@ -104,6 +121,26 @@ export const ordersModule = defineBoundedContext<OrdersProvides, OrdersResolved>
   ],
   module: (container) =>
     container
+      .registerFactory(
+        ORDERS_TOKENS.REPO_FACTORY,
+        (c): ScopedFactory<OrderRepository> => {
+          const createScope = c.get(CORE_TOKENS.SCOPE_FACTORY);
+          return (request) => {
+            const scope = createScope({
+              request,
+              log: new AppLogger(request.requestId),
+            });
+            return {
+              service: scope.get<OrderRepository>(ORDERS_TOKENS.REPO),
+              dispose: () => scope.dispose(),
+            };
+          };
+        },
+        [
+          CORE_TOKENS.SCOPE_FACTORY,
+        ],
+        'singleton',
+      )
       .registerClass(
         ORDERS_TOKENS.REPO,
         OrderRepository,
@@ -144,9 +181,9 @@ export const ordersModule = defineBoundedContext<OrdersProvides, OrdersResolved>
           CORE_TOKENS.UOW,
           CORE_TOKENS.EVENT_BUS,
           CORE_TOKENS.SAGA_REPO,
-          ORDERS_TOKENS.REPO,
+          ORDERS_TOKENS.REPO_FACTORY,
         ],
-        'scoped',
+        'singleton',
       )
       .registerClass(
         ORDERS_TOKENS.PREVIEW_ORDER_HANDLER,
@@ -213,6 +250,16 @@ export const ordersModule = defineBoundedContext<OrdersProvides, OrdersResolved>
         'scoped',
       )
       .registerClass(
+        ORDERS_TOKENS.PROCESS_DELIVERY_WEBHOOK_HANDLER,
+        ProcessDeliveryWebhookHandler,
+        [
+          ORDERS_TOKENS.REPO,
+          ORDERS_TOKENS.DELIVERY_PROVIDER,
+          CORE_TOKENS.REQUEST,
+        ],
+        'scoped',
+      )
+      .registerClass(
         ORDERS_TOKENS.GET_ORDERS_HANDLER,
         GetBranchOrdersHandler,
         [
@@ -226,8 +273,9 @@ export const ordersModule = defineBoundedContext<OrdersProvides, OrdersResolved>
         ListCustomerOrdersHandler,
         [
           CORE_TOKENS.READ_REPO,
+          CORE_TOKENS.AUTHZ,
         ],
-        'singleton',
+        'scoped',
       )
       .registerClass(
         ORDERS_TOKENS.GET_ORDER_BY_ID_HANDLER,
@@ -244,8 +292,10 @@ export const ordersModule = defineBoundedContext<OrdersProvides, OrdersResolved>
         GetOrderEventsSinceHandler,
         [
           CORE_TOKENS.READ_REPO,
+          CORE_TOKENS.AUTHZ,
+          CORE_TOKENS.REQUEST,
         ],
-        'singleton',
+        'scoped',
       )
       .registerClass(
         ORDERS_TOKENS.CONTROLLER,
@@ -254,8 +304,6 @@ export const ordersModule = defineBoundedContext<OrdersProvides, OrdersResolved>
           CORE_TOKENS.COMMAND_BUS,
           CORE_TOKENS.QUERY_BUS,
           ORDERS_TOKENS.CART_SERVICE,
-          ORDERS_TOKENS.REPO,
-          ORDERS_TOKENS.DELIVERY_PROVIDER,
           CORE_TOKENS.EVENT_BUS,
           CORE_TOKENS.REQUEST,
         ],
@@ -274,6 +322,10 @@ export const ordersModule = defineBoundedContext<OrdersProvides, OrdersResolved>
     commandBus.register('SyncPosOrders', c.get(ORDERS_TOKENS.SYNC_POS_ORDERS_HANDLER), {
       requiredPermission: 'orders:place',
     });
+    commandBus.register(
+      'ProcessDeliveryWebhook',
+      c.get(ORDERS_TOKENS.PROCESS_DELIVERY_WEBHOOK_HANDLER),
+    );
   },
   queries: (c, queryBus) => {
     queryBus.register('GetBranchOrders', c.get(ORDERS_TOKENS.GET_ORDERS_HANDLER), {

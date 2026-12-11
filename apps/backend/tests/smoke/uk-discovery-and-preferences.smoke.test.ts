@@ -272,6 +272,7 @@ describe('UK Cross-Brand Dish Discovery, IP Geo & Customer Preferences', () => {
     expect(regBody.countryCode).toBe('US');
     expect(regBody.currencyCode).toBe('USD');
 
+    // TODO(test-isolation): Pass search/take or clean up created brand rows so repeated runs without DB reset stay deterministic.
     const usBrands = await app.request('/api/brands?countryCode=US');
     expect(usBrands.status).toBe(200);
     const usBrandsBody = (await usBrands.json()) as {

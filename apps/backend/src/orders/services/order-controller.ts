@@ -4,8 +4,8 @@ import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
 import type { EventBus } from '@/core/application/event-bus';
 import { DomainError, type Result } from '@/core/domain/result';
+import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 import type { CartLineInput, CartStorePort } from '@/orders/application/cart-service';
-import type { DeliveryProviderPort } from '@/orders/application/delivery-provider-port';
 import type { OfflinePosOrderBatchItem } from '@/orders/application/pos-sync-command';
 import type {
   CustomerOrderSummaryDto,
@@ -13,28 +13,18 @@ import type {
   OrderStreamEventDto,
   PosOrderSummaryDto,
 } from '@/orders/application/queries';
-import type { OrderChannel, OrderPaymentMode, OrderStatus } from '@/orders/domain/order-events';
+import type {
+  OrderChannel,
+  OrderLoyaltyScope,
+  OrderPaymentMode,
+  OrderStatus,
+} from '@/orders/domain/order-events';
 import type { KdsTicketOutput } from '@/orders/domain/order-visitor';
-import type { OrderRepository } from '@/orders/infrastructure/order-repository';
-
-function mapOrderError(c: Context<AppEnv>, error: DomainError) {
-  const payload = {
-    code: error.code,
-    error: error.message,
-  };
-  if (error.statusCode === 401) return c.json(payload, 401);
-  if (error.statusCode === 403) return c.json(payload, 403);
-  if (error.statusCode === 404) return c.json(payload, 404);
-  if (error.statusCode === 409) return c.json(payload, 409);
-  return c.json(payload, 400);
-}
 
 export class OrderController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
   private readonly cartStore: CartStorePort;
-  private readonly orderRepo: OrderRepository;
-  private readonly deliveryProvider: DeliveryProviderPort;
   private readonly eventBus: EventBus;
   private readonly request: RequestContext;
 
@@ -42,16 +32,12 @@ export class OrderController {
     commandBus: CommandBus,
     queryBus: QueryBus,
     cartStore: CartStorePort,
-    orderRepo: OrderRepository,
-    deliveryProvider: DeliveryProviderPort,
     eventBus: EventBus,
     request: RequestContext,
   ) {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
     this.cartStore = cartStore;
-    this.orderRepo = orderRepo;
-    this.deliveryProvider = deliveryProvider;
     this.eventBus = eventBus;
     this.request = request;
   }
@@ -146,25 +132,65 @@ export class OrderController {
     return c.json(cart as unknown as Record<string, unknown>, 200);
   }
 
-  async previewOrder(c: Context<AppEnv>, body: Record<string, unknown>) {
-    const res = await this.commandBus.dispatch<Result<Record<string, unknown>, DomainError>>(
-      'PreviewOrder',
-      body,
-    );
-    if (!res.ok) return mapOrderError(c, res.error);
+  async previewOrder(
+    c: Context<AppEnv>,
+    body: {
+      branchId: string;
+      orderSource: OrderChannel;
+      promoCode?: string;
+      items: CartLineInput[];
+    },
+  ) {
+    const res = await this.commandBus.dispatch<
+      Result<
+        {
+          branchId: string;
+          currencyCode: string;
+          subtotal: string;
+          vatTotal: string;
+          deliveryFee: string;
+          promoDiscount: string;
+          totalAmount: string;
+          allowLoyaltyEarn: boolean;
+          allowLoyaltyRedeem: boolean;
+        },
+        DomainError
+      >
+    >('PreviewOrder', body);
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(res.value, 200);
   }
 
-  async checkoutOrder(c: Context<AppEnv>, body: Record<string, unknown>) {
+  async checkoutOrder(
+    c: Context<AppEnv>,
+    body: {
+      branchId: string;
+      orderSource: OrderChannel;
+      paymentMethod: OrderPaymentMode;
+      paymentToken?: string;
+      promoCode?: string;
+      loyaltyPointsToRedeem?: number;
+      loyaltyWalletScope?: OrderLoyaltyScope;
+      items?: CartLineInput[];
+    },
+  ) {
     const idempotencyKey = c.req.header('Idempotency-Key')?.trim();
-    const res = await this.commandBus.dispatch<Result<Record<string, unknown>, DomainError>>(
-      'CheckoutOrder',
-      {
-        ...body,
-        idempotencyKey,
-      },
-    );
-    if (!res.ok) return mapOrderError(c, res.error);
+    const res = await this.commandBus.dispatch<
+      Result<
+        {
+          orderId: string;
+          currencyCode: string;
+          status: OrderStatus;
+          totalAmount: string;
+          gatewayReference?: string;
+        },
+        DomainError
+      >
+    >('CheckoutOrder', {
+      ...body,
+      idempotencyKey,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(res.value, 201);
   }
 
@@ -210,7 +236,7 @@ export class OrderController {
       }
       return c.json(detail as unknown as Record<string, unknown>, 200);
     } catch (error) {
-      if (error instanceof DomainError) return mapOrderError(c, error);
+      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
       throw error;
     }
   }
@@ -226,14 +252,21 @@ export class OrderController {
       reason?: string;
     },
   ) {
-    const res = await this.commandBus.dispatch<Result<Record<string, unknown>, DomainError>>(
-      'TransitionOrderStatus',
-      {
-        orderId: params.id,
-        ...body,
-      },
-    );
-    if (!res.ok) return mapOrderError(c, res.error);
+    const res = await this.commandBus.dispatch<
+      Result<
+        {
+          orderId: string;
+          status: OrderStatus;
+          rowVersion: number;
+          externalDeliveryId?: string;
+        },
+        DomainError
+      >
+    >('TransitionOrderStatus', {
+      orderId: params.id,
+      ...body,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(res.value, 200);
   }
 
@@ -252,7 +285,7 @@ export class OrderController {
         );
       }
     } catch (error) {
-      if (error instanceof DomainError) return mapOrderError(c, error);
+      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
       throw error;
     }
 
@@ -369,12 +402,21 @@ export class OrderController {
         200,
       );
     } catch (error) {
-      if (error instanceof DomainError) return mapOrderError(c, error);
+      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
       throw error;
     }
   }
 
-  async placeOrder(c: Context<AppEnv>, body: Record<string, unknown>) {
+  async placeOrder(
+    c: Context<AppEnv>,
+    body: {
+      clientOrderId?: string;
+      diningTableId?: string;
+      customerId?: string;
+      orderSource: OrderChannel;
+      items: CartLineInput[];
+    },
+  ) {
     const res = await this.commandBus.dispatch<
       Result<
         {
@@ -383,10 +425,8 @@ export class OrderController {
         },
         DomainError
       >
-    >('PlacePosOrder', {
-      ...body,
-    });
-    if (!res.ok) return mapOrderError(c, res.error);
+    >('PlacePosOrder', body);
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(res.value as unknown as Record<string, unknown>, 201);
   }
 
@@ -407,7 +447,7 @@ export class OrderController {
       tipAmount: body.tipAmount,
       expectedRowVersion: body.expectedRowVersion,
     });
-    if (!res.ok) return mapOrderError(c, res.error);
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(
       {
         success: true as const,
@@ -423,12 +463,29 @@ export class OrderController {
       orders: OfflinePosOrderBatchItem[];
     },
   ) {
-    const res = await this.commandBus.dispatch<Result<Record<string, unknown>, DomainError>>(
-      'SyncPosOrders',
-      body,
+    const res = await this.commandBus.dispatch<
+      Result<
+        {
+          syncedCount: number;
+          results: readonly {
+            clientOrderId: string;
+            orderId: string;
+            status: 'SYNCED' | 'DUPLICATE_SKIPPED';
+          }[];
+        },
+        DomainError
+      >
+    >('SyncPosOrders', body);
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(
+      {
+        syncedCount: res.value.syncedCount,
+        results: res.value.results.map((r) => ({
+          ...r,
+        })),
+      },
+      200,
     );
-    if (!res.ok) return mapOrderError(c, res.error);
-    return c.json(res.value, 200);
   }
 
   async handleDeliveryWebhook(
@@ -438,59 +495,23 @@ export class OrderController {
     },
   ) {
     const rawBody = await c.req.text();
-    const parsed = await this.deliveryProvider.parseWebhook(
-      {
+    const res = await this.commandBus.dispatch<
+      Result<
+        {
+          acknowledged: true;
+          orderId: string;
+          status: OrderStatus;
+        },
+        DomainError
+      >
+    >('ProcessDeliveryWebhook', {
+      provider: params.provider,
+      headers: {
         'x-webhook-signature': c.req.header('x-webhook-signature'),
       },
       rawBody,
-    );
-    if (!parsed) {
-      return c.json(
-        {
-          code: 'INVALID_WEBHOOK',
-          error: 'Unrecognized courier payload',
-        },
-        400,
-      );
-    }
-
-    const order = await this.orderRepo.findById(parsed.orderId);
-    if (!order) {
-      return c.json(
-        {
-          code: 'ORDER_NOT_FOUND',
-          error: 'Target order not found',
-        },
-        404,
-      );
-    }
-
-    if (parsed.mappedOrderStatus && order.snapshot.status !== parsed.mappedOrderStatus) {
-      const trans = order.transitionTo(
-        parsed.mappedOrderStatus,
-        {
-          reason: `Courier ${params.provider}: ${parsed.courierEventType}`,
-          deliveryProviderCode: params.provider,
-          externalDeliveryId: parsed.externalDeliveryId,
-          providerPayloadSnapshot: parsed.rawPayload,
-        },
-        {
-          requestId: this.request.requestId,
-          actorId: this.request.actorId,
-          brandId: order.snapshot.brandId,
-        },
-      );
-      if (!trans.ok) return mapOrderError(c, trans.error);
-      await this.orderRepo.save(order);
-    }
-
-    return c.json(
-      {
-        acknowledged: true,
-        orderId: order.id,
-        status: order.snapshot.status,
-      },
-      200,
-    );
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(res.value, 200);
   }
 }

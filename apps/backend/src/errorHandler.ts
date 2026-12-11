@@ -1,5 +1,6 @@
 import type { ErrorHandler } from 'hono';
 import type { AppEnv } from '@/container';
+import { DomainError } from '@/core/domain/result';
 import { AppError } from '@/errors';
 import { AppLogger } from '@/logger';
 
@@ -9,6 +10,17 @@ export const globalErrorHandler: ErrorHandler<AppEnv> = async (err, c) => {
     log = c.var.di.get('log');
   } catch {
     log = new AppLogger(c.req.header('X-Request-Id') ?? 'unhandled-error');
+  }
+
+  if (err instanceof DomainError) {
+    log.info`Domain error caught [${err.code}]: ${err.message}`;
+    return c.json(
+      {
+        code: err.code,
+        error: err.message,
+      },
+      err.statusCode as 400 | 401 | 403 | 404 | 409 | 500,
+    );
   }
 
   let status = 500;

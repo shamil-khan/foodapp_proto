@@ -158,6 +158,33 @@ describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price S
       });
       expect(restoreRes.ok).toBe(true);
 
+      const foreignItemId = 'e0000000-0000-4000-8000-000000000004';
+      const crossTenantPriceRes = await scope.get('commandBus').dispatch<{
+        ok: boolean;
+        error?: {
+          code: string;
+        };
+      }>('UpdateMenuItemPrice', {
+        branchId: cliftonBranchId,
+        menuItemId: foreignItemId,
+        newBasePrice: 99.99,
+        expectedRowVersion: 1,
+      });
+      expect(crossTenantPriceRes.ok).toBe(false);
+      if (!crossTenantPriceRes.ok) {
+        expect(crossTenantPriceRes.error?.code).toBe('TENANT_FORBIDDEN');
+      }
+
+      const foreignBranchId = 'b0000000-0000-4000-8000-000000000004';
+      await expect(
+        scope.get('queryBus').ask('GetPricingPolicy', {
+          brandId,
+          branchId: foreignBranchId,
+        }),
+      ).rejects.toMatchObject({
+        code: 'BRANCH_NOT_FOUND',
+      });
+
       const idempStore = scope.get('idempotencyStore');
       const testKey = `cov-idemp-${randomUUID()}`;
       expect(await idempStore.acquireLock(testKey, 10)).toBe(true);

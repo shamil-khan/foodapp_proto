@@ -10,6 +10,13 @@ export class DomainError extends Error {
   }
 }
 
+export class ForbiddenTenantScopeError extends DomainError {
+  constructor(message: string, code = 'TENANT_SCOPE_VIOLATION') {
+    super(code, message, 403);
+    this.name = 'ForbiddenTenantScopeError';
+  }
+}
+
 export type Result<T, E extends DomainError = DomainError> =
   | {
       readonly ok: true;

@@ -43,6 +43,11 @@ function mapStatusToLegacyMilestone(status: OrderStatus): string {
   }
 }
 
+/**
+ * Event-sourced repository for OrderAggregate.
+ * Rehydrates state from PgEventStore mementos + event streams, enforces tenant/customer
+ * read isolation, projects read models in one transaction, and publishes events post-commit.
+ */
 export class OrderRepository extends ScopedRepository {
   private readonly uow: UnitOfWork;
   private readonly eventStore: PgEventStore;
@@ -60,7 +65,25 @@ export class OrderRepository extends ScopedRepository {
     this.eventBus = eventBus;
   }
 
-  async findById(orderId: string): Promise<OrderAggregate | null> {
+  private assertAggregateAccess(state: OrderAggregateState): void {
+    if (this.request.actorSource === 'SYSTEM_CRON') return;
+    if (this.request.actorSource === 'CUSTOMER') {
+      this.resolveUserScope(state.customerId ?? '');
+      return;
+    }
+    this.resolveBranchScope(state.branchId);
+  }
+
+  /**
+   * Loads an OrderAggregate by replaying its event stream from the latest memento,
+   * unless `options.bypassTenantScope` is explicitly set (e.g., HMAC-authenticated webhooks).
+   */
+  async findById(
+    orderId: string,
+    options: {
+      readonly bypassTenantScope?: boolean;
+    } = {},
+  ): Promise<OrderAggregate | null> {
     const { events, memento } = await this.eventStore.loadStream<OrderAggregateState>(orderId);
     if (!memento && events.length === 0) {
       return null;
@@ -68,6 +91,10 @@ export class OrderRepository extends ScopedRepository {
 
     const agg = OrderAggregate.empty(orderId);
     agg.loadFromHistory(events, memento);
+
+    if (!options.bypassTenantScope) {
+      this.assertAggregateAccess(agg.snapshot);
+    }
     return agg;
   }
 
@@ -75,6 +102,8 @@ export class OrderRepository extends ScopedRepository {
     branchId: string,
     idempotencyKey: string,
   ): Promise<string | null> {
+    this.resolveBranchScope(branchId);
+
     const oCols = OrderTable.cols;
     const q = sqlSelect(OrderTable)
       .select([

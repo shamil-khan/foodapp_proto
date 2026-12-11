@@ -1,12 +1,7 @@
 import type { RequestContext } from '@/core/application/authorization';
-import { DomainError } from '@/core/domain/result';
+import { ForbiddenTenantScopeError } from '@/core/domain/result';
 
-export class ForbiddenTenantScopeError extends DomainError {
-  constructor(message: string) {
-    super('TENANT_SCOPE_VIOLATION', message, 403);
-    this.name = 'ForbiddenTenantScopeError';
-  }
-}
+export { ForbiddenTenantScopeError };
 
 export interface TenantScopeFilter {
   readonly unrestricted: boolean;
@@ -38,6 +33,7 @@ export class ScopedRepository {
       ) {
         throw new ForbiddenTenantScopeError(
           'Elevated platform session is not scoped to target branch.',
+          'BRANCH_FORBIDDEN',
         );
       }
       return {
@@ -53,6 +49,7 @@ export class ScopedRepository {
       if (requestedBranchId && requestedBranchId !== this.request.branchId) {
         throw new ForbiddenTenantScopeError(
           `Cross-branch access denied: active branch is ${this.request.branchId}.`,
+          'BRANCH_FORBIDDEN',
         );
       }
       return {

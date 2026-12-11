@@ -3,6 +3,7 @@ import { CUSTOMER_PERMISSIONS, pgPool, redisClient, SYSTEM_ROLE_DEFINITIONS } fr
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { rootContainer } from '@/container';
 import { AppLogger } from '@/logger';
+import { signDeliveryWebhookPayload } from '@/orders/infrastructure/mocks/simulated-courier';
 
 describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot Audit', () => {
   const brandId = 'a0000000-0000-4000-8000-000000000003';
@@ -19,7 +20,7 @@ describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot A
     if (redisClient.isOpen) await redisClient.quit();
   });
 
-  it('normalizes courier delivery webhook into COMPLETED status and rejects invalid transition jumps', async () => {
+  it('normalizes signed courier delivery webhook into COMPLETED status and rejects unsigned/invalid transitions', async () => {
     const customerScope = rootContainer.createScope({
       request: {
         requestId: randomUUID(),
@@ -97,9 +98,17 @@ describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot A
         eventType: 'DELIVERED',
         courierName: 'Stuart Courier',
       };
-      const parsed = await branchScope
-        .get('deliveryProvider')
-        .parseWebhook({}, JSON.stringify(webhookBody));
+      const rawBody = JSON.stringify(webhookBody);
+
+      const unsigned = await branchScope.get('deliveryProvider').parseWebhook({}, rawBody);
+      expect(unsigned).toBeNull();
+
+      const parsed = await branchScope.get('deliveryProvider').parseWebhook(
+        {
+          'x-webhook-signature': signDeliveryWebhookPayload(rawBody),
+        },
+        rawBody,
+      );
       expect(parsed?.mappedOrderStatus).toBe('COMPLETED');
 
       const finalTr = await branchBus.dispatch<{

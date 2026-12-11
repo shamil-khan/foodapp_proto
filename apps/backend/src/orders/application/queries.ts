@@ -158,6 +158,35 @@ export interface GetOrderByIdQuery extends Query<OrderDetailDto | null> {
   readonly orderId: string;
 }
 
+function assertOrderReadAccess(params: {
+  readonly request: RequestContext;
+  readonly authz: AuthorizationPolicy;
+  readonly order: {
+    readonly branchId: string;
+    readonly customerId: string | null;
+  };
+}): void {
+  if (params.request.actorSource === 'ANONYMOUS') {
+    throw new DomainError('UNAUTHORIZED', 'Authentication required.', 401);
+  }
+  if (params.request.actorSource === 'CUSTOMER') {
+    if (params.order.customerId !== params.request.actorId) {
+      throw new DomainError('FORBIDDEN', 'Order does not belong to current customer.', 403);
+    }
+    return;
+  }
+  if (params.request.actorSource === 'POS_STAFF') {
+    const access = params.authz.assertBranchAccess(params.order.branchId, 'orders:read');
+    if (!access.ok) {
+      throw new DomainError(access.error.code, access.error.message, 403);
+    }
+    return;
+  }
+  if (params.request.actorSource === 'PLATFORM_STAFF' && !params.authz.isPlatformAdmin()) {
+    throw new DomainError('FORBIDDEN', 'Order access denied.', 403);
+  }
+}
+
 export class GetOrderByIdHandler implements QueryHandler<GetOrderByIdQuery, OrderDetailDto | null> {
   private readonly readRepo: ReadRepository;
   private readonly authz: AuthorizationPolicy;
@@ -175,21 +204,11 @@ export class GetOrderByIdHandler implements QueryHandler<GetOrderByIdQuery, Orde
     const order = await this.readRepo.findOne(oQ);
     if (!order) return null;
 
-    if (this.request.actorSource === 'ANONYMOUS') {
-      throw new DomainError('UNAUTHORIZED', 'Authentication required.', 401);
-    }
-    if (this.request.actorSource === 'CUSTOMER') {
-      if (order.customerId !== this.request.actorId) {
-        throw new DomainError('FORBIDDEN', 'Order does not belong to current customer.', 403);
-      }
-    } else if (this.request.actorSource === 'POS_STAFF') {
-      const access = this.authz.assertBranchAccess(order.branchId, 'orders:read');
-      if (!access.ok) {
-        throw new DomainError(access.error.code, access.error.message, 403);
-      }
-    } else if (this.request.actorSource === 'PLATFORM_STAFF' && !this.authz.isPlatformAdmin()) {
-      throw new DomainError('FORBIDDEN', 'Order access denied.', 403);
-    }
+    assertOrderReadAccess({
+      request: this.request,
+      authz: this.authz,
+      order,
+    });
 
     const liCols = OrderLineItemTable.cols;
     const liQ = sqlSelect(OrderLineItemTable)
@@ -248,12 +267,37 @@ export class GetOrderEventsSinceHandler
   implements QueryHandler<GetOrderEventsSinceQuery, OrderStreamEventDto[]>
 {
   private readonly readRepo: ReadRepository;
+  private readonly authz: AuthorizationPolicy;
+  private readonly request: RequestContext;
 
-  constructor(readRepo: ReadRepository) {
+  constructor(readRepo: ReadRepository, authz: AuthorizationPolicy, request: RequestContext) {
     this.readRepo = readRepo;
+    this.authz = authz;
+    this.request = request;
   }
 
   async execute(query: GetOrderEventsSinceQuery): Promise<OrderStreamEventDto[]> {
+    const oCols = OrderTable.cols;
+    const order = await this.readRepo.findOne(
+      sqlSelect(OrderTable)
+        .select([
+          oCols.branchId,
+          oCols.customerId,
+        ])
+        .whereEq(oCols.id, query.orderId)
+        .activeOnly()
+        .compile(),
+    );
+    if (!order) {
+      throw new DomainError('ORDER_NOT_FOUND', 'Order not found.', 404);
+    }
+
+    assertOrderReadAccess({
+      request: this.request,
+      authz: this.authz,
+      order,
+    });
+
     const eCols = DomainEventStoreTable.cols;
     const q = sqlSelect(DomainEventStoreTable)
       .select([
@@ -302,12 +346,19 @@ export class ListCustomerOrdersHandler
   implements QueryHandler<ListCustomerOrdersQuery, CustomerOrderSummaryDto[]>
 {
   private readonly readRepo: ReadRepository;
+  private readonly authz: AuthorizationPolicy;
 
-  constructor(readRepo: ReadRepository) {
+  constructor(readRepo: ReadRepository, authz: AuthorizationPolicy) {
     this.readRepo = readRepo;
+    this.authz = authz;
   }
 
   async execute(query: ListCustomerOrdersQuery): Promise<CustomerOrderSummaryDto[]> {
+    const access = this.authz.assertUserAccess(query.customerId, 'storefront:orders:read');
+    if (!access.ok) {
+      throw new DomainError(access.error.code, access.error.message, 403);
+    }
+
     const oCols = OrderTable.cols;
     const rows = await this.readRepo.findMany(
       sqlSelect(OrderTable)

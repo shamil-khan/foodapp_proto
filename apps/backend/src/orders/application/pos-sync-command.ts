@@ -3,7 +3,6 @@ import {
   BrandBranchTable,
   BrandTable,
   CategoryTable,
-  ItemModifierTable,
   type KdsRoutingTarget,
   MenuItemTable,
   sqlSelect,
@@ -14,6 +13,7 @@ import type { AuthorizationPolicy, RequestContext } from '@/core/application/aut
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 import type { CartLineInput } from '@/orders/application/cart-service';
+import { resolveItemModifiers } from '@/orders/application/order-pricing-helpers';
 import { type HydratedCartLineInput, OrderAggregate } from '@/orders/domain/order-aggregate';
 import type {
   OrderChannel,
@@ -49,6 +49,10 @@ export interface SyncPosOrdersCommand
   readonly orders: readonly OfflinePosOrderBatchItem[];
 }
 
+/**
+ * Batch-syncs offline POS terminal receipts (max 50 per batch) with branch-scoped
+ * clientOrderId deduplication and strict menu item & modifier validation.
+ */
 export class SyncPosOrdersHandler
   implements
     CommandHandler<
@@ -86,7 +90,6 @@ export class SyncPosOrdersHandler
   ): Promise<Result<HydratedCartLineInput[]>> {
     const mCols = MenuItemTable.cols;
     const cCols = CategoryTable.cols;
-    const modCols = ItemModifierTable.cols;
     const out: HydratedCartLineInput[] = [];
 
     for (const item of items) {
@@ -112,30 +115,8 @@ export class SyncPosOrdersHandler
         );
       }
 
-      const mods: {
-        modifierId: string;
-        name: string;
-        extraPrice: Decimal;
-      }[] = [];
-      if (item.modifierIds && item.modifierIds.length > 0) {
-        const modQ = sqlSelect(ItemModifierTable)
-          .select([
-            modCols.id,
-            modCols.name,
-            modCols.extraPrice,
-          ])
-          .whereIn(modCols.id, item.modifierIds)
-          .activeOnly()
-          .compile();
-        const modRows = await this.uow.queryMany(modQ);
-        for (const m of modRows) {
-          mods.push({
-            modifierId: m.id,
-            name: m.name,
-            extraPrice: new Decimal(m.extraPrice),
-          });
-        }
-      }
+      const modsRes = await resolveItemModifiers(this.uow, item.menuItemId, item.modifierIds);
+      if (!modsRes.ok) return modsRes;
 
       out.push({
         lineId: crypto.randomUUID(),
@@ -146,7 +127,7 @@ export class SyncPosOrdersHandler
         vatRatePercent: new Decimal(mRow.vatRate),
         allergenFlags: mRow.allergenFlags ?? [],
         kdsTarget: mRow.kdsTarget as KdsRoutingTarget,
-        modifiers: mods,
+        modifiers: modsRes.value,
       });
     }
 
@@ -227,7 +208,6 @@ export class SyncPosOrdersHandler
     }[] = [];
 
     for (const item of cmd.orders) {
-      // Idempotent deduplication per branch + offline clientOrderId
       const existingOrderId = await this.orderRepo.findByBranchIdempotencyKey(
         branchId,
         item.clientOrderId,

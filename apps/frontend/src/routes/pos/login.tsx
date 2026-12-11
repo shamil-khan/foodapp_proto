@@ -1,7 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { Lock } from 'lucide-react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { PosLoginBody } from '@/api/models.generated';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -15,13 +17,36 @@ export const Route = createFileRoute('/pos/login')({
 
 function PosLoginPage() {
   const navigate = useNavigate();
-  const existingLock = authStore.getTerminalLock();
+  const existingLock = useSyncExternalStore(authStore.subscribe, authStore.getTerminalLock);
+  const lastPos = useSyncExternalStore(authStore.subscribe, authStore.getLastPosContext);
 
-  const [brandHandle, setBrandHandle] = useState(existingLock?.brandHandle ?? 'pizza-hut');
-  const [identifier, setIdentifier] = useState('tom');
-  const [password, setPassword] = useState('Password123!');
-  const [branchId, setBranchId] = useState(existingLock?.branchId ?? '');
-  const [mode, setMode] = useState<TerminalMode>(existingLock?.mode ?? TerminalMode.POS);
+  const rememberedHandle = existingLock?.brandHandle ?? lastPos?.brandHandle ?? '';
+  const rememberedBranchId = existingLock?.branchId ?? lastPos?.branchId ?? '';
+  const rememberedMode = existingLock?.mode ?? lastPos?.mode ?? TerminalMode.POS;
+  const knownBranchCount = existingLock?.branchCount ?? lastPos?.branchCount;
+
+  const [brandHandle, setBrandHandle] = useState(rememberedHandle);
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [branchId, setBranchId] = useState(rememberedBranchId);
+  const [mode, setMode] = useState<TerminalMode>(rememberedMode);
+
+  useEffect(() => {
+    if (rememberedHandle) {
+      setBrandHandle(rememberedHandle);
+    }
+    if (rememberedBranchId) {
+      setBranchId(rememberedBranchId);
+    }
+    setMode(rememberedMode);
+  }, [
+    rememberedHandle,
+    rememberedBranchId,
+    rememberedMode,
+  ]);
+
+  const showBranchInput =
+    !existingLock?.isLocked && (knownBranchCount === undefined || knownBranchCount > 1);
 
   const loginMutation = useMutation({
     mutationFn: async (body: PosLoginBody) => {
@@ -35,6 +60,8 @@ function PosLoginPage() {
     },
     onSuccess: async (data) => {
       const s = data.staff;
+      const branchCount = s.assignedBranches?.length ?? 1;
+
       await authStore.setSession({
         token: data.token,
         actorSource: ActorSource.POS_STAFF,
@@ -55,6 +82,7 @@ function PosLoginPage() {
         brandId: s.brandId,
         branchId: s.activeBranchId,
         brandHandle: s.brandHandle,
+        branchCount,
         mode,
       });
 
@@ -66,18 +94,24 @@ function PosLoginPage() {
 
       await navigate({
         to: '/pos',
+        replace: true,
       });
     },
   });
 
   const handleLogin = () => {
     const cleanId = identifier.trim();
+    const effectiveBranchId =
+      knownBranchCount !== undefined && knownBranchCount <= 1
+        ? rememberedBranchId || undefined
+        : branchId.trim() || undefined;
+
     loginMutation.mutate({
       brandHandle: brandHandle.trim().toLowerCase(),
       identifier: cleanId,
       email: cleanId.includes('@') ? cleanId : undefined,
       password,
-      branchId: branchId.trim() || undefined,
+      branchId: effectiveBranchId,
     });
   };
 
@@ -85,38 +119,49 @@ function PosLoginPage() {
     <main className='mx-auto flex min-h-dvh max-w-md flex-col justify-center p-6'>
       <Card>
         <CardHeader>
-          <CardTitle>POS & Brand Operations Sign In</CardTitle>
+          <div className='flex items-center justify-between gap-2'>
+            <CardTitle>POS &amp; Brand Operations Sign In</CardTitle>
+            {existingLock?.isLocked && (
+              <Badge variant='secondary' className='gap-1'>
+                <Lock className='size-3' />
+                Locked
+              </Badge>
+            )}
+          </div>
           <CardDescription>
-            Sign in with your brand handle and staff username or email to unlock this terminal.
+            {existingLock?.isLocked
+              ? `Terminal bound to @${existingLock.brandHandle}. Enter staff credentials to start a shift.`
+              : 'Sign in with your brand handle and staff username or email to unlock this terminal.'}
           </CardDescription>
         </CardHeader>
         <CardContent className='space-y-4'>
           <div className='space-y-1.5'>
-            <label className='text-xs font-medium' htmlFor='pos-brand'>
+            <label className='font-medium text-xs' htmlFor='pos-brand'>
               Brand Handle
             </label>
             <Input
               id='pos-brand'
               value={brandHandle}
+              readOnly={Boolean(existingLock?.isLocked)}
               onChange={(e) => setBrandHandle(e.target.value)}
-              placeholder='pizza-hut'
+              placeholder='your-brand-handle'
             />
           </div>
 
           <div className='space-y-1.5'>
-            <label className='text-xs font-medium' htmlFor='pos-identifier'>
+            <label className='font-medium text-xs' htmlFor='pos-identifier'>
               Staff Username or Email
             </label>
             <Input
               id='pos-identifier'
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder='tom or tom@pizza-hut.com'
+              placeholder='username or staff@brand.com'
             />
           </div>
 
           <div className='space-y-1.5'>
-            <label className='text-xs font-medium' htmlFor='pos-password'>
+            <label className='font-medium text-xs' htmlFor='pos-password'>
               Password
             </label>
             <Input
@@ -124,23 +169,26 @@ function PosLoginPage() {
               type='password'
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              placeholder='••••••••'
             />
           </div>
 
-          <div className='space-y-1.5'>
-            <label className='text-xs font-medium' htmlFor='pos-branch-id'>
-              Branch UUID (optional — defaults to primary)
-            </label>
-            <Input
-              id='pos-branch-id'
-              value={branchId}
-              onChange={(e) => setBranchId(e.target.value)}
-              placeholder='Leave blank for primary branch'
-            />
-          </div>
+          {showBranchInput && (
+            <div className='space-y-1.5'>
+              <label className='font-medium text-xs' htmlFor='pos-branch-id'>
+                Branch UUID (optional — defaults to primary)
+              </label>
+              <Input
+                id='pos-branch-id'
+                value={branchId}
+                onChange={(e) => setBranchId(e.target.value)}
+                placeholder='Leave blank for primary branch'
+              />
+            </div>
+          )}
 
           <div className='space-y-1.5'>
-            <span className='text-xs font-medium'>Terminal Station Mode</span>
+            <span className='font-medium text-xs'>Terminal Station Mode</span>
             <div className='flex gap-2'>
               {(
                 [
@@ -161,7 +209,7 @@ function PosLoginPage() {
           </div>
 
           {loginMutation.isError && (
-            <p className='text-xs text-destructive'>{loginMutation.error.message}</p>
+            <p className='text-destructive text-xs'>{loginMutation.error.message}</p>
           )}
 
           <Button
@@ -173,14 +221,16 @@ function PosLoginPage() {
             {loginMutation.isPending ? 'Signing in...' : 'Start Shift & Lock Terminal'}
           </Button>
 
-          <div className='flex justify-between pt-1 text-xs text-muted-foreground'>
-            <Link to='/register-brand' className='underline'>
-              Register New Brand
-            </Link>
-            <Link to='/' className='underline'>
-              Customer Storefront
-            </Link>
-          </div>
+          {!existingLock?.isLocked && (
+            <div className='flex justify-between pt-1 text-muted-foreground text-xs'>
+              <Link to='/register-brand' className='underline'>
+                Register New Brand
+              </Link>
+              <Link to='/' className='underline'>
+                Customer Storefront
+              </Link>
+            </div>
+          )}
         </CardContent>
       </Card>
     </main>

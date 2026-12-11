@@ -8,6 +8,10 @@ import {
   type redisClient,
   sqlSelect,
 } from '@foodapp/db';
+import {
+  computeEffectiveItemPrice,
+  isItemVisibleInBranchMenu,
+} from '@/catalog/domain/catalog-entities';
 import type { CompiledMenuSnapshot } from '@/catalog/domain/menu-snapshot-builder';
 import type { CatalogRepository } from '@/catalog/infrastructure/catalog-repository';
 import type { Query, QueryHandler } from '@/core/application/cqrs';
@@ -299,23 +303,6 @@ export class DiscoverDishesHandler
     };
   }
 
-  private isItemVisibleAtBranch(params: {
-    branchId: string;
-    menuSelectionMode: string;
-    itemBranchId: string | null;
-    override?: {
-      isIncluded: boolean;
-      isAvailable: boolean;
-    };
-  }): boolean {
-    if (params.itemBranchId !== null && params.itemBranchId !== params.branchId) return false;
-    if (params.override && !params.override.isAvailable) return false;
-    if (params.menuSelectionMode === 'SELECTED_ITEMS_ONLY') {
-      return params.itemBranchId === params.branchId || Boolean(params.override?.isIncluded);
-    }
-    return params.override ? params.override.isIncluded : true;
-  }
-
   private matchesSearchAndTag(params: {
     cleanQ: string;
     cleanTag: string | null;
@@ -352,7 +339,7 @@ export class DiscoverDishesHandler
 
       const ov = graph.overrideMap.get(`${branch.id}:${item.id}`);
       if (
-        !this.isItemVisibleAtBranch({
+        !isItemVisibleInBranchMenu({
           branchId: branch.id,
           menuSelectionMode: branch.menuSelectionMode,
           itemBranchId: item.branchId,
@@ -382,8 +369,7 @@ export class DiscoverDishesHandler
       }
 
       const basePrice = Number.parseFloat(item.basePrice);
-      const effectivePrice =
-        ov && ov.priceOverride !== null ? Number.parseFloat(ov.priceOverride) : basePrice;
+      const effectivePrice = computeEffectiveItemPrice(basePrice, ov?.priceOverride);
 
       items.push({
         id: item.id,

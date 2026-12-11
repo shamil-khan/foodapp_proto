@@ -1,16 +1,8 @@
 import * as crypto from 'node:crypto';
-import {
-  CatalogBranchProjectionTable,
-  CategoryTable,
-  type DbExecutor,
-  MenuSnapshotTable,
-  PricingPolicyTable,
-  ProcessedEventTable,
-  sqlInsert,
-  type UnitOfWork,
-} from '@foodapp/db';
-import { MenuSnapshotBuilder } from '@/catalog/domain/menu-snapshot-builder';
+import { type DbExecutor, ProcessedEventTable, sqlInsert, type UnitOfWork } from '@foodapp/db';
+import type { CatalogRepository } from '@/catalog/infrastructure/catalog-repository';
 import type { EventBus } from '@/core/application/event-bus';
+import type { DomainEvent } from '@/core/domain/domain-event';
 import { AppLogger } from '@/logger';
 
 interface BrandRegisteredCatalogPayload {
@@ -30,25 +22,33 @@ interface CompensationCatalogPayload {
   readonly branchId: string;
 }
 
+function consumerScopedEventId(eventId: string, consumerName: string): string {
+  const hex = crypto.createHash('sha256').update(`${eventId}:${consumerName}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 /**
- * Listens to `BrandRegistered` to initialize the brand's default `PricingPolicy` and
- * `CatalogBranchProjection` inside `catalog`, and hard-deletes them if onboarding compensates.
+ * Coordinates Catalog bounded-context initialization when a new Brand registers,
+ * delegating all persistence and compensating deletes to CatalogRepository.
  */
 export class BrandCatalogOnboardingHandler {
   private readonly log = new AppLogger('catalog-brand-onboarding');
   private readonly uow: UnitOfWork;
+  private readonly catalogRepo: CatalogRepository;
   private readonly eventBus: EventBus;
 
-  constructor(uow: UnitOfWork, eventBus: EventBus) {
+  constructor(uow: UnitOfWork, catalogRepo: CatalogRepository, eventBus: EventBus) {
     this.uow = uow;
+    this.catalogRepo = catalogRepo;
     this.eventBus = eventBus;
   }
 
   private async claimEventOnce(eventId: string, tx: DbExecutor): Promise<boolean> {
     const pCols = ProcessedEventTable.cols;
+    const scopedId = consumerScopedEventId(eventId, 'BrandCatalogOnboardingHandler');
     const ins = sqlInsert(ProcessedEventTable)
       .values({
-        eventId,
+        eventId: scopedId,
         consumerName: 'BrandCatalogOnboardingHandler',
       })
       .onConflictDoNothing([
@@ -63,99 +63,19 @@ export class BrandCatalogOnboardingHandler {
     return Boolean(row);
   }
 
-  private async purgeCatalogRecords(brandId: string, branchId: string): Promise<void> {
-    await this.uow.transaction(async (tx) => {
-      await tx.executeRaw(`DELETE FROM "MenuSnapshot" WHERE "branchId" = $1`, [
-        branchId,
-      ]);
-      await tx.executeRaw(`DELETE FROM "CatalogBranchProjection" WHERE "branchId" = $1`, [
-        branchId,
-      ]);
-      await tx.executeRaw(`DELETE FROM "Category" WHERE "brandId" = $1`, [
-        brandId,
-      ]);
-      await tx.executeRaw(`DELETE FROM "PricingPolicy" WHERE "brandId" = $1`, [
-        brandId,
-      ]);
-    });
-  }
-
   public register(eventBus: EventBus): void {
-    eventBus.subscribe('BrandRegistered', async (event) => {
-      const p = event.payload as unknown as BrandRegisteredCatalogPayload;
+    eventBus.subscribe('BrandRegistered', async (rawEvent) => {
+      const event = rawEvent as DomainEvent<BrandRegisteredCatalogPayload>;
+      const p = event.payload;
 
       let committed = false;
       try {
         committed = await this.uow.transaction(async (tx) => {
           if (!(await this.claimEventOnce(event.eventId, tx))) return false;
-
-          await tx.execute(
-            sqlInsert(PricingPolicyTable)
-              .values({
-                brandId: p.brandId,
-                branchId: null,
-                menuPricingMode: p.isMultiBranchEnterprise ? 'THRESHOLD_HYBRID' : 'BRANCH_DIRECT',
-                maxDirectPriceDeltaPercent: p.isMultiBranchEnterprise ? '10.00' : '25.00',
-                allowBranchLocalItems: true,
-                createdBy: event.metadata.actorId,
-                updatedBy: event.metadata.actorId,
-              })
-              .compile(),
-          );
-
-          await tx.execute(
-            sqlInsert(CatalogBranchProjectionTable)
-              .values({
-                branchId: p.branchId,
-                brandId: p.brandId,
-                brandName: p.brandName,
-                countryCode: p.countryCode,
-                currencyCode: p.currencyCode,
-                branchName: p.branchName,
-                postcodeSector: p.postcodeSector,
-                menuSelectionMode: 'ALL_BRAND_ITEMS',
-                createdBy: event.metadata.actorId,
-                updatedBy: event.metadata.actorId,
-              })
-              .compile(),
-          );
-
-          await tx.execute(
-            sqlInsert(CategoryTable)
-              .values({
-                brandId: p.brandId,
-                name: 'Main Menu',
-                sortWeight: 1,
-                createdBy: event.metadata.actorId,
-                updatedBy: event.metadata.actorId,
-              })
-              .compile(),
-          );
-
-          const initialSnap = new MenuSnapshotBuilder()
-            .setBranchContext({
-              brandId: p.brandId,
-              branchId: p.branchId,
-              brandName: p.brandName,
-              countryCode: p.countryCode,
-              currencyCode: p.currencyCode,
-              branchName: p.branchName,
-              postcodeSector: p.postcodeSector,
-            })
-            .build();
-
-          await tx.execute(
-            sqlInsert(MenuSnapshotTable)
-              .values({
-                branchId: p.branchId,
-                versionHash: initialSnap.versionHash,
-                serializedMenu: initialSnap as unknown as Record<string, unknown>,
-                createdBy: event.metadata.actorId,
-                updatedBy: event.metadata.actorId,
-              })
-              .compile(),
-          );
-
+          await this.catalogRepo.initializeBrandCatalogInTx(tx, {
+            ...p,
+            actorId: event.metadata.actorId,
+          });
           return true;
         });
       } catch (error) {
@@ -201,10 +121,12 @@ export class BrandCatalogOnboardingHandler {
       this.log.info`Initialized PricingPolicy, Main Menu Category & Snapshot for ${p.brandId}`;
     });
 
-    eventBus.subscribe('BrandOnboardingCompensationRequested', async (event) => {
-      const p = event.payload as unknown as CompensationCatalogPayload;
-      await this.purgeCatalogRecords(p.brandId, p.branchId);
-      this.log.info`Purged uncommitted Catalog records for failed brand ${p.brandId}`;
+    eventBus.subscribe('BrandOnboardingCompensationRequested', async (rawEvent) => {
+      const event = rawEvent as DomainEvent<CompensationCatalogPayload>;
+      await this.uow.transaction((tx) =>
+        this.catalogRepo.purgeBrandCatalogInTx(tx, event.payload.brandId, event.payload.branchId),
+      );
+      this.log.info`Purged uncommitted Catalog records for failed brand ${event.payload.brandId}`;
     });
   }
 }

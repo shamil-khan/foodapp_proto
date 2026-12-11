@@ -1,5 +1,7 @@
 import { type Hook, z } from '@hono/zod-openapi';
+import type { Context } from 'hono';
 import type { AppEnv } from '@/container';
+import type { DomainError } from '@/core/domain/result';
 import { AppLogger } from '@/logger';
 
 const SUPPORTED_CURRENCIES = new Set(Intl.supportedValuesOf('currency'));
@@ -89,6 +91,22 @@ export const PaginationQuerySchema = z.object({
       example: 20,
     }),
 });
+
+/**
+ * Maps a typed DomainError `Result` failure to the standard OpenAPI error status union
+ * (`400 | 401 | 403 | 404 | 409`) declared across all OpenAPIHono route definitions.
+ */
+export function mapDomainErrorToHttp(c: Context<AppEnv>, error: DomainError) {
+  const payload = {
+    code: error.code,
+    error: error.message,
+  };
+  if (error.statusCode === 401) return c.json(payload, 401);
+  if (error.statusCode === 403) return c.json(payload, 403);
+  if (error.statusCode === 404) return c.json(payload, 404);
+  if (error.statusCode === 409) return c.json(payload, 409);
+  return c.json(payload, 400);
+}
 
 /**
  * Global OpenAPIHono `defaultHook` intercepting Zod validation errors before controllers execute.

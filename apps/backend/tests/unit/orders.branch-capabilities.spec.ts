@@ -63,8 +63,6 @@ describe('OrderController.listOrders — Active Branch Resolution', () => {
       } as never,
       {} as never,
       {} as never,
-      {} as never,
-      {} as never,
       {
         requestId: 'req-list-1',
         actorId: 'staff-1',

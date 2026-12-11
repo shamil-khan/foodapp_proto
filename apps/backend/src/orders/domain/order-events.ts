@@ -131,6 +131,21 @@ export interface LoyaltyHoldRequestedPayload {
   readonly allowLoyaltyRedeem: boolean;
 }
 
+export interface LoyaltyHoldConfirmedPayload {
+  readonly orderId: string;
+  readonly userId: string;
+  readonly pointsHeld: number;
+  readonly discount: string;
+  readonly issuerScope: OrderLoyaltyScope;
+}
+
+export interface LoyaltyHoldFailedPayload {
+  readonly orderId: string;
+  readonly userId: string;
+  readonly code: string;
+  readonly reason: string;
+}
+
 export interface OrderSettlementFinancialsRequestedPayload {
   readonly orderId: string;
   readonly branchId: string;
@@ -155,3 +170,7 @@ export type OrderSettledEvent = DomainEvent<OrderSettledPayload>;
 export type OrderCancelledOrRejectedEvent = DomainEvent<OrderCancelledOrRejectedPayload>;
 
 export type KitchenTicketRequestedEvent = DomainEvent<KitchenTicketRequestedPayload>;
+
+export type LoyaltyHoldConfirmedEvent = DomainEvent<LoyaltyHoldConfirmedPayload>;
+
+export type LoyaltyHoldFailedEvent = DomainEvent<LoyaltyHoldFailedPayload>;

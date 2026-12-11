@@ -1,5 +1,5 @@
 import * as crypto from 'node:crypto';
-import type { UnitOfWork } from '@foodapp/db';
+import { type DbExecutor, ProcessedEventTable, sqlInsert, type UnitOfWork } from '@foodapp/db';
 import type { EventBus } from '@/core/application/event-bus';
 import type { PgSagaRepository } from '@/core/infrastructure/pg-saga-repository';
 import { AppLogger } from '@/logger';
@@ -17,8 +17,18 @@ interface OrderSettlementSagaState extends Record<string, unknown> {
   billingRequested: boolean;
 }
 
+function consumerScopedEventId(eventId: string, consumerName: string): string {
+  const hex = crypto.createHash('sha256').update(`${eventId}:${consumerName}`).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
+/**
+ * Coordinates post-settlement double-entry billing requests (`OrderSettlementFinancialsRequested`)
+ * and customer push notifications (`OrderTransitioned`), deduplicating events atomically.
+ */
 export class OrderSettlementSaga {
   private static readonly SAGA_TYPE = 'OrderBillingSettlementSaga';
+  private static readonly CONSUMER_NAME = 'OrderSettlementSaga';
   private readonly log = new AppLogger('order-saga');
   private readonly uow: UnitOfWork;
   private readonly eventBus: EventBus;
@@ -37,6 +47,26 @@ export class OrderSettlementSaga {
     this.notifier = notifier;
   }
 
+  private async claimEventOnce(eventId: string, tx: DbExecutor): Promise<boolean> {
+    const pCols = ProcessedEventTable.cols;
+    const scopedId = consumerScopedEventId(eventId, OrderSettlementSaga.CONSUMER_NAME);
+    const ins = sqlInsert(ProcessedEventTable)
+      .values({
+        eventId: scopedId,
+        consumerName: OrderSettlementSaga.CONSUMER_NAME,
+      })
+      .onConflictDoNothing([
+        pCols.eventId,
+      ])
+      .returning([
+        pCols.eventId,
+      ])
+      .compile();
+
+    const row = await tx.queryOne(ins);
+    return Boolean(row);
+  }
+
   public register(eventBus: EventBus): void {
     eventBus.subscribe('OrderSettled', async (event) => {
       await this.onOrderSettled(event as unknown as OrderSettledEvent);
@@ -49,8 +79,12 @@ export class OrderSettlementSaga {
 
   private async onOrderSettled(event: OrderSettledEvent): Promise<void> {
     const actorId = event.metadata.actorId;
-    const saga = await this.uow.transaction((tx) =>
-      this.sagaRepo.findOrCreate<OrderSettlementSagaState>(
+    const claimedSaga = await this.uow.transaction(async (tx) => {
+      if (!(await this.claimEventOnce(event.eventId, tx))) {
+        return null;
+      }
+
+      const saga = await this.sagaRepo.findOrCreate<OrderSettlementSagaState>(
         OrderSettlementSaga.SAGA_TYPE,
         event.payload.orderId,
         'REQUEST_DOUBLE_ENTRY_BILLING',
@@ -62,13 +96,31 @@ export class OrderSettlementSaga {
         },
         actorId,
         tx,
-      ),
-    );
+      );
 
-    if (saga.status === 'COMPLETED') return;
+      if (saga.status === 'COMPLETED' || saga.statePayload.billingRequested) {
+        return null;
+      }
+
+      const advanced = await this.sagaRepo.advanceStep(
+        saga.id,
+        saga.rowVersion,
+        'COMPLETED',
+        'COMPLETED',
+        {
+          ...saga.statePayload,
+          billingRequested: true,
+        },
+        actorId,
+        null,
+        tx,
+      );
+      return advanced ? saga : null;
+    });
+
+    if (!claimedSaga) return;
 
     try {
-      // Publish double-entry billing request before advancing Saga step to COMPLETED
       await this.eventBus.publish([
         {
           eventId: crypto.randomUUID(),
@@ -94,31 +146,15 @@ export class OrderSettlementSaga {
           metadata: event.metadata,
         },
       ]);
-
-      await this.uow.transaction((tx) =>
-        this.sagaRepo.advanceStep(
-          saga.id,
-          saga.rowVersion,
-          'COMPLETED',
-          'COMPLETED',
-          {
-            ...saga.statePayload,
-            billingRequested: true,
-          },
-          actorId,
-          null,
-          tx,
-        ),
-      );
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Unknown billing saga error';
       await this.uow.transaction((tx) =>
         this.sagaRepo.advanceStep(
-          saga.id,
-          saga.rowVersion,
+          claimedSaga.id,
+          claimedSaga.rowVersion + 1,
           'BILLING_REQUEST_FAILED',
           'FAILED',
-          saga.statePayload,
+          claimedSaga.statePayload,
           actorId,
           message,
           tx,
@@ -131,6 +167,9 @@ export class OrderSettlementSaga {
 
   private async onOrderTransitioned(event: OrderTransitionedEvent): Promise<void> {
     if (!event.payload.customerId) return;
+
+    const claimed = await this.uow.transaction((tx) => this.claimEventOnce(event.eventId, tx));
+    if (!claimed) return;
 
     await this.notifier.notifyCustomerOrderStatus({
       userId: event.payload.customerId,

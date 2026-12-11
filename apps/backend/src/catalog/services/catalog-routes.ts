@@ -8,6 +8,7 @@ import {
   upsertBranchMenuOverrideRoute,
   upsertPricingPolicyRoute,
 } from '@/catalog/services/catalog-schemas';
+import { mountPosCatalogManagementRoutes } from '@/catalog/services/pos-catalog-routes';
 import type { AppEnv } from '@/container';
 import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
@@ -83,3 +84,5 @@ posCatalogRoutes.openapi(reviewPriceOverrideRoute, (c) =>
 posCatalogRoutes.openapi(createMenuItemRoute, (c) =>
   c.var.di.get('catalogController').createMenuItem(c, c.req.valid('json')),
 );
+
+mountPosCatalogManagementRoutes(posCatalogRoutes);

@@ -1,339 +1,185 @@
 import {
-  BranchMenuOverrideTable,
   CatalogBranchProjectionTable,
   CategoryTable,
   type DbExecutor,
-  ItemModifierTable,
-  type KdsRoutingTarget,
-  MenuItemTable,
-  type MenuSelectionMode,
   MenuSnapshotTable,
+  PricingPolicyTable,
   sqlInsert,
-  sqlSelect,
-  sqlUpdate,
   type UnitOfWork,
 } from '@foodapp/db';
-import {
-  type CompiledMenuSnapshot,
-  MenuSnapshotBuilder,
-  type SnapshotModifierDto,
-} from '@/catalog/domain/menu-snapshot-builder';
+import { MenuSnapshotBuilder } from '@/catalog/domain/menu-snapshot-builder';
+import { CatalogSnapshotRepository } from '@/catalog/infrastructure/catalog-snapshot-repository';
+import { CategoryRepository } from '@/catalog/infrastructure/category-repository';
+import { MenuItemRepository } from '@/catalog/infrastructure/menu-item-repository';
+import { PricingPolicyRepository } from '@/catalog/infrastructure/pricing-policy-repository';
+import type { EventBus } from '@/core/application/event-bus';
 
+/**
+ * Single DI-registered persistence facade grouping aggregate-scoped catalog repositories
+ * (`categories`, `pricingPolicies`, `menuItems`, `snapshots`) so `catalog-module.ts`
+ * avoids multi-token DI bloat while keeping each repository small and single-purpose.
+ */
 export class CatalogRepository {
-  private readonly uow: UnitOfWork;
+  readonly categories: CategoryRepository;
+  readonly pricingPolicies: PricingPolicyRepository;
+  readonly menuItems: MenuItemRepository;
+  readonly snapshots: CatalogSnapshotRepository;
 
-  constructor(uow: UnitOfWork) {
-    this.uow = uow;
-  }
+  readonly getEffectivePricingPolicy: PricingPolicyRepository['getEffectivePolicy'];
+  readonly findPricingPolicyId: PricingPolicyRepository['findPolicyId'];
+  readonly savePricingPolicyAggregate: PricingPolicyRepository['saveAggregate'];
+  readonly findCategoryById: CategoryRepository['findById'];
+  readonly findCategoryByName: CategoryRepository['findByName'];
+  readonly loadCategoryAggregate: CategoryRepository['loadAggregate'];
+  readonly categoryHasActiveItems: CategoryRepository['hasActiveItems'];
+  readonly saveCategoryAggregate: CategoryRepository['saveAggregate'];
+  readonly findBranchProjection: CatalogSnapshotRepository['findBranchProjection'];
+  readonly listActiveBranchIdsForBrand: CatalogSnapshotRepository['listActiveBranchIdsForBrand'];
+  readonly ensureBranchProjection: CatalogSnapshotRepository['ensureBranchProjection'];
+  readonly updateBranchProjectionSelectionMode: CatalogSnapshotRepository['updateBranchProjectionSelectionMode'];
+  readonly loadMenuItemAggregate: MenuItemRepository['loadAggregate'];
+  readonly saveMenuItemAggregate: MenuItemRepository['saveAggregate'];
+  readonly loadBranchMenuOverride: MenuItemRepository['loadBranchOverride'];
+  readonly saveBranchMenuOverride: MenuItemRepository['saveBranchOverride'];
+  readonly saveReviewedBranchOverride: MenuItemRepository['saveReviewedBranchOverride'];
+  readonly rebuildAndPersistSnapshot: CatalogSnapshotRepository['rebuildAndPersistSnapshot'];
+  readonly getPersistedSnapshot: CatalogSnapshotRepository['getPersistedSnapshot'];
 
-  async getMenuItemBrandId(menuItemId: string): Promise<string | null> {
-    const mCols = MenuItemTable.cols;
-    const itemLookup = sqlSelect(MenuItemTable)
-      .select([
-        mCols.categoryId,
-      ])
-      .whereEq(mCols.id, menuItemId)
-      .activeOnly()
-      .compile();
+  constructor(uow: UnitOfWork, eventBus: EventBus) {
+    this.categories = new CategoryRepository(uow, eventBus);
+    this.pricingPolicies = new PricingPolicyRepository(uow, eventBus);
+    this.menuItems = new MenuItemRepository(uow, eventBus);
+    this.snapshots = new CatalogSnapshotRepository(uow);
 
-    const itemRow = await this.uow.queryOne(itemLookup);
-    if (!itemRow) return null;
-
-    const cCols = CategoryTable.cols;
-    const catLookup = sqlSelect(CategoryTable)
-      .select([
-        cCols.brandId,
-      ])
-      .whereEq(cCols.id, itemRow.categoryId)
-      .activeOnly()
-      .compile();
-
-    const catRow = await this.uow.queryOne(catLookup);
-    return catRow?.brandId ?? null;
-  }
-
-  async updateItemPrice(params: {
-    menuItemId: string;
-    newBasePrice: number;
-    expectedRowVersion: number;
-    actorId: string;
-  }): Promise<{
-    updated: boolean;
-    brandId?: string;
-  }> {
-    const brandId = await this.getMenuItemBrandId(params.menuItemId);
-    if (!brandId) {
-      return {
-        updated: false,
-      };
-    }
-
-    const mCols = MenuItemTable.cols;
-    const updateCmd = sqlUpdate(MenuItemTable)
-      .set({
-        basePrice: params.newBasePrice.toFixed(2),
-      })
-      .withAuditBump(params.actorId)
-      .whereEq(mCols.id, params.menuItemId)
-      .whereEq(mCols.rowVersion, params.expectedRowVersion)
-      .whereNull(mCols.deletedAt)
-      .compile();
-
-    const rowCount = await this.uow.execute(updateCmd);
-    return {
-      updated: rowCount === 1,
-      brandId,
-    };
-  }
-
-  private async fetchModifiersByItem(
-    itemIds: readonly string[],
-    tx: DbExecutor = this.uow,
-  ): Promise<Map<string, SnapshotModifierDto[]>> {
-    const modsByItem = new Map<string, SnapshotModifierDto[]>();
-    if (itemIds.length === 0) return modsByItem;
-
-    const modCols = ItemModifierTable.cols;
-    const modQuery = sqlSelect(ItemModifierTable)
-      .select([
-        modCols.id,
-        modCols.menuItemId,
-        modCols.name,
-        modCols.extraPrice,
-      ])
-      .whereIn(modCols.menuItemId, itemIds)
-      .activeOnly()
-      .compile();
-
-    const modifiers = await tx.queryMany(modQuery);
-
-    for (const mod of modifiers) {
-      const list = modsByItem.get(mod.menuItemId) ?? [];
-      list.push({
-        id: mod.id,
-        name: mod.name,
-        extraPrice: Number.parseFloat(mod.extraPrice),
-      });
-      modsByItem.set(mod.menuItemId, list);
-    }
-
-    return modsByItem;
-  }
-
-  private async populateBranchMenuGraph(params: {
-    builder: MenuSnapshotBuilder;
-    brandId: string;
-    branchId: string;
-    menuSelectionMode: MenuSelectionMode;
-    tx?: DbExecutor;
-  }): Promise<void> {
-    const exec = params.tx ?? this.uow;
-
-    const cCols = CategoryTable.cols;
-    const catQuery = sqlSelect(CategoryTable)
-      .select([
-        cCols.id,
-        cCols.name,
-        cCols.sortWeight,
-      ])
-      .whereEq(cCols.brandId, params.brandId)
-      .activeOnly()
-      .orderBy(cCols.sortWeight, 'ASC')
-      .compile();
-
-    const categories = await exec.queryMany(catQuery);
-    if (categories.length === 0) return;
-
-    for (const cat of categories) {
-      params.builder.addCategory(cat.id, cat.name, cat.sortWeight);
-    }
-
-    const mCols = MenuItemTable.cols;
-    const itemQuery = sqlSelect(MenuItemTable)
-      .select([
-        mCols.id,
-        mCols.categoryId,
-        mCols.branchId,
-        mCols.name,
-        mCols.description,
-        mCols.basePrice,
-        mCols.vatRate,
-        mCols.allergenFlags,
-        mCols.ingredientTags,
-        mCols.kdsTarget,
-        mCols.imageUrl,
-      ])
-      .whereIn(
-        mCols.categoryId,
-        categories.map((c) => c.id),
-      )
-      .whereEq(mCols.isActive, true)
-      .activeOnly()
-      .compile();
-
-    const allItems = await exec.queryMany(itemQuery);
-    const oCols = BranchMenuOverrideTable.cols;
-    const overrideQuery = sqlSelect(BranchMenuOverrideTable)
-      .select([
-        oCols.menuItemId,
-        oCols.isIncluded,
-        oCols.isAvailable,
-        oCols.priceOverride,
-      ])
-      .whereEq(oCols.branchId, params.branchId)
-      .activeOnly()
-      .compile();
-
-    const overrides = await exec.queryMany(overrideQuery);
-    const overrideMap = new Map(
-      overrides.map((o) => [
-        o.menuItemId,
-        o,
-      ]),
+    this.getEffectivePricingPolicy = this.pricingPolicies.getEffectivePolicy.bind(
+      this.pricingPolicies,
     );
-
-    const visibleItems = allItems.filter((item) => {
-      if (item.branchId !== null && item.branchId !== params.branchId) return false;
-      const ov = overrideMap.get(item.id);
-      if (ov && !ov.isAvailable) return false;
-      if (params.menuSelectionMode === 'SELECTED_ITEMS_ONLY') {
-        if (item.branchId === params.branchId) return true;
-        return Boolean(ov?.isIncluded);
-      }
-      return ov ? ov.isIncluded : true;
-    });
-
-    const modsByItem = await this.fetchModifiersByItem(
-      visibleItems.map((i) => i.id),
-      exec,
+    this.findPricingPolicyId = this.pricingPolicies.findPolicyId.bind(this.pricingPolicies);
+    this.savePricingPolicyAggregate = this.pricingPolicies.saveAggregate.bind(this.pricingPolicies);
+    this.findCategoryById = this.categories.findById.bind(this.categories);
+    this.findCategoryByName = this.categories.findByName.bind(this.categories);
+    this.loadCategoryAggregate = this.categories.loadAggregate.bind(this.categories);
+    this.categoryHasActiveItems = this.categories.hasActiveItems.bind(this.categories);
+    this.saveCategoryAggregate = this.categories.saveAggregate.bind(this.categories);
+    this.findBranchProjection = this.snapshots.findBranchProjection.bind(this.snapshots);
+    this.listActiveBranchIdsForBrand = this.snapshots.listActiveBranchIdsForBrand.bind(
+      this.snapshots,
     );
-
-    for (const item of visibleItems) {
-      const ov = overrideMap.get(item.id);
-      const basePrice = Number.parseFloat(item.basePrice);
-      const effectivePrice =
-        ov && ov.priceOverride !== null ? Number.parseFloat(ov.priceOverride) : basePrice;
-
-      params.builder.addMenuItem(item.categoryId, {
-        id: item.id,
-        name: item.name,
-        description: item.description,
-        basePrice,
-        effectivePrice,
-        vatRate: Number.parseFloat(item.vatRate),
-        allergenFlags: item.allergenFlags ?? [],
-        ingredientTags: item.ingredientTags ?? [],
-        kdsTarget: item.kdsTarget as KdsRoutingTarget,
-        imageUrl: item.imageUrl,
-        isBranchLocal: item.branchId === params.branchId,
-        modifiers: modsByItem.get(item.id) ?? [],
-      });
-    }
-  }
-
-  private async persistCompiledSnapshot(
-    branchId: string,
-    compiled: CompiledMenuSnapshot,
-    actorId: string,
-    tx: DbExecutor = this.uow,
-  ): Promise<void> {
-    const sCols = MenuSnapshotTable.cols;
-    const existingSnap = sqlSelect(MenuSnapshotTable)
-      .select([
-        sCols.id,
-      ])
-      .whereEq(sCols.branchId, branchId)
-      .compile();
-
-    if (await tx.exists(existingSnap)) {
-      const updateSnap = sqlUpdate(MenuSnapshotTable)
-        .set({
-          versionHash: compiled.versionHash,
-          serializedMenu: compiled as unknown as Record<string, unknown>,
-        })
-        .withAuditBump(actorId)
-        .whereEq(sCols.branchId, branchId)
-        .compile();
-
-      await tx.execute(updateSnap);
-      return;
-    }
-
-    const insertSnap = sqlInsert(MenuSnapshotTable)
-      .values({
-        branchId,
-        versionHash: compiled.versionHash,
-        serializedMenu: compiled as unknown as Record<string, unknown>,
-        createdBy: actorId,
-        updatedBy: actorId,
-      })
-      .compile();
-
-    await tx.execute(insertSnap);
+    this.ensureBranchProjection = this.snapshots.ensureBranchProjection.bind(this.snapshots);
+    this.updateBranchProjectionSelectionMode =
+      this.snapshots.updateBranchProjectionSelectionMode.bind(this.snapshots);
+    this.loadMenuItemAggregate = this.menuItems.loadAggregate.bind(this.menuItems);
+    this.saveMenuItemAggregate = this.menuItems.saveAggregate.bind(this.menuItems);
+    this.loadBranchMenuOverride = this.menuItems.loadBranchOverride.bind(this.menuItems);
+    this.saveBranchMenuOverride = this.menuItems.saveBranchOverride.bind(this.menuItems);
+    this.saveReviewedBranchOverride = this.menuItems.saveReviewedBranchOverride.bind(
+      this.menuItems,
+    );
+    this.rebuildAndPersistSnapshot = this.snapshots.rebuildAndPersistSnapshot.bind(this.snapshots);
+    this.getPersistedSnapshot = this.snapshots.getPersistedSnapshot.bind(this.snapshots);
   }
 
   /**
-   * Compiles the branch menu snapshot strictly from `CatalogBranchProjectionTable`
-   * without querying `Brand` or `BrandBranch` tables in `brand`.
+   * Seeds initial brand PricingPolicy, CatalogBranchProjection, default Category,
+   * and compiled MenuSnapshot inside a caller-owned onboarding transaction.
    */
-  async rebuildAndPersistSnapshot(
-    branchId: string,
-    actorId: string,
-    tx: DbExecutor = this.uow,
-  ): Promise<CompiledMenuSnapshot | null> {
-    const pCols = CatalogBranchProjectionTable.cols;
-    const projQuery = sqlSelect(CatalogBranchProjectionTable)
-      .select([
-        pCols.branchId,
-        pCols.brandId,
-        pCols.brandName,
-        pCols.countryCode,
-        pCols.currencyCode,
-        pCols.branchName,
-        pCols.postcodeSector,
-        pCols.menuSelectionMode,
-      ])
-      .whereEq(pCols.branchId, branchId)
-      .activeOnly()
-      .compile();
+  async initializeBrandCatalogInTx(
+    tx: DbExecutor,
+    params: {
+      readonly brandId: string;
+      readonly brandName: string;
+      readonly countryCode: string;
+      readonly currencyCode: string;
+      readonly branchId: string;
+      readonly branchName: string;
+      readonly postcodeSector: string;
+      readonly isMultiBranchEnterprise: boolean;
+      readonly actorId: string;
+    },
+  ): Promise<void> {
+    await tx.execute(
+      sqlInsert(PricingPolicyTable)
+        .values({
+          brandId: params.brandId,
+          branchId: null,
+          menuPricingMode: params.isMultiBranchEnterprise ? 'THRESHOLD_HYBRID' : 'BRANCH_DIRECT',
+          maxDirectPriceDeltaPercent: params.isMultiBranchEnterprise ? '10.00' : '25.00',
+          allowBranchLocalItems: true,
+          createdBy: params.actorId,
+          updatedBy: params.actorId,
+        })
+        .compile(),
+    );
 
-    const branch = await tx.queryOne(projQuery);
-    if (!branch) return null;
+    await tx.execute(
+      sqlInsert(CatalogBranchProjectionTable)
+        .values({
+          branchId: params.branchId,
+          brandId: params.brandId,
+          brandName: params.brandName,
+          countryCode: params.countryCode,
+          currencyCode: params.currencyCode,
+          branchName: params.branchName,
+          postcodeSector: params.postcodeSector,
+          menuSelectionMode: 'ALL_BRAND_ITEMS',
+          createdBy: params.actorId,
+          updatedBy: params.actorId,
+        })
+        .compile(),
+    );
 
-    const builder = new MenuSnapshotBuilder().setBranchContext({
-      brandId: branch.brandId,
-      branchId: branch.branchId,
-      brandName: branch.brandName,
-      countryCode: branch.countryCode,
-      currencyCode: branch.currencyCode,
-      branchName: branch.branchName,
-      postcodeSector: branch.postcodeSector,
-    });
+    await tx.execute(
+      sqlInsert(CategoryTable)
+        .values({
+          brandId: params.brandId,
+          name: 'Main Menu',
+          sortWeight: 1,
+          createdBy: params.actorId,
+          updatedBy: params.actorId,
+        })
+        .compile(),
+    );
 
-    await this.populateBranchMenuGraph({
-      builder,
-      brandId: branch.brandId,
-      branchId: branch.branchId,
-      menuSelectionMode: branch.menuSelectionMode as MenuSelectionMode,
-      tx,
-    });
-    const compiled = builder.build();
-    await this.persistCompiledSnapshot(branchId, compiled, actorId, tx);
+    const initialSnap = new MenuSnapshotBuilder()
+      .setBranchContext({
+        brandId: params.brandId,
+        branchId: params.branchId,
+        brandName: params.brandName,
+        countryCode: params.countryCode,
+        currencyCode: params.currencyCode,
+        branchName: params.branchName,
+        postcodeSector: params.postcodeSector,
+      })
+      .build();
 
-    return compiled;
+    await tx.execute(
+      sqlInsert(MenuSnapshotTable)
+        .values({
+          branchId: params.branchId,
+          versionHash: initialSnap.versionHash,
+          serializedMenu: initialSnap as unknown as Record<string, unknown>,
+          createdBy: params.actorId,
+          updatedBy: params.actorId,
+        })
+        .compile(),
+    );
   }
 
-  async getPersistedSnapshot(branchId: string): Promise<CompiledMenuSnapshot | null> {
-    const sCols = MenuSnapshotTable.cols;
-    const q = sqlSelect(MenuSnapshotTable)
-      .select([
-        sCols.serializedMenu,
-      ])
-      .whereEq(sCols.branchId, branchId)
-      .activeOnly()
-      .compile();
-
-    const row = await this.uow.queryOne(q);
-    return (row?.serializedMenu as unknown as CompiledMenuSnapshot) ?? null;
+  /**
+   * Compensating rollback purge for failed brand onboarding sagas.
+   */
+  async purgeBrandCatalogInTx(tx: DbExecutor, brandId: string, branchId: string): Promise<void> {
+    await tx.executeRaw(`DELETE FROM "MenuSnapshot" WHERE "branchId" = $1`, [
+      branchId,
+    ]);
+    await tx.executeRaw(`DELETE FROM "CatalogBranchProjection" WHERE "branchId" = $1`, [
+      branchId,
+    ]);
+    await tx.executeRaw(`DELETE FROM "Category" WHERE "brandId" = $1`, [
+      brandId,
+    ]);
+    await tx.executeRaw(`DELETE FROM "PricingPolicy" WHERE "brandId" = $1`, [
+      brandId,
+    ]);
   }
 }
