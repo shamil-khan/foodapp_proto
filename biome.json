@@ -18,6 +18,7 @@
     "includes": [
       "**",
       "!**/dist",
+      "!**/coverage",
       "!**/android",
       "!**/ios",
       "!**/routeTree.gen.ts",

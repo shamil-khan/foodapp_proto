@@ -1,50 +1,3 @@
-export const ANONYMOUS_ACTOR_ID = '00000000-0000-4000-8a00-000000000000';
-
-export const BOOTSTRAP_ACTOR_ID = '00000000-0000-4000-8b00-000000000000';
-
-export const SEED_ACTOR_ID = '00000000-0000-4000-85ee-000000000001';
-
-export type PlatformRole = 'PLATFORM_ADMIN' | 'CUSTOMER' | 'DRIVER';
-
-export type PaymentPolicy = 'INSTANT_SPLIT' | 'CENTRAL_ESCROW' | 'CASH_FOCUS';
-
-export type OrderSource = 'DINE_IN' | 'TAKEAWAY' | 'ONLINE_DELIVERY';
-
-export type InStorePaymentMethod = 'CASH' | 'CARD_TERMINAL' | 'ONLINE_GATEWAY';
-
-export type KdsRoutingTarget = 'KITCHEN_SCREEN' | 'BAR_PRINTER' | 'PASTRY_STATION';
-
-export type KitchenType = 'BRAND_BRANCH' | 'HOME_KITCHEN' | 'CLOUD_KITCHEN';
-
-export type OperationalStatus = 'OPEN' | 'BUSY_PAUSED' | 'CLOSED' | 'HOLIDAY';
-
-export type MenuPricingPolicyMode =
-  | 'CENTRAL_LOCKED'
-  | 'BRANCH_DIRECT'
-  | 'BRANCH_APPROVAL_REQUIRED'
-  | 'THRESHOLD_HYBRID';
-
-export type MenuSelectionMode = 'ALL_BRAND_ITEMS' | 'SELECTED_ITEMS_ONLY';
-
-export type HomePickupPrivacyMode = 'ORDER_ACCEPTANCE' | 'WHITELIST';
-
-export type PriceApprovalStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
-
-export type PermissionEffect = 'ALLOW' | 'DENY';
-
-export type SupportTicketStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REVOKED' | 'EXPIRED';
-
-export type OrderMilestone =
-  | 'PLACED'
-  | 'BRANCH_ACCEPTED'
-  | 'FOOD_PREPARING'
-  | 'SERVED'
-  | 'READY_FOR_COLLECTION'
-  | 'DRIVER_ASSIGNED'
-  | 'EN_ROUTE'
-  | 'DELIVERED'
-  | 'CANCELLED';
-
 export type PermissionDomainGroup =
   | 'BRAND_BRANCH'
   | 'CATALOG_PRICING'
@@ -94,7 +47,6 @@ export const TENANT_PERMISSION_REGISTRY = {
     description:
       'Create/edit brand or branch-local items, ingredient tags, and branch availability',
   },
-
   'catalog:price:update': {
     group: 'CATALOG_PRICING',
     label: 'Update or Propose Prices',
@@ -155,6 +107,12 @@ export const TENANT_PERMISSION_REGISTRY = {
     label: 'Manage Branch Staff & Rights',
     description: 'Assign roles and direct ALLOW/DENY permissions to staff within actor rights',
   },
+  'pos:devices:pair': {
+    group: 'LEDGER_TEAM',
+    label: 'Authorize & Manage POS Terminals',
+    description:
+      'Generate terminal pairing codes, authorize POS/KDS/Kiosk devices via OTP, revoke terminals, and request pre-configured hardware',
+  },
 } as const satisfies Record<string, PermissionDefinition>;
 
 export type TenantPermission = keyof typeof TENANT_PERMISSION_REGISTRY;
@@ -192,6 +150,7 @@ export const PLATFORM_SUPPORT_SCOPES = [
 export const PLATFORM_ADMIN_PERMISSIONS = [
   'platform:brands:manage',
   'platform:loyalty:audit',
+  'platform:devices:provision',
   ...PLATFORM_SUPPORT_SCOPES,
 ] as const;
 
@@ -246,6 +205,7 @@ export const SYSTEM_ROLE_DEFINITIONS = {
       'ledger:read',
       'staff:roles:manage',
       'staff:manage',
+      'pos:devices:pair',
     ],
   },
   BRANCH_MANAGER: {
@@ -264,6 +224,7 @@ export const SYSTEM_ROLE_DEFINITIONS = {
       'orders:refund',
       'staff:roles:manage',
       'staff:manage',
+      'pos:devices:pair',
     ],
   },
   SHIFT_SUPERVISOR: {
@@ -310,30 +271,3 @@ export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleName, readonly TenantPerm
       SYSTEM_ROLE_DEFINITIONS[roleName].permissions,
     ]),
   ) as unknown as Record<SystemRoleName, readonly TenantPermission[]>;
-
-export interface AuditableEntity {
-  rowVersion: number;
-  createdAt: Date;
-  createdBy: string | null;
-  updatedAt: Date;
-  updatedBy: string | null;
-  deletedAt: Date | null;
-  deletedBy: string | null;
-}
-
-export interface Brand extends AuditableEntity {
-  id: string;
-  name: string;
-  handle: string;
-  countryCode: string;
-  currencyCode: string;
-  logoUrl: string | null;
-  description: string | null;
-  vatNumber: string | null;
-  companyHouseNumber: string | null;
-  foodHygieneRating: number | null;
-  defaultPrepTimeMinutes: number;
-  payoutFrequency: string;
-  isActiveOverride: boolean;
-  platformFeeRate: string;
-}

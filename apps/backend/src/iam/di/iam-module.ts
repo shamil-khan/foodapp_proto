@@ -1,131 +1,10 @@
-import type { Spec, WithRequirements } from '@inferdi/inferdi';
-import { CORE_TOKENS, defineBoundedContext } from '@/core/di/core-container';
-import { SwitchPosBranchHandler } from '@/iam/application/branch-switch-command';
-import { BrandIamOnboardingHandler } from '@/iam/application/brand-onboarding-handlers';
-import {
-  CreateCustomerAddressHandler,
-  DeleteCustomerAddressHandler,
-  GetCustomerPreferencesHandler,
-  ResolveIpGeoLocationHandler,
-  SaveCustomerSearchHandler,
-  SyncGuestCustomerDataHandler,
-  ToggleCustomerFavoriteHandler,
-} from '@/iam/application/customer-preferences-handlers';
-import { LoginPosStaffHandler } from '@/iam/application/pos-login-command';
-import {
-  CreatePosStaffHandler,
-  ListPosStaffHandler,
-  LoginCustomerPhoneHandler,
-  LoginPlatformAdminHandler,
-} from '@/iam/application/prototype-auth-staff-handlers';
-import { GetCurrentActorHandler } from '@/iam/application/queries';
-import {
-  AssignStaffBranchAccessHandler,
-  CreateStaffRoleHandler,
-  DeleteStaffRoleHandler,
-  UpdateStaffRoleHandler,
-} from '@/iam/application/role-commands';
-import {
-  GetAssignablePermissionsHandler,
-  GetBrandStaffRolesHandler,
-} from '@/iam/application/role-queries';
-import { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
-import { IamController } from '@/iam/services/iam-controller';
+import { defineBoundedContext } from '@/core/di/core-container';
+import type { BrandIamOnboardingHandler } from '@/iam/application/brand-onboarding-handlers';
+import { registerIamBindings } from '@/iam/di/iam-registrations';
+import { IAM_TOKENS, type IamProvides, type IamResolved } from '@/iam/di/iam-tokens';
 import { iamRoutes } from '@/iam/services/iam-routes';
 
-const IAM_TOKENS = {
-  ROLE_PERMISSION_CACHE: 'rolePermissionCache',
-  BRAND_ONBOARDING_HANDLER: 'brandIamOnboardingHandler',
-  LOGIN_CUSTOMER_PHONE_HANDLER: 'loginCustomerPhoneHandler',
-  LOGIN_PLATFORM_ADMIN_HANDLER: 'loginPlatformAdminHandler',
-  LOGIN_POS_STAFF_HANDLER: 'loginPosStaffHandler',
-  CREATE_POS_STAFF_HANDLER: 'createPosStaffHandler',
-  LIST_POS_STAFF_HANDLER: 'listPosStaffHandler',
-  SWITCH_POS_BRANCH_HANDLER: 'switchPosBranchHandler',
-  GET_ASSIGNABLE_PERMISSIONS_HANDLER: 'getAssignablePermissionsHandler',
-  GET_CURRENT_ACTOR_HANDLER: 'getCurrentActorHandler',
-  GET_BRAND_STAFF_ROLES_HANDLER: 'getBrandStaffRolesHandler',
-  CREATE_STAFF_ROLE_HANDLER: 'createStaffRoleHandler',
-  UPDATE_STAFF_ROLE_HANDLER: 'updateStaffRoleHandler',
-  DELETE_STAFF_ROLE_HANDLER: 'deleteStaffRoleHandler',
-  ASSIGN_STAFF_BRANCH_ACCESS_HANDLER: 'assignStaffBranchAccessHandler',
-  RESOLVE_IP_GEO_HANDLER: 'resolveIpGeoLocationHandler',
-  GET_CUSTOMER_PREFERENCES_HANDLER: 'getCustomerPreferencesHandler',
-  CREATE_CUSTOMER_ADDRESS_HANDLER: 'createCustomerAddressHandler',
-  DELETE_CUSTOMER_ADDRESS_HANDLER: 'deleteCustomerAddressHandler',
-  SAVE_CUSTOMER_SEARCH_HANDLER: 'saveCustomerSearchHandler',
-  TOGGLE_CUSTOMER_FAVORITE_HANDLER: 'toggleCustomerFavoriteHandler',
-  SYNC_GUEST_CUSTOMER_DATA_HANDLER: 'syncGuestCustomerDataHandler',
-  CONTROLLER: 'iamController',
-} as const;
-
-export type IamProvides = {
-  rolePermissionCache: Spec<RolePermissionCache, 'singleton'>;
-  loginCustomerPhoneHandler: Spec<LoginCustomerPhoneHandler, 'singleton'>;
-  loginPlatformAdminHandler: Spec<LoginPlatformAdminHandler, 'singleton'>;
-  loginPosStaffHandler: Spec<LoginPosStaffHandler, 'singleton'>;
-  createPosStaffHandler: WithRequirements<Spec<CreatePosStaffHandler, 'scoped'>, 'request'>;
-  listPosStaffHandler: WithRequirements<Spec<ListPosStaffHandler, 'scoped'>, 'request'>;
-  switchPosBranchHandler: WithRequirements<Spec<SwitchPosBranchHandler, 'scoped'>, 'request'>;
-  getAssignablePermissionsHandler: Spec<GetAssignablePermissionsHandler, 'singleton'>;
-  getCurrentActorHandler: WithRequirements<Spec<GetCurrentActorHandler, 'scoped'>, 'request'>;
-  getBrandStaffRolesHandler: WithRequirements<Spec<GetBrandStaffRolesHandler, 'scoped'>, 'request'>;
-  createStaffRoleHandler: WithRequirements<Spec<CreateStaffRoleHandler, 'scoped'>, 'request'>;
-  updateStaffRoleHandler: WithRequirements<Spec<UpdateStaffRoleHandler, 'scoped'>, 'request'>;
-  deleteStaffRoleHandler: WithRequirements<Spec<DeleteStaffRoleHandler, 'scoped'>, 'request'>;
-  assignStaffBranchAccessHandler: WithRequirements<
-    Spec<AssignStaffBranchAccessHandler, 'scoped'>,
-    'request'
-  >;
-
-  resolveIpGeoLocationHandler: Spec<ResolveIpGeoLocationHandler, 'singleton'>;
-  getCustomerPreferencesHandler: WithRequirements<
-    Spec<GetCustomerPreferencesHandler, 'scoped'>,
-    'request'
-  >;
-  createCustomerAddressHandler: WithRequirements<
-    Spec<CreateCustomerAddressHandler, 'scoped'>,
-    'request'
-  >;
-  deleteCustomerAddressHandler: WithRequirements<
-    Spec<DeleteCustomerAddressHandler, 'scoped'>,
-    'request'
-  >;
-  saveCustomerSearchHandler: WithRequirements<Spec<SaveCustomerSearchHandler, 'scoped'>, 'request'>;
-  toggleCustomerFavoriteHandler: WithRequirements<
-    Spec<ToggleCustomerFavoriteHandler, 'scoped'>,
-    'request'
-  >;
-  syncGuestCustomerDataHandler: WithRequirements<
-    Spec<SyncGuestCustomerDataHandler, 'scoped'>,
-    'request'
-  >;
-  brandIamOnboardingHandler: Spec<BrandIamOnboardingHandler, 'singleton'>;
-  iamController: WithRequirements<Spec<IamController, 'scoped'>, 'log' | 'request'>;
-};
-
-export type IamResolved = {
-  loginCustomerPhoneHandler: LoginCustomerPhoneHandler;
-  loginPlatformAdminHandler: LoginPlatformAdminHandler;
-  loginPosStaffHandler: LoginPosStaffHandler;
-  createPosStaffHandler: CreatePosStaffHandler;
-  listPosStaffHandler: ListPosStaffHandler;
-  switchPosBranchHandler: SwitchPosBranchHandler;
-  getAssignablePermissionsHandler: GetAssignablePermissionsHandler;
-  getCurrentActorHandler: GetCurrentActorHandler;
-  getBrandStaffRolesHandler: GetBrandStaffRolesHandler;
-  createStaffRoleHandler: CreateStaffRoleHandler;
-  updateStaffRoleHandler: UpdateStaffRoleHandler;
-  deleteStaffRoleHandler: DeleteStaffRoleHandler;
-  assignStaffBranchAccessHandler: AssignStaffBranchAccessHandler;
-  resolveIpGeoLocationHandler: ResolveIpGeoLocationHandler;
-  getCustomerPreferencesHandler: GetCustomerPreferencesHandler;
-  createCustomerAddressHandler: CreateCustomerAddressHandler;
-  deleteCustomerAddressHandler: DeleteCustomerAddressHandler;
-  saveCustomerSearchHandler: SaveCustomerSearchHandler;
-  toggleCustomerFavoriteHandler: ToggleCustomerFavoriteHandler;
-  syncGuestCustomerDataHandler: SyncGuestCustomerDataHandler;
-};
+export type { IamProvides, IamResolved };
 
 export const iamModule = defineBoundedContext<IamProvides, IamResolved>({
   name: 'Iam',
@@ -133,6 +12,8 @@ export const iamModule = defineBoundedContext<IamProvides, IamResolved>({
     IAM_TOKENS.LOGIN_CUSTOMER_PHONE_HANDLER,
     IAM_TOKENS.LOGIN_PLATFORM_ADMIN_HANDLER,
     IAM_TOKENS.LOGIN_POS_STAFF_HANDLER,
+    IAM_TOKENS.LOGIN_POS_PIN_HANDLER,
+    IAM_TOKENS.SET_STAFF_PIN_HANDLER,
     IAM_TOKENS.CREATE_POS_STAFF_HANDLER,
     IAM_TOKENS.SWITCH_POS_BRANCH_HANDLER,
     IAM_TOKENS.CREATE_STAFF_ROLE_HANDLER,
@@ -144,6 +25,11 @@ export const iamModule = defineBoundedContext<IamProvides, IamResolved>({
     IAM_TOKENS.SAVE_CUSTOMER_SEARCH_HANDLER,
     IAM_TOKENS.TOGGLE_CUSTOMER_FAVORITE_HANDLER,
     IAM_TOKENS.SYNC_GUEST_CUSTOMER_DATA_HANDLER,
+    IAM_TOKENS.REQUEST_DEVICE_PAIRING_HANDLER,
+    IAM_TOKENS.VERIFY_DEVICE_PAIRING_OTP_HANDLER,
+    IAM_TOKENS.REVOKE_POS_DEVICE_HANDLER,
+    IAM_TOKENS.CREATE_DEVICE_PROVISIONING_REQUEST_HANDLER,
+    IAM_TOKENS.FULFILL_DEVICE_PROVISIONING_REQUEST_HANDLER,
   ],
   queryDeps: [
     IAM_TOKENS.GET_CURRENT_ACTOR_HANDLER,
@@ -152,224 +38,17 @@ export const iamModule = defineBoundedContext<IamProvides, IamResolved>({
     IAM_TOKENS.GET_BRAND_STAFF_ROLES_HANDLER,
     IAM_TOKENS.RESOLVE_IP_GEO_HANDLER,
     IAM_TOKENS.GET_CUSTOMER_PREFERENCES_HANDLER,
+    IAM_TOKENS.RESOLVE_DEVICE_CONTEXT_HANDLER,
+    IAM_TOKENS.LIST_BRANCH_DEVICES_HANDLER,
+    IAM_TOKENS.LIST_DEVICE_PROVISIONING_REQUESTS_HANDLER,
   ],
-  module: (container) =>
-    container
-      .registerClass(
-        IAM_TOKENS.ROLE_PERMISSION_CACHE,
-        RolePermissionCache,
-        [
-          CORE_TOKENS.READ_REPO,
-          CORE_TOKENS.REDIS,
-        ],
-        'singleton',
-      )
-      .registerClass(
-        IAM_TOKENS.LOGIN_CUSTOMER_PHONE_HANDLER,
-        LoginCustomerPhoneHandler,
-        [
-          CORE_TOKENS.UOW,
-        ],
-        'singleton',
-      )
-      .registerClass(
-        IAM_TOKENS.LOGIN_PLATFORM_ADMIN_HANDLER,
-        LoginPlatformAdminHandler,
-        [
-          CORE_TOKENS.UOW,
-        ],
-        'singleton',
-      )
-      .registerClass(
-        IAM_TOKENS.LOGIN_POS_STAFF_HANDLER,
-        LoginPosStaffHandler,
-        [
-          CORE_TOKENS.UOW,
-          IAM_TOKENS.ROLE_PERMISSION_CACHE,
-        ],
-        'singleton',
-      )
-      .registerClass(
-        IAM_TOKENS.CREATE_POS_STAFF_HANDLER,
-        CreatePosStaffHandler,
-        [
-          CORE_TOKENS.UOW,
-          CORE_TOKENS.AUTHZ,
-          IAM_TOKENS.ROLE_PERMISSION_CACHE,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.LIST_POS_STAFF_HANDLER,
-        ListPosStaffHandler,
-        [
-          CORE_TOKENS.READ_REPO,
-          CORE_TOKENS.AUTHZ,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.SWITCH_POS_BRANCH_HANDLER,
-        SwitchPosBranchHandler,
-        [
-          CORE_TOKENS.UOW,
-          IAM_TOKENS.ROLE_PERMISSION_CACHE,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.GET_ASSIGNABLE_PERMISSIONS_HANDLER,
-        GetAssignablePermissionsHandler,
-        [],
-        'singleton',
-      )
-      .registerClass(
-        IAM_TOKENS.GET_CURRENT_ACTOR_HANDLER,
-        GetCurrentActorHandler,
-        [
-          CORE_TOKENS.READ_REPO,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.GET_BRAND_STAFF_ROLES_HANDLER,
-        GetBrandStaffRolesHandler,
-        [
-          CORE_TOKENS.READ_REPO,
-          CORE_TOKENS.AUTHZ,
-        ],
-        'scoped',
-      )
-
-      .registerClass(
-        IAM_TOKENS.CREATE_STAFF_ROLE_HANDLER,
-        CreateStaffRoleHandler,
-        [
-          CORE_TOKENS.UOW,
-          CORE_TOKENS.AUTHZ,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.UPDATE_STAFF_ROLE_HANDLER,
-        UpdateStaffRoleHandler,
-        [
-          CORE_TOKENS.UOW,
-          IAM_TOKENS.ROLE_PERMISSION_CACHE,
-          CORE_TOKENS.AUTHZ,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.DELETE_STAFF_ROLE_HANDLER,
-        DeleteStaffRoleHandler,
-        [
-          CORE_TOKENS.UOW,
-          IAM_TOKENS.ROLE_PERMISSION_CACHE,
-          CORE_TOKENS.AUTHZ,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.ASSIGN_STAFF_BRANCH_ACCESS_HANDLER,
-        AssignStaffBranchAccessHandler,
-        [
-          CORE_TOKENS.UOW,
-          IAM_TOKENS.ROLE_PERMISSION_CACHE,
-          CORE_TOKENS.AUTHZ,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.RESOLVE_IP_GEO_HANDLER,
-        ResolveIpGeoLocationHandler,
-        [],
-        'singleton',
-      )
-      .registerClass(
-        IAM_TOKENS.GET_CUSTOMER_PREFERENCES_HANDLER,
-        GetCustomerPreferencesHandler,
-        [
-          CORE_TOKENS.READ_REPO,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.CREATE_CUSTOMER_ADDRESS_HANDLER,
-        CreateCustomerAddressHandler,
-        [
-          CORE_TOKENS.UOW,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.DELETE_CUSTOMER_ADDRESS_HANDLER,
-        DeleteCustomerAddressHandler,
-        [
-          CORE_TOKENS.UOW,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.SAVE_CUSTOMER_SEARCH_HANDLER,
-        SaveCustomerSearchHandler,
-        [
-          CORE_TOKENS.UOW,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.TOGGLE_CUSTOMER_FAVORITE_HANDLER,
-        ToggleCustomerFavoriteHandler,
-        [
-          CORE_TOKENS.UOW,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.SYNC_GUEST_CUSTOMER_DATA_HANDLER,
-        SyncGuestCustomerDataHandler,
-        [
-          CORE_TOKENS.UOW,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      )
-      .registerClass(
-        IAM_TOKENS.BRAND_ONBOARDING_HANDLER,
-        BrandIamOnboardingHandler,
-        [
-          CORE_TOKENS.UOW,
-          CORE_TOKENS.EVENT_BUS,
-        ],
-        'singleton',
-      )
-      .registerClass(
-        IAM_TOKENS.CONTROLLER,
-        IamController,
-        [
-          CORE_TOKENS.COMMAND_BUS,
-          CORE_TOKENS.QUERY_BUS,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
-      ),
+  module: registerIamBindings,
   commands: (c, commandBus) => {
     commandBus.register('LoginCustomerPhone', c.get(IAM_TOKENS.LOGIN_CUSTOMER_PHONE_HANDLER));
     commandBus.register('LoginPlatformAdmin', c.get(IAM_TOKENS.LOGIN_PLATFORM_ADMIN_HANDLER));
     commandBus.register('LoginPosStaff', c.get(IAM_TOKENS.LOGIN_POS_STAFF_HANDLER));
+    commandBus.register('LoginPosPin', c.get(IAM_TOKENS.LOGIN_POS_PIN_HANDLER));
+    commandBus.register('SetStaffPin', c.get(IAM_TOKENS.SET_STAFF_PIN_HANDLER));
     commandBus.register('CreatePosStaff', c.get(IAM_TOKENS.CREATE_POS_STAFF_HANDLER), {
       requiredPermission: 'staff:manage',
     });
@@ -401,6 +80,28 @@ export const iamModule = defineBoundedContext<IamProvides, IamResolved>({
       'SyncGuestCustomerData',
       c.get(IAM_TOKENS.SYNC_GUEST_CUSTOMER_DATA_HANDLER),
     );
+    commandBus.register('RequestDevicePairing', c.get(IAM_TOKENS.REQUEST_DEVICE_PAIRING_HANDLER));
+    commandBus.register(
+      'VerifyDevicePairingOtp',
+      c.get(IAM_TOKENS.VERIFY_DEVICE_PAIRING_OTP_HANDLER),
+    );
+    commandBus.register('RevokePosDevice', c.get(IAM_TOKENS.REVOKE_POS_DEVICE_HANDLER), {
+      requiredPermission: 'pos:devices:pair',
+    });
+    commandBus.register(
+      'CreateDeviceProvisioningRequest',
+      c.get(IAM_TOKENS.CREATE_DEVICE_PROVISIONING_REQUEST_HANDLER),
+      {
+        requiredPermission: 'pos:devices:pair',
+      },
+    );
+    commandBus.register(
+      'FulfillDeviceProvisioningRequest',
+      c.get(IAM_TOKENS.FULFILL_DEVICE_PROVISIONING_REQUEST_HANDLER),
+      {
+        requiredPermission: 'platform:devices:provision',
+      },
+    );
   },
   queries: (c, queryBus) => {
     queryBus.register('GetCurrentActor', c.get(IAM_TOKENS.GET_CURRENT_ACTOR_HANDLER));
@@ -419,6 +120,14 @@ export const iamModule = defineBoundedContext<IamProvides, IamResolved>({
     });
     queryBus.register('ResolveIpGeoLocation', c.get(IAM_TOKENS.RESOLVE_IP_GEO_HANDLER));
     queryBus.register('GetCustomerPreferences', c.get(IAM_TOKENS.GET_CUSTOMER_PREFERENCES_HANDLER));
+    queryBus.register('ResolveDeviceContext', c.get(IAM_TOKENS.RESOLVE_DEVICE_CONTEXT_HANDLER));
+    queryBus.register('ListBranchDevices', c.get(IAM_TOKENS.LIST_BRANCH_DEVICES_HANDLER), {
+      requiredPermission: 'pos:devices:pair',
+    });
+    queryBus.register(
+      'ListDeviceProvisioningRequests',
+      c.get(IAM_TOKENS.LIST_DEVICE_PROVISIONING_REQUESTS_HANDLER),
+    );
   },
   subscribers: (scope, bus) => {
     scope.get<BrandIamOnboardingHandler>(IAM_TOKENS.BRAND_ONBOARDING_HANDLER).register(bus);

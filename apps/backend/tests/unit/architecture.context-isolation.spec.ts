@@ -79,7 +79,10 @@ describe('architecture.context-isolation — Zero Cross-Bounded-Context Imports 
     try {
       expect(scope.get('commandBus')).toBeDefined();
       expect(scope.get('queryBus')).toBeDefined();
-      expect(scope.get('iamController')).toBeDefined();
+      expect(scope.get('iamAuthController')).toBeDefined();
+      expect(scope.get('iamStaffRoleController')).toBeDefined();
+      expect(scope.get('customerIamController')).toBeDefined();
+      expect(scope.get('posDeviceController')).toBeDefined();
       expect(scope.get('brandController')).toBeDefined();
       expect(scope.get('supportController')).toBeDefined();
       expect(scope.get('catalogController')).toBeDefined();

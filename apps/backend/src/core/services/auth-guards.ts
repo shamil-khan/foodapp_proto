@@ -1,5 +1,13 @@
-import type { Permission } from '@foodapp/db';
+import * as crypto from 'node:crypto';
+import {
+  BrandBranchTable,
+  BrandTable,
+  type Permission,
+  PosTerminalDeviceTable,
+  sqlSelect,
+} from '@foodapp/db';
 import type { Context, MiddlewareHandler } from 'hono';
+import { getCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
 import type { AppEnv } from '@/container';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
@@ -219,13 +227,156 @@ class TenantOrElevatedPermissionPolicy extends BaseGuardPolicy {
 }
 
 /**
- * Declarative factory for HTTP route access policies used across bounded context routers.
+ * Resolves whether paired-terminal enforcement is active for the current HTTP request.
+ * Supports per-request `X-Enforce-Device-Gate` override, `POS_ENFORCE_DEVICE_PAIRING` env var,
+ * and defaults to fail-closed (`true`) in production.
  */
+export function isDevicePairingEnforcementActive(c: Context<AppEnv>): boolean {
+  const overrideHeader = c.req.header('X-Enforce-Device-Gate')?.trim().toLowerCase();
+  if (overrideHeader === 'true' || overrideHeader === '1') return true;
+  if (overrideHeader === 'false' || overrideHeader === '0') return false;
+
+  const envFlag = process.env.POS_ENFORCE_DEVICE_PAIRING?.trim().toLowerCase();
+  if (envFlag === 'true' || envFlag === '1') return true;
+  if (envFlag === 'false' || envFlag === '0') return false;
+
+  return process.env.NODE_ENV === 'production';
+}
+
+function extractPosHostHandle(rawHost?: string | null): string | null {
+  if (!rawHost) return null;
+  const hostOnly = rawHost.split(',')[0]?.trim().split(':')[0]?.toLowerCase() ?? '';
+  const match = /^pos-([a-z0-9-]+)\./i.exec(hostOnly);
+  return match?.[1] ? match[1].toLowerCase() : null;
+}
+
+class PairedTerminalPolicy extends BaseGuardPolicy {
+  async evaluate({ request, httpContext }: GuardEvaluationContext): Promise<GuardOutcome> {
+    if (request.actorSource === 'ANONYMOUS') {
+      return deny(401, 'UNAUTHORIZED', 'Authentication required');
+    }
+    if (request.actorSource === 'PLATFORM_STAFF') {
+      return ALLOW;
+    }
+
+    const rawDeviceToken =
+      getCookie(httpContext, 'pos_device_token') ??
+      httpContext.req.header('X-Pos-Device-Token')?.trim() ??
+      null;
+
+    // In dev/test when enforcement is disabled and no token is attached, bypass with zero friction.
+    if (!isDevicePairingEnforcementActive(httpContext) && !rawDeviceToken) {
+      return ALLOW;
+    }
+
+    if (!rawDeviceToken || rawDeviceToken.trim().length < 16) {
+      return deny(
+        403,
+        'DEVICE_UNPAIRED',
+        'Terminal must be paired to a branch before accessing operational POS routes.',
+      );
+    }
+
+    return this.verifyPairedDevice(request, httpContext, rawDeviceToken.trim());
+  }
+
+  private async verifyPairedDevice(
+    request: RequestContext,
+    httpContext: Context<AppEnv>,
+    rawDeviceToken: string,
+  ): Promise<GuardOutcome> {
+    const tokenHash = crypto.createHash('sha256').update(rawDeviceToken).digest('hex');
+    const uow = httpContext.var.di.get('uow');
+    const dCols = PosTerminalDeviceTable.cols;
+    const device = await uow.queryOne(
+      sqlSelect(PosTerminalDeviceTable)
+        .select([
+          dCols.brandId,
+          dCols.branchId,
+          dCols.status,
+        ])
+        .whereEq(dCols.tokenHash, tokenHash)
+        .activeOnly()
+        .compile(),
+    );
+
+    if (!device) {
+      return deny(403, 'DEVICE_UNPAIRED', 'Terminal pairing token is invalid or unrecognized.');
+    }
+    if (device.status === 'REVOKED') {
+      return deny(403, 'DEVICE_REVOKED', 'This terminal has been revoked by a manager.');
+    }
+
+    return this.verifyBrandAndBranchScope(request, httpContext, device);
+  }
+
+  private async verifyBrandAndBranchScope(
+    request: RequestContext,
+    httpContext: Context<AppEnv>,
+    device: {
+      readonly brandId: string;
+      readonly branchId: string;
+    },
+  ): Promise<GuardOutcome> {
+    const uow = httpContext.var.di.get('uow');
+    const rCols = BrandTable.cols;
+    const brand = await uow.queryOne(
+      sqlSelect(BrandTable)
+        .select([
+          rCols.handle,
+          rCols.isActiveOverride,
+        ])
+        .whereEq(rCols.id, device.brandId)
+        .activeOnly()
+        .compile(),
+    );
+    if (!brand?.isActiveOverride) {
+      return deny(403, 'DEVICE_SUSPENDED', 'Brand tenant is inactive or suspended.');
+    }
+
+    const hostHandle = extractPosHostHandle(
+      httpContext.req.header('x-forwarded-host') ?? httpContext.req.header('host') ?? null,
+    );
+    if (hostHandle && brand.handle.toLowerCase() !== hostHandle) {
+      return deny(
+        403,
+        'DEVICE_TENANT_MISMATCH',
+        'Terminal belongs to a different restaurant brand than this POS host.',
+      );
+    }
+    if (request.brandId && request.brandId !== device.brandId) {
+      return deny(
+        403,
+        'DEVICE_TENANT_MISMATCH',
+        'Authenticated staff belongs to a different brand than this paired terminal.',
+      );
+    }
+
+    const bCols = BrandBranchTable.cols;
+    const branch = await uow.queryOne(
+      sqlSelect(BrandBranchTable)
+        .select([
+          bCols.isActive,
+        ])
+        .whereEq(bCols.id, device.branchId)
+        .whereEq(bCols.brandId, device.brandId)
+        .activeOnly()
+        .compile(),
+    );
+    if (!branch?.isActive) {
+      return deny(403, 'DEVICE_SUSPENDED', 'Assigned terminal branch is inactive.');
+    }
+
+    return ALLOW;
+  }
+}
+
 export const AuthPolicy = {
   customer: (): AccessGuardPolicy => new CustomerActorPolicy(),
   platformStaff: (): AccessGuardPolicy => new PlatformStaffActorPolicy(),
   posStaff: (allowedRoles?: readonly string[]): AccessGuardPolicy =>
     new PosStaffActorPolicy(allowedRoles),
+  pairedTerminal: (): AccessGuardPolicy => new PairedTerminalPolicy(),
   permission: (permission: Permission): AccessGuardPolicy => new PermissionPolicy(permission),
   anyPermission: (...permissions: readonly Permission[]): AccessGuardPolicy =>
     new AnyPermissionPolicy(permissions),

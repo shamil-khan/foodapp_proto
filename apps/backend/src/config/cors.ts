@@ -7,6 +7,9 @@ const DEFAULT_ALLOWED_ORIGINS = [
   'http://localhost',
 ];
 
+const POS_LOCALHOST_ORIGIN_REGEX = /^http:\/\/pos-[a-z0-9-]+\.localhost(?::\d+)?$/i;
+const POS_HTTPS_SUBDOMAIN_REGEX = /^https:\/\/pos-[a-z0-9-]+\.[a-z0-9.-]+$/i;
+
 export function getAllowedOrigins(): string[] {
   const raw = process.env.FRONTEND_ORIGINS;
   if (!raw || raw.trim().length === 0) {
@@ -19,11 +22,18 @@ export function getAllowedOrigins(): string[] {
     .filter((origin) => origin.length > 0);
 }
 
+export function isAllowedOrigin(origin: string): boolean {
+  const allowed = getAllowedOrigins();
+  if (allowed.includes(origin)) return true;
+  if (POS_LOCALHOST_ORIGIN_REGEX.test(origin)) return true;
+  if (POS_HTTPS_SUBDOMAIN_REGEX.test(origin)) return true;
+  return false;
+}
+
 export const apiCorsMiddleware = cors({
   origin: (origin) => {
-    const allowed = getAllowedOrigins();
-    if (!origin) return allowed[0] ?? 'http://localhost:5173';
-    return allowed.includes(origin) ? origin : null;
+    if (!origin) return getAllowedOrigins()[0] ?? 'http://localhost:5173';
+    return isAllowedOrigin(origin) ? origin : null;
   },
   allowMethods: [
     'GET',
@@ -39,8 +49,9 @@ export const apiCorsMiddleware = cors({
     'X-Request-Id',
     'X-Support-Ticket-Id',
     'Idempotency-Key',
+    'X-Pos-Device-Token',
+    'X-Enforce-Device-Gate',
   ],
-
   exposeHeaders: [
     'set-auth-token',
     'X-Request-Id',

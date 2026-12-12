@@ -90,14 +90,14 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
     expect(assignSecondary.status).toBe(200);
   });
 
-  it('lists 18 rights and predefined brand roles', async () => {
+  it('lists 19 rights and predefined brand roles', async () => {
     const rights = await client.get<{
       rights: unknown[];
     }>('/api/pos/roles/rights', {
       token: ownerToken,
     });
     expect(rights.status).toBe(200);
-    expect(rights.body.rights).toHaveLength(18);
+    expect(rights.body.rights).toHaveLength(19);
 
     const roles = await client.get<{
       roles: RoleSummary[];

@@ -15,50 +15,148 @@
       }
     },
     "schemas": {
-      "DomainErrorResponse": {
+      "PosDeviceContextResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["UNPAIRED", "REVOKED", "SUSPENDED", "IP_BLOCKED", "TENANT_MISMATCH"]
+              },
+              "brandHandle": {
+                "type": ["string", "null"]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": ["status", "brandHandle", "reason"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": ["PAIRED"]
+              },
+              "deviceId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "deviceCode": {
+                "type": "string"
+              },
+              "terminalLabel": {
+                "type": "string"
+              },
+              "terminalMode": {
+                "$ref": "#/components/schemas/TerminalMode"
+              },
+              "brandId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "brandHandle": {
+                "type": "string"
+              },
+              "brandName": {
+                "type": "string"
+              },
+              "countryCode": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$",
+                "example": "GB"
+              },
+              "currencyCode": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$",
+                "example": "GBP"
+              },
+              "branchId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "branchName": {
+                "type": "string"
+              },
+              "branchKey": {
+                "type": "string"
+              },
+              "city": {
+                "type": "string"
+              },
+              "cityKey": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "deviceId",
+              "deviceCode",
+              "terminalLabel",
+              "terminalMode",
+              "brandId",
+              "brandHandle",
+              "brandName",
+              "countryCode",
+              "currencyCode",
+              "branchId",
+              "branchName",
+              "branchKey",
+              "city",
+              "cityKey"
+            ]
+          }
+        ]
+      },
+      "TerminalMode": {
+        "type": "string",
+        "enum": ["POS", "KDS", "KIOSK"]
+      },
+      "RequestDevicePairingResponse": {
         "type": "object",
         "properties": {
-          "code": {
+          "pairingSessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pairingCode": {
             "type": "string"
           },
-          "error": {
+          "brandHandle": {
+            "type": "string"
+          },
+          "brandName": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "maskedDestination": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "devOtpPreview": {
             "type": "string"
           }
         },
-        "required": ["error"]
-      },
-      "CustomerPhoneLoginBody": {
-        "type": "object",
-        "properties": {
-          "phoneNumber": {
-            "type": "string",
-            "minLength": 7,
-            "maxLength": 30,
-            "example": "+447700900123"
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
-          }
-        },
-        "required": ["phoneNumber"]
-      },
-      "PlatformAdminLoginBody": {
-        "type": "object",
-        "properties": {
-          "email": {
-            "type": "string",
-            "format": "email",
-            "example": "john@example.com"
-          },
-          "password": {
-            "type": "string",
-            "minLength": 1,
-            "example": "Admin1234!"
-          }
-        },
-        "required": ["email", "password"]
+        "required": [
+          "pairingSessionId",
+          "pairingCode",
+          "brandHandle",
+          "brandName",
+          "branchId",
+          "branchName",
+          "maskedDestination",
+          "expiresAt"
+        ]
       },
       "ValidationErrorResponse": {
         "type": "object",
@@ -90,6 +188,159 @@
           }
         },
         "required": ["path", "message"]
+      },
+      "DomainErrorResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": ["error"]
+      },
+      "RequestDevicePairingBody": {
+        "type": "object",
+        "properties": {
+          "brandHandle": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 63,
+            "pattern": "^[a-z0-9-]+$/i"
+          },
+          "branchKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "staffIdentifier": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "example": "101"
+          },
+          "terminalLabel": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "example": "Front Counter Till 1"
+          },
+          "terminalMode": {
+            "$ref": "#/components/schemas/TerminalMode"
+          }
+        },
+        "required": ["staffIdentifier", "terminalLabel"]
+      },
+      "VerifyDevicePairingOtpResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [true]
+          },
+          "deviceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceCode": {
+            "type": "string"
+          },
+          "terminalLabel": {
+            "type": "string"
+          },
+          "terminalMode": {
+            "$ref": "#/components/schemas/TerminalMode"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brandHandle": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "branchKey": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "success",
+          "deviceId",
+          "deviceCode",
+          "terminalLabel",
+          "terminalMode",
+          "brandId",
+          "brandHandle",
+          "branchId",
+          "branchName",
+          "branchKey"
+        ]
+      },
+      "VerifyDevicePairingOtpBody": {
+        "type": "object",
+        "properties": {
+          "pairingSessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pairingCode": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 10
+          },
+          "otpCode": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$"
+          }
+        },
+        "required": ["otpCode"]
+      },
+      "DevPairDeviceBody": {
+        "type": "object",
+        "properties": {
+          "brandHandle": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 63,
+            "pattern": "^[a-z0-9-]+$/i"
+          },
+          "branchKey": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 63
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "staffIdentifier": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "default": "101"
+          },
+          "terminalLabel": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100,
+            "default": "Dev Counter Terminal"
+          },
+          "terminalMode": {
+            "$ref": "#/components/schemas/TerminalMode"
+          }
+        }
       },
       "SuccessFlagResponse": {
         "type": "object",
@@ -235,99 +486,108 @@
           "ledger:read",
           "staff:roles:manage",
           "staff:manage",
+          "pos:devices:pair",
           "storefront:orders:place",
           "storefront:orders:read",
           "loyalty:read",
           "loyalty:redeem",
           "platform:brands:manage",
           "platform:loyalty:audit",
+          "platform:devices:provision",
           "platform:support:branch-override",
           "platform:support:catalog-override",
           "platform:support:billing-settle",
           "platform:support:loyalty-governance"
         ]
       },
-      "PosLoginBody": {
+      "PosPinLoginBody": {
         "type": "object",
         "properties": {
-          "brandHandle": {
+          "staffCode": {
             "type": "string",
-            "minLength": 2,
-            "maxLength": 63,
-            "pattern": "^[a-z0-9-]+$/i",
-            "example": "pizza-hut"
+            "pattern": "^[0-9]{2,12}$",
+            "example": "101"
           },
-          "identifier": {
+          "pin": {
             "type": "string",
-            "minLength": 1,
-            "example": "tom"
-          },
-          "email": {
-            "type": "string",
-            "format": "email",
-            "example": "tom@pizza-hut.com"
-          },
-          "password": {
-            "type": "string",
-            "minLength": 1,
-            "example": "Password123!"
-          },
-          "branchId": {
-            "type": "string",
-            "format": "uuid"
+            "pattern": "^[0-9]{4,6}$",
+            "example": "1234"
           }
         },
-        "required": ["brandHandle", "password"]
+        "required": ["staffCode", "pin"]
       },
-      "SwitchBranchBody": {
+      "SetStaffPinBody": {
         "type": "object",
         "properties": {
-          "targetBranchId": {
+          "staffCode": {
             "type": "string",
-            "format": "uuid"
+            "pattern": "^[0-9]{2,12}$"
+          },
+          "pin": {
+            "type": "string",
+            "pattern": "^[0-9]{4,6}$"
           }
         },
-        "required": ["targetBranchId"]
+        "required": ["pin"]
       },
-      "ActiveActorProfile": {
+      "CreateDeviceProvisioningRequestBody": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "source": {
-            "type": "string",
-            "enum": ["ANONYMOUS", "CUSTOMER", "POS_STAFF", "PLATFORM_STAFF"]
-          },
-          "name": {
-            "type": "string"
-          },
-          "email": {
-            "type": "string",
-            "format": "email"
-          },
-          "roleName": {
-            "type": "string"
-          },
           "brandId": {
             "type": "string",
             "format": "uuid"
           },
           "branchId": {
-            "type": "string"
+            "type": "string",
+            "format": "uuid"
           },
-          "roleId": {
-            "type": "string"
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 25,
+            "default": 1
           },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Permission"
-            }
+          "terminalMode": {
+            "$ref": "#/components/schemas/TerminalMode"
+          },
+          "hardwareNotes": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "shippingAddress": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
           }
         },
-        "required": ["id", "source", "name", "email", "roleName", "permissions"]
+        "required": ["branchId", "shippingAddress"]
+      },
+      "FulfillDeviceProvisioningBody": {
+        "type": "object",
+        "properties": {
+          "labelPrefix": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          }
+        }
+      },
+      "CustomerPhoneLoginBody": {
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "minLength": 7,
+            "maxLength": 30,
+            "example": "+447700900123"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": ["phoneNumber"]
       },
       "TenantPermission": {
         "type": "string",
@@ -349,7 +609,8 @@
           "orders:refund",
           "ledger:read",
           "staff:roles:manage",
-          "staff:manage"
+          "staff:manage",
+          "pos:devices:pair"
         ]
       },
       "StaffRoleItem": {
@@ -453,6 +714,16 @@
             "minLength": 6,
             "maxLength": 100
           },
+          "staffCode": {
+            "type": "string",
+            "pattern": "^[0-9]{2,12}$",
+            "example": "102"
+          },
+          "pin": {
+            "type": "string",
+            "pattern": "^[0-9]{4,6}$",
+            "example": "1234"
+          },
           "branchId": {
             "type": "string",
             "format": "uuid"
@@ -518,6 +789,104 @@
           }
         },
         "required": ["permission"]
+      },
+      "PlatformAdminLoginBody": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "john@example.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Admin1234!"
+          }
+        },
+        "required": ["email", "password"]
+      },
+      "PosLoginBody": {
+        "type": "object",
+        "properties": {
+          "brandHandle": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 63,
+            "pattern": "^[a-z0-9-]+$/i",
+            "example": "pizza-hut"
+          },
+          "identifier": {
+            "type": "string",
+            "minLength": 1,
+            "example": "tom"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "tom@pizza-hut.com"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "example": "Password123!"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["password"]
+      },
+      "SwitchBranchBody": {
+        "type": "object",
+        "properties": {
+          "targetBranchId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": ["targetBranchId"]
+      },
+      "ActiveActorProfile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["ANONYMOUS", "CUSTOMER", "POS_STAFF", "PLATFORM_STAFF"]
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Permission"
+            }
+          }
+        },
+        "required": ["id", "source", "name", "email", "roleName", "permissions"]
       },
       "CreateSupportTicketBody": {
         "type": "object",
@@ -1688,38 +2057,62 @@
     "parameters": {}
   },
   "paths": {
-    "/api/auth/customer/phone-login": {
+    "/api/pos/device/context": {
+      "get": {
+        "tags": ["POS Device Gate"],
+        "summary": "Resolve POS terminal pairing state, host tenant handle, and branch context from device cookie",
+        "responses": {
+          "200": {
+            "description": "Resolved terminal device gate status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosDeviceContextResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/device/pair/request": {
       "post": {
-        "tags": ["IAM"],
-        "summary": "Prototype mobile-number customer login (issues CUSTOMER Bearer JWT)",
+        "tags": ["POS Device Gate"],
+        "summary": "Initiate terminal pairing and send 6-digit OTP to authorizing staff member with pos:devices:pair",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CustomerPhoneLoginBody"
+                "$ref": "#/components/schemas/RequestDevicePairingBody"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Authenticated customer session",
+            "description": "Pairing session created and OTP dispatched",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/RequestDevicePairingResponse"
                 }
               }
             }
           },
           "400": {
-            "description": "Invalid mobile number",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
                 }
               }
             }
@@ -1767,23 +2160,823 @@
         }
       }
     },
-    "/api/admin/auth/login": {
+    "/api/pos/device/pair/verify": {
       "post": {
-        "tags": ["Platform Admin"],
-        "summary": "Authenticate platform-provisioned PLATFORM_ADMIN staff",
+        "tags": ["POS Device Gate"],
+        "summary": "Verify 6-digit pairing OTP and issue HttpOnly pos_device_token terminal cookie",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PlatformAdminLoginBody"
+                "$ref": "#/components/schemas/VerifyDevicePairingOtpBody"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Authenticated platform admin session",
+            "description": "Terminal paired and device cookie issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyDevicePairingOtpResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/devices/dev-pair": {
+      "post": {
+        "tags": ["POS Device Gate"],
+        "summary": "Non-production one-click terminal pairing shortcut for Playwright/dev evaluation (disabled in production)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevPairDeviceBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Terminal paired and device cookie issued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyDevicePairingOtpResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/device/unpair": {
+      "post": {
+        "tags": ["POS Device Gate"],
+        "summary": "Clear local terminal device cookie and staff shift cookie on this browser",
+        "responses": {
+          "200": {
+            "description": "Local terminal unpaired",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/auth/pin-login": {
+      "post": {
+        "tags": ["POS Device Gate"],
+        "summary": "Fast staff PIN login bound to the paired POS terminal brand and branch",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosPinLoginBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated POS staff shift session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosLoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/staff/{staffId}/pin": {
+      "patch": {
+        "tags": ["POS Device Gate"],
+        "summary": "Set or reset a staff member numeric code and 4-6 digit PIN",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "staffId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetStaffPinBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Staff PIN updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "staffId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "staffCode": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["staffId", "staffCode"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/devices": {
+      "get": {
+        "tags": ["POS Device Gate"],
+        "summary": "List paired POS terminals for the active branch or brand",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "brandId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paired POS devices",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "devices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": ["devices"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/devices/{deviceId}/revoke": {
+      "post": {
+        "tags": ["POS Device Gate"],
+        "summary": "Immediately revoke a paired POS terminal",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "deviceId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "POS terminal revoked",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/device-provisioning-requests": {
+      "post": {
+        "tags": ["POS Device Gate"],
+        "summary": "Request pre-configured POS terminal hardware/credentials from platform operations",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeviceProvisioningRequestBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Provisioning request submitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["requestId", "status"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["POS Device Gate"],
+        "summary": "List device provisioning requests for active brand (or all brands for platform admins)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "brandId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Provisioning requests list",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": {}
+                      }
+                    }
+                  },
+                  "required": ["requests"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/device-provisioning-requests/{requestId}/fulfill": {
+      "post": {
+        "tags": ["Platform Admin"],
+        "summary": "Platform admin fulfills a brand device provisioning request and generates terminal tokens",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "requestId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FulfillDeviceProvisioningBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Terminals pre-provisioned",
             "content": {
               "application/json": {
                 "schema": {
@@ -1794,17 +2987,24 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
                 }
               }
             }
           },
           "401": {
-            "description": "Invalid credentials",
+            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {
@@ -1814,7 +3014,86 @@
             }
           },
           "403": {
-            "description": "Suspended account",
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/customer/phone-login": {
+      "post": {
+        "tags": ["IAM"],
+        "summary": "Prototype mobile-number customer login (issues CUSTOMER Bearer JWT)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhoneLoginBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated customer session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -1915,18 +3194,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -2047,18 +3319,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -2138,18 +3403,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -2175,7 +3433,7 @@
             }
           },
           "404": {
-            "description": "Address not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -2256,18 +3514,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -2392,18 +3643,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -2611,18 +3855,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -2659,243 +3896,6 @@
           },
           "409": {
             "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/pos/auth/login": {
-      "post": {
-        "tags": ["IAM"],
-        "summary": "Authenticate POS staff by brand handle and issue 12h shift JWT + assigned branches",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PosLoginBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Authenticated POS staff session",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PosLoginResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or domain rule error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid credentials",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Tenant suspended or no branch assigned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/pos/auth/switch-branch": {
-      "post": {
-        "tags": ["IAM"],
-        "summary": "Switch active branch on the single POS shift cookie and refresh branch permissions",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SwitchBranchBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Switched branch session",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PosLoginResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or domain rule error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Target branch not assigned",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Branch not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/pos/auth/logout": {
-      "post": {
-        "tags": ["IAM"],
-        "summary": "Clear POS staff shift cookie session",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Shift session cleared",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessFlagResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/me": {
-      "get": {
-        "tags": ["IAM"],
-        "summary": "Get currently authenticated actor, active branchId, and effective permissions",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Active actor profile",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "actor": {
-                      "$ref": "#/components/schemas/ActiveActorProfile"
-                    }
-                  },
-                  "required": ["actor"]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Not authenticated",
             "content": {
               "application/json": {
                 "schema": {
@@ -2944,18 +3944,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -2971,7 +3964,7 @@
             }
           },
           "403": {
-            "description": "Missing staff:roles:manage right",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -3044,18 +4037,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -3148,18 +4134,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -3175,7 +4154,7 @@
             }
           },
           "403": {
-            "description": "Forbidden or privilege escalation denied",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -3195,7 +4174,7 @@
             }
           },
           "409": {
-            "description": "Role exists",
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -3249,18 +4228,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -3276,7 +4248,7 @@
             }
           },
           "403": {
-            "description": "System role locked or privilege escalation denied",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -3286,7 +4258,7 @@
             }
           },
           "404": {
-            "description": "Role not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -3338,18 +4310,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -3365,7 +4330,7 @@
             }
           },
           "403": {
-            "description": "System role locked",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -3375,7 +4340,7 @@
             }
           },
           "404": {
-            "description": "Role not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -3385,7 +4350,7 @@
             }
           },
           "409": {
-            "description": "Role in use",
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -3439,7 +4404,7 @@
             }
           },
           "400": {
-            "description": "Bad request",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
@@ -3492,7 +4457,7 @@
       },
       "post": {
         "tags": ["IAM & Roles"],
-        "summary": "Provision a new brand staff member with username and password (no email required)",
+        "summary": "Provision a new brand staff member with username, password, and optional numeric PIN",
         "security": [
           {
             "bearerAuth": []
@@ -3522,26 +4487,22 @@
                     },
                     "username": {
                       "type": "string"
+                    },
+                    "staffCode": {
+                      "type": ["string", "null"]
                     }
                   },
-                  "required": ["staffId", "username"]
+                  "required": ["staffId", "username", "staffCode"]
                 }
               }
             }
           },
           "400": {
-            "description": "Validation error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -3557,7 +4518,7 @@
             }
           },
           "403": {
-            "description": "Forbidden or privilege escalation denied",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -3567,7 +4528,7 @@
             }
           },
           "404": {
-            "description": "Role not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -3577,7 +4538,7 @@
             }
           },
           "409": {
-            "description": "Username already taken",
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -3631,18 +4592,11 @@
             }
           },
           "400": {
-            "description": "Validation or domain rule error",
+            "description": "Bad request or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -3658,7 +4612,7 @@
             }
           },
           "403": {
-            "description": "Forbidden or privilege escalation denied",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -3668,7 +4622,7 @@
             }
           },
           "404": {
-            "description": "Staff or role not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -3679,6 +4633,308 @@
           },
           "409": {
             "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/auth/login": {
+      "post": {
+        "tags": ["Platform Admin"],
+        "summary": "Authenticate platform-provisioned PLATFORM_ADMIN staff",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformAdminLoginBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated platform admin session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/auth/login": {
+      "post": {
+        "tags": ["IAM"],
+        "summary": "Authenticate POS staff by host subdomain or brandHandle and issue 12h shift JWT",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosLoginBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated POS staff session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosLoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/auth/switch-branch": {
+      "post": {
+        "tags": ["IAM"],
+        "summary": "Switch active branch on the single POS shift cookie and refresh branch permissions",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchBranchBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Switched branch session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosLoginResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/auth/logout": {
+      "post": {
+        "tags": ["IAM"],
+        "summary": "Clear POS staff shift cookie session",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shift session cleared",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": ["IAM"],
+        "summary": "Get currently authenticated actor, active branchId, and effective permissions",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active actor profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "actor": {
+                      "$ref": "#/components/schemas/ActiveActorProfile"
+                    }
+                  },
+                  "required": ["actor"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
             "content": {
               "application/json": {
                 "schema": {

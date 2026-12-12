@@ -17,6 +17,7 @@ import type { Command, CommandHandler, Query, QueryHandler } from '@/core/applic
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
 import type { CustomerSessionClaims, PlatformStaffSessionClaims } from '@/iam/domain/auth-actor';
+import { hashNumericPin, validateNumericPin, validateStaffCode } from '@/iam/domain/device-pairing';
 import type { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
 
 function hashPassword(plainPassword: string): string {
@@ -195,12 +196,15 @@ export interface CreatePosStaffCommand
     Result<{
       readonly staffId: string;
       readonly username: string;
+      readonly staffCode: string | null;
     }>
   > {
   readonly brandId: string;
   readonly name: string;
   readonly username: string;
   readonly password: string;
+  readonly staffCode?: string;
+  readonly pin?: string;
   readonly branchId: string;
   readonly roleId: string;
 }
@@ -212,6 +216,7 @@ export class CreatePosStaffHandler
       Result<{
         readonly staffId: string;
         readonly username: string;
+        readonly staffCode: string | null;
       }>
     >
 {
@@ -232,10 +237,72 @@ export class CreatePosStaffHandler
     this.request = request;
   }
 
+  private async resolveOptionalPinCredentials(
+    brandId: string,
+    rawStaffCode?: string,
+    rawPin?: string,
+  ): Promise<
+    Result<{
+      readonly staffCode: string | null;
+      readonly pinHash: string | null;
+    }>
+  > {
+    if (rawPin !== undefined && rawStaffCode === undefined) {
+      return err(
+        new DomainError(
+          'MISSING_STAFF_CODE',
+          'A numeric staffCode (e.g., 102) is required when setting an initial PIN.',
+          400,
+        ),
+      );
+    }
+
+    let resolvedCode: string | null = null;
+    if (rawStaffCode !== undefined) {
+      const codeRes = validateStaffCode(rawStaffCode);
+      if (!codeRes.ok) return codeRes;
+      resolvedCode = codeRes.value;
+
+      const sCols = BrandStaffTable.cols;
+      const codeConflict = await this.uow.queryOne(
+        sqlSelect(BrandStaffTable)
+          .select([
+            sCols.id,
+          ])
+          .whereEq(sCols.brandId, brandId)
+          .whereEq(sCols.staffCode, resolvedCode)
+          .activeOnly()
+          .compile(),
+      );
+      if (codeConflict) {
+        return err(
+          new DomainError(
+            'STAFF_CODE_TAKEN',
+            `Staff code "${resolvedCode}" is already assigned to another staff member.`,
+            409,
+          ),
+        );
+      }
+    }
+
+    let resolvedPinHash: string | null = null;
+    if (rawPin !== undefined) {
+      const pinRes = validateNumericPin(rawPin);
+      if (!pinRes.ok) return pinRes;
+      resolvedPinHash = hashNumericPin(pinRes.value);
+    }
+
+    return ok({
+      staffCode: resolvedCode,
+      pinHash: resolvedPinHash,
+    });
+  }
+
   async execute(cmd: CreatePosStaffCommand): Promise<
     Result<{
       readonly staffId: string;
       readonly username: string;
+      readonly staffCode: string | null;
     }>
   > {
     const access = this.authz.assertBrandAccess(cmd.brandId, 'staff:manage');
@@ -256,6 +323,13 @@ export class CreatePosStaffHandler
         new DomainError('USERNAME_TAKEN', `Username "${cleanUsername}" is already taken.`, 409),
       );
     }
+
+    const pinCredsRes = await this.resolveOptionalPinCredentials(
+      cmd.brandId,
+      cmd.staffCode,
+      cmd.pin,
+    );
+    if (!pinCredsRes.ok) return pinCredsRes;
 
     const bCols = BrandBranchTable.cols;
     const bQ = sqlSelect(BrandBranchTable)
@@ -295,6 +369,8 @@ export class CreatePosStaffHandler
       const insStaff = sqlInsert(BrandStaffTable)
         .values({
           brandId: cmd.brandId,
+          staffCode: pinCredsRes.value.staffCode,
+          pinHash: pinCredsRes.value.pinHash,
           email: null,
           username: cleanUsername,
           passwordHash: hashPassword(cmd.password),
@@ -328,6 +404,7 @@ export class CreatePosStaffHandler
     return ok({
       staffId,
       username: cleanUsername,
+      staffCode: pinCredsRes.value.staffCode,
     });
   }
 }
@@ -335,6 +412,8 @@ export class CreatePosStaffHandler
 export interface BrandStaffItemDto {
   id: string;
   name: string;
+  staffCode: string | null;
+  hasPinConfigured: boolean;
   username: string | null;
   email: string | null;
   phoneNumber: string | null;
@@ -370,6 +449,8 @@ export class ListPosStaffHandler implements QueryHandler<ListPosStaffQuery, Bran
       .select([
         sCols.id,
         sCols.name,
+        sCols.staffCode,
+        sCols.pinHash,
         sCols.username,
         sCols.email,
         sCols.phoneNumber,
@@ -418,6 +499,8 @@ export class ListPosStaffHandler implements QueryHandler<ListPosStaffQuery, Bran
     return staffRows.map((s) => ({
       id: s.id,
       name: s.name,
+      staffCode: s.staffCode,
+      hasPinConfigured: Boolean(s.pinHash),
       username: s.username,
       email: s.email,
       phoneNumber: s.phoneNumber,

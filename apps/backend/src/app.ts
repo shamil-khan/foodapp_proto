@@ -5,6 +5,7 @@ import { adminBrandRoutes, brandRoutes, posBrandRoutes } from '@/brand/services/
 import { catalogRoutes, posCatalogRoutes } from '@/catalog/services/catalog-routes';
 import { apiCorsMiddleware } from '@/config/cors';
 import { type AppEnv, rootContainer, sharedIdempotencyStore } from '@/container';
+import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
 import { globalErrorHandler } from '@/errorHandler';
 import { createInitDiScope } from '@/iam/services/auth-middleware';
@@ -60,6 +61,12 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
     app.use('/api/*', createInitDiScope(rootContainer));
     app.use('/api/*', supportElevationMiddleware());
   }
+
+  const pairedTerminalGuard = guard(AuthPolicy.pairedTerminal());
+  app.use('/api/pos/brands/*', pairedTerminalGuard);
+  app.use('/api/pos/catalog/*', pairedTerminalGuard);
+  app.use('/api/pos/orders', pairedTerminalGuard);
+  app.use('/api/pos/orders/*', pairedTerminalGuard);
 
   app.route('/api', iamRoutes);
   app.route('/api/pos/support-tickets', supportRoutes);

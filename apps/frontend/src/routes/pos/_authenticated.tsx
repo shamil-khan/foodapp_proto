@@ -113,7 +113,8 @@ const POS_NAV_ITEMS: readonly PosNavItem[] = [
     label: 'Team & Roles',
     shortLabel: 'Team',
     icon: Users,
-    isVisible: () => authStore.hasAnyPermission('staff:roles:manage', 'staff:manage'),
+    isVisible: () =>
+      authStore.hasAnyPermission('staff:roles:manage', 'staff:manage', 'pos:devices:pair'),
   },
   {
     to: '/pos/billing',
@@ -294,6 +295,15 @@ function AuthenticatedPosLayout() {
   };
 
   const handleUnlockDevice = async () => {
+    const confirmed = window.confirm(
+      'Unpair this device from the branch? A manager OTP will be required to pair it again.',
+    );
+    if (!confirmed) return;
+    try {
+      await api.POST('/api/pos/device/unpair');
+    } catch {
+      // Clear local terminal state even if offline
+    }
     await authStore.unlockTerminal();
     await navigate({
       to: '/pos/login',
@@ -302,11 +312,7 @@ function AuthenticatedPosLayout() {
   };
 
   const visibleNavItems = POS_NAV_ITEMS.filter((item) => item.isVisible());
-  const canUnlockDevice = authStore.hasAnyPermission(
-    'brand:branches:create',
-    'branch:status:manage',
-    'staff:roles:manage',
-  );
+  const canUnlockDevice = authStore.hasPermission('pos:devices:pair');
 
   return (
     <div className='flex min-h-dvh flex-col'>

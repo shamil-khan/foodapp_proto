@@ -1,35 +1,21 @@
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { PwaReloadPrompt } from '@/components/ui/pwa-reload-prompt';
-import { logger } from '@/logger';
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { type AnyRouter, RouterProvider } from '@tanstack/react-router';
+import { StrictMode } from 'react';
+import { queryClient as defaultQueryClient } from '@/lib/query-client';
+import { router as defaultRouter } from '@/router';
 
-function App() {
-  const [count, setCount] = useState(0);
-  logger.debug('App component rendered', {
-    count,
-  });
+export interface AppProps {
+  readonly router?: AnyRouter;
+  readonly queryClient?: QueryClient;
+}
 
-  const handleButtonClick = () => {
-    setCount((prevCount) => prevCount + 1);
-    logger.info('Button clicked', {
-      newCount: count + 1,
-    });
-  };
-
+export function App({ router = defaultRouter, queryClient = defaultQueryClient }: AppProps) {
   return (
-    <>
-      <div className='min-h-screen p-8'>
-        <h1 className='text-2xl font-bold'>Ready for FoodApp PWA</h1>
-        <button
-          type='button'
-          onClick={handleButtonClick}
-          className='cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-blue-700 active:scale-95'>
-          Count is {count}
-        </button>
-        <Button onPress={handleButtonClick}>Count is {count}</Button>
-      </div>
-      <PwaReloadPrompt />
-    </>
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </StrictMode>
   );
 }
 

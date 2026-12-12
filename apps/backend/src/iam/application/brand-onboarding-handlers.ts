@@ -141,6 +141,7 @@ export class BrandIamOnboardingHandler {
         .values({
           id: p.ownerStaffId,
           brandId: p.brandId,
+          staffCode: '101',
           email: p.ownerEmail,
           username: p.ownerEmail.split('@')[0]?.toLowerCase() ?? 'owner',
           phoneNumber: p.ownerPhone ?? null,

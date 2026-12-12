@@ -1,11 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/lib/api-client';
+import { authStore } from '@/lib/auth-store';
 import { type OfflinePosOrderRecord, posOfflineStore } from '@/lib/idb-pos-queue';
 import { logger } from '@/logger';
 
+/**
+ * Manages brand-isolated IndexedDB offline order queuing and automatic background sync
+ * when network connectivity returns.
+ */
 export function usePosOfflineSync(branchId: string | undefined) {
   const qc = useQueryClient();
+  const brandHandle =
+    authStore.getSession()?.brandHandle ?? authStore.getTerminalLock()?.brandHandle;
+
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== 'undefined' ? navigator.onLine : true,
   );
@@ -17,15 +25,16 @@ export function usePosOfflineSync(branchId: string | undefined) {
       setQueuedOrders([]);
       return;
     }
-    const items = await posOfflineStore.listOrdersForBranch(branchId);
+    const items = await posOfflineStore.listOrdersForBranch(branchId, brandHandle);
     setQueuedOrders(items);
   }, [
     branchId,
+    brandHandle,
   ]);
 
   const flushPending = useCallback(async () => {
     if (!branchId || !navigator.onLine) return;
-    const pending = await posOfflineStore.getPendingOrdersForBranch(branchId);
+    const pending = await posOfflineStore.getPendingOrdersForBranch(branchId, brandHandle);
     if (pending.length === 0) return;
 
     setIsSyncing(true);
@@ -46,7 +55,7 @@ export function usePosOfflineSync(branchId: string | undefined) {
       });
 
       const syncedIds = pending.map((p) => p.clientOrderId);
-      await posOfflineStore.markOrdersSynced(syncedIds);
+      await posOfflineStore.markOrdersSynced(syncedIds, brandHandle);
       logger.info('Synced {count} offline POS orders for branch {branchId}', {
         count: syncedIds.length,
         branchId,
@@ -69,6 +78,7 @@ export function usePosOfflineSync(branchId: string | undefined) {
     }
   }, [
     branchId,
+    brandHandle,
     qc,
     refreshQueue,
   ]);

@@ -1,4 +1,4 @@
-import type { Permission, PosStaffClaims } from '@/api/models.generated';
+import type { Permission, PosDeviceContextResponse, PosStaffClaims } from '@/api/models.generated';
 import { appStorage } from './storage';
 
 export const ActorSource = {
@@ -41,9 +41,16 @@ export interface AuthSession {
 
 export interface TerminalLock {
   isLocked: true;
+  deviceId?: string;
+  deviceCode?: string;
+  terminalLabel?: string;
   brandId: string;
   branchId: string;
   brandHandle: string;
+  brandName?: string;
+  branchName?: string;
+  branchKey?: string;
+  cityKey?: string;
   branchCount?: number;
   currencyCode?: string;
   mode: TerminalMode;
@@ -63,12 +70,21 @@ const LAST_POS_CONTEXT_KEY = 'fapp_last_pos_context_v1';
 let memorySession: AuthSession | null = null;
 let memoryTerminalLock: TerminalLock | null = null;
 let memoryLastPosContext: LastPosContext | null = null;
+let memoryDeviceContext: PosDeviceContextResponse | null = null;
 const listeners = new Set<() => void>();
 
 function notifyListeners() {
   for (const listener of listeners) {
     listener();
   }
+}
+
+/**
+ * Detects whether the browser is currently running on a `pos-{brand}.*` subdomain.
+ */
+export function isPosSubdomainHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  return /^pos-[a-z0-9-]+\./i.test(window.location.hostname);
 }
 
 export const authStore = {
@@ -110,6 +126,47 @@ export const authStore = {
 
   getLastPosContext(): LastPosContext | null {
     return memoryLastPosContext;
+  },
+
+  getDeviceContext(): PosDeviceContextResponse | null {
+    return memoryDeviceContext;
+  },
+
+  /**
+   * Synchronizes server-resolved `/api/pos/device/context` into memory and terminal lock state.
+   */
+  async syncDeviceContext(ctx: PosDeviceContextResponse): Promise<void> {
+    memoryDeviceContext = ctx;
+    if (ctx.status === 'PAIRED') {
+      await this.lockTerminal({
+        deviceId: ctx.deviceId,
+        deviceCode: ctx.deviceCode,
+        terminalLabel: ctx.terminalLabel,
+        brandId: ctx.brandId,
+        branchId: ctx.branchId,
+        brandHandle: ctx.brandHandle,
+        brandName: ctx.brandName,
+        branchName: ctx.branchName,
+        branchKey: ctx.branchKey,
+        cityKey: ctx.cityKey,
+        currencyCode: ctx.currencyCode,
+        mode: ctx.terminalMode,
+      });
+      return;
+    }
+
+    if (
+      ctx.status === 'REVOKED' ||
+      ctx.status === 'TENANT_MISMATCH' ||
+      ctx.status === 'SUSPENDED'
+    ) {
+      memoryTerminalLock = null;
+      await appStorage.removeItem(TERMINAL_LOCK_KEY);
+      await this.clearSession();
+      return;
+    }
+
+    notifyListeners();
   },
 
   hasPermission(permission: Permission): boolean {
@@ -170,9 +227,16 @@ export const authStore = {
   },
 
   async lockTerminal(params: {
+    deviceId?: string;
+    deviceCode?: string;
+    terminalLabel?: string;
     brandId: string;
     branchId: string;
     brandHandle: string;
+    brandName?: string;
+    branchName?: string;
+    branchKey?: string;
+    cityKey?: string;
     branchCount?: number;
     currencyCode?: string;
     mode?: TerminalMode;
@@ -181,9 +245,16 @@ export const authStore = {
     const branchCount = params.branchCount ?? memorySession?.assignedBranches?.length ?? 1;
     const lock: TerminalLock = {
       isLocked: true,
+      deviceId: params.deviceId,
+      deviceCode: params.deviceCode,
+      terminalLabel: params.terminalLabel,
       brandId: params.brandId,
       branchId: params.branchId,
       brandHandle: params.brandHandle,
+      brandName: params.brandName,
+      branchName: params.branchName,
+      branchKey: params.branchKey,
+      cityKey: params.cityKey,
       branchCount,
       currencyCode: params.currencyCode,
       mode,
@@ -205,6 +276,7 @@ export const authStore = {
 
   async unlockTerminal(): Promise<void> {
     memoryTerminalLock = null;
+    memoryDeviceContext = null;
     await appStorage.removeItem(TERMINAL_LOCK_KEY);
     await this.clearSession();
   },

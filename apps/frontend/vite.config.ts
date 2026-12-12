@@ -9,6 +9,9 @@ import { pwaConfig } from './pwa.config.ts';
 
 const isCapacitor = process.env.CAPACITOR_BUILD === 'true';
 
+/**
+ * Streams browser LogTape entries to local `./logs/dev-frontend.log` during Vite dev.
+ */
 function devFileLoggerPlugin(): Plugin {
   const logsDir = path.resolve(import.meta.dirname, './logs');
   const logFile = path.join(logsDir, 'dev-frontend.log');
@@ -38,7 +41,7 @@ function devFileLoggerPlugin(): Plugin {
             try {
               fs.appendFileSync(logFile, `${body.trim()}\n---\n`, 'utf8');
             } catch {
-              // Ignore write failure
+              // Ignore log write errors in local dev
             }
           }
           res.statusCode = 204;
@@ -50,10 +53,18 @@ function devFileLoggerPlugin(): Plugin {
 }
 
 export default defineConfig({
-  // server: {
-  //   port: 4411, // Change this to your preferred port
-  //   strictPort: true, // Optional: if true, Vite will exit if the port is already taken
-  // },
+  server: {
+    // Bind wildcard hosts so `pos-{brand}.localhost:5173` resolves in local dev
+    host: true,
+    port: 5173,
+    proxy: {
+      // Preserve `Host: pos-{brand}.localhost:5173` so Hono resolves tenant subdomain & cookies
+      '/api': {
+        target: 'http://localhost:3000',
+        changeOrigin: false,
+      },
+    },
+  },
   plugins: [
     devFileLoggerPlugin(),
     tanstackRouter({

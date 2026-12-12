@@ -28,7 +28,25 @@ export class ApiClientError extends Error {
   }
 }
 
-export const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000';
+/**
+ * Use same-origin relative `/api` in Vite dev so `pos-{brand}.localhost:5173` forwards the
+ * original Host header and shares `HttpOnly` `pos_device_token` cookies cleanly.
+ */
+function resolveApiBaseUrl(): string {
+  if (import.meta.env.DEV && typeof window !== 'undefined') {
+    const host = window.location.hostname.toLowerCase();
+    if (host === 'localhost' || host.endsWith('.localhost')) {
+      return '';
+    }
+  }
+  const configured = import.meta.env.VITE_API_URL?.trim();
+  if (configured && configured !== 'http:') {
+    return configured.replace(/\/$/, '');
+  }
+  return 'http://localhost:3000';
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
 
 const requestPayloads = new WeakMap<Request, unknown>();
 
@@ -174,6 +192,7 @@ const posMiddleware: Middleware = {
 
 export const api = createClient<paths>({
   baseUrl: API_BASE_URL,
+  credentials: 'include',
 });
 
 api.use(posMiddleware);

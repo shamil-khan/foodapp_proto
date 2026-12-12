@@ -1,5 +1,5 @@
 // AUTO-GENERATED FILE — DO NOT EDIT MANUALLY
-// Generated at: 2026-12-07T01:58:55.098Z
+// Generated at: 2026-12-11T08:18:32.533Z
 // Run `pnpm db:codegen` after applying new SQL migrations.
 
 export interface TableMeta<TCols extends Record<string, string>, TRow, TInsert = Partial<TRow>> {
@@ -356,6 +356,7 @@ export interface BrandBranchRow {
   maxReceivableCreditLimit: string;
   county: string | null;
   servesOnline: boolean;
+  allowedCidrs: string | null;
 }
 
 export interface BrandBranchInsert {
@@ -401,6 +402,7 @@ export interface BrandBranchInsert {
   maxReceivableCreditLimit?: string;
   county?: string | null;
   servesOnline?: boolean;
+  allowedCidrs?: string | null;
 }
 
 export const BrandBranchTable: TableMeta<
@@ -447,6 +449,7 @@ export const BrandBranchTable: TableMeta<
     maxReceivableCreditLimit: '"maxReceivableCreditLimit"';
     county: '"county"';
     servesOnline: '"servesOnline"';
+    allowedCidrs: '"allowedCidrs"';
   },
   BrandBranchRow,
   BrandBranchInsert
@@ -495,6 +498,7 @@ export const BrandBranchTable: TableMeta<
     maxReceivableCreditLimit: '"maxReceivableCreditLimit"',
     county: '"county"',
     servesOnline: '"servesOnline"',
+    allowedCidrs: '"allowedCidrs"',
   },
 } as const;
 
@@ -588,6 +592,8 @@ export interface BrandStaffRow {
   username: string | null;
   phoneNumber: string | null;
   phoneVerified: boolean;
+  staffCode: string | null;
+  pinHash: string | null;
 }
 
 export interface BrandStaffInsert {
@@ -607,6 +613,8 @@ export interface BrandStaffInsert {
   username?: string | null;
   phoneNumber?: string | null;
   phoneVerified?: boolean;
+  staffCode?: string | null;
+  pinHash?: string | null;
 }
 
 export const BrandStaffTable: TableMeta<
@@ -627,6 +635,8 @@ export const BrandStaffTable: TableMeta<
     username: '"username"';
     phoneNumber: '"phoneNumber"';
     phoneVerified: '"phoneVerified"';
+    staffCode: '"staffCode"';
+    pinHash: '"pinHash"';
   },
   BrandStaffRow,
   BrandStaffInsert
@@ -649,6 +659,8 @@ export const BrandStaffTable: TableMeta<
     username: '"username"',
     phoneNumber: '"phoneNumber"',
     phoneVerified: '"phoneVerified"',
+    staffCode: '"staffCode"',
+    pinHash: '"pinHash"',
   },
 } as const;
 
@@ -1035,6 +1047,91 @@ export const CustomerSavedSearchTable: TableMeta<
     postcodeSector: '"postcodeSector"',
     tag: '"tag"',
     lastUsedAt: '"lastUsedAt"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface DeviceProvisioningRequestRow {
+  id: string;
+  brandId: string;
+  branchId: string;
+  requestedByStaffId: string;
+  quantity: number;
+  terminalMode: string;
+  hardwareNotes: string | null;
+  shippingAddress: string;
+  status: string;
+  fulfilledByPlatformUserId: string | null;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface DeviceProvisioningRequestInsert {
+  id?: string;
+  brandId: string;
+  branchId: string;
+  requestedByStaffId: string;
+  quantity?: number;
+  terminalMode?: string;
+  hardwareNotes?: string | null;
+  shippingAddress: string;
+  status?: string;
+  fulfilledByPlatformUserId?: string | null;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const DeviceProvisioningRequestTable: TableMeta<
+  {
+    id: '"id"';
+    brandId: '"brandId"';
+    branchId: '"branchId"';
+    requestedByStaffId: '"requestedByStaffId"';
+    quantity: '"quantity"';
+    terminalMode: '"terminalMode"';
+    hardwareNotes: '"hardwareNotes"';
+    shippingAddress: '"shippingAddress"';
+    status: '"status"';
+    fulfilledByPlatformUserId: '"fulfilledByPlatformUserId"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  DeviceProvisioningRequestRow,
+  DeviceProvisioningRequestInsert
+> = {
+  table: '"DeviceProvisioningRequest"',
+  cols: {
+    id: '"id"',
+    brandId: '"brandId"',
+    branchId: '"branchId"',
+    requestedByStaffId: '"requestedByStaffId"',
+    quantity: '"quantity"',
+    terminalMode: '"terminalMode"',
+    hardwareNotes: '"hardwareNotes"',
+    shippingAddress: '"shippingAddress"',
+    status: '"status"',
+    fulfilledByPlatformUserId: '"fulfilledByPlatformUserId"',
     rowVersion: '"rowVersion"',
     createdAt: '"createdAt"',
     createdBy: '"createdBy"',
@@ -2303,6 +2400,99 @@ export const PaymentConfigTable: TableMeta<
     brandId: '"brandId"',
     routingPolicy: '"routingPolicy"',
     merchantToken: '"merchantToken"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface PosTerminalDeviceRow {
+  id: string;
+  brandId: string;
+  branchId: string;
+  deviceCode: string;
+  label: string;
+  terminalMode: string;
+  tokenHash: string | null;
+  status: string;
+  pairedByStaffId: string | null;
+  lastSeenAt: Date | null;
+  revokedAt: Date | null;
+  revokedBy: string | null;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface PosTerminalDeviceInsert {
+  id?: string;
+  brandId: string;
+  branchId: string;
+  deviceCode: string;
+  label: string;
+  terminalMode?: string;
+  tokenHash?: string | null;
+  status?: string;
+  pairedByStaffId?: string | null;
+  lastSeenAt?: Date | null;
+  revokedAt?: Date | null;
+  revokedBy?: string | null;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const PosTerminalDeviceTable: TableMeta<
+  {
+    id: '"id"';
+    brandId: '"brandId"';
+    branchId: '"branchId"';
+    deviceCode: '"deviceCode"';
+    label: '"label"';
+    terminalMode: '"terminalMode"';
+    tokenHash: '"tokenHash"';
+    status: '"status"';
+    pairedByStaffId: '"pairedByStaffId"';
+    lastSeenAt: '"lastSeenAt"';
+    revokedAt: '"revokedAt"';
+    revokedBy: '"revokedBy"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  PosTerminalDeviceRow,
+  PosTerminalDeviceInsert
+> = {
+  table: '"PosTerminalDevice"',
+  cols: {
+    id: '"id"',
+    brandId: '"brandId"',
+    branchId: '"branchId"',
+    deviceCode: '"deviceCode"',
+    label: '"label"',
+    terminalMode: '"terminalMode"',
+    tokenHash: '"tokenHash"',
+    status: '"status"',
+    pairedByStaffId: '"pairedByStaffId"',
+    lastSeenAt: '"lastSeenAt"',
+    revokedAt: '"revokedAt"',
+    revokedBy: '"revokedBy"',
     rowVersion: '"rowVersion"',
     createdAt: '"createdAt"',
     createdBy: '"createdBy"',

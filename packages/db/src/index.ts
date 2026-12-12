@@ -25,6 +25,6 @@ export * from '../generated/schema.generated.ts';
 
 export * from './sql-builder.ts';
 
-export * from './types.ts';
+export * from './types/index.ts';
 
 export * from './unit-of-work.ts';
