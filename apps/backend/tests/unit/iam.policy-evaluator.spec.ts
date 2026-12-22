@@ -1,9 +1,29 @@
+import * as crypto from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
   AuthorizationPolicy,
   resolveDefaultPermissionsForActor,
 } from '@/core/application/authorization';
 import { evaluateEffectivePermissions } from '@/iam/domain/permission-evaluator';
+import { AppUserTokenService, PosTokenService } from '@/iam/infrastructure/pos-token-service';
+import { buildPlatformAdminContext, SEED_IDS } from '../helpers/test-fixtures';
+
+const JWT_SECRET = process.env.BETTER_AUTH_SECRET ?? 'dev_pos_secret_change_in_prod';
+
+function signTestHs256Jwt(payload: Record<string, unknown>, secret = JWT_SECRET): string {
+  const header = Buffer.from(
+    JSON.stringify({
+      alg: 'HS256',
+      typ: 'JWT',
+    }),
+  ).toString('base64url');
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = crypto
+    .createHmac('sha256', secret)
+    .update(`${header}.${body}`)
+    .digest('base64url');
+  return `${header}.${body}.${signature}`;
+}
 
 describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor Isolation', () => {
   it('allows direct ALLOW grants and enforces explicit DENY precedence over role permissions', () => {
@@ -32,7 +52,7 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
           permission: 'orders:comp:waive',
           effect: 'ALLOW',
           validFrom: '2026-11-24T10:00:00.000Z',
-          expiresAt: '2026-11-24T11:30:00.000Z', // expired
+          expiresAt: '2026-11-24T11:30:00.000Z',
         },
       ],
       now,
@@ -45,28 +65,17 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
   });
 
   it('isolates PLATFORM_STAFF from customer and unapproved tenant operations', () => {
-    const adminPerms = resolveDefaultPermissionsForActor({
-      actorSource: 'PLATFORM_STAFF',
-    });
-
-    const policy = new AuthorizationPolicy({
-      requestId: 'req-admin-1',
-      actorId: 'admin-1',
-      actorSource: 'PLATFORM_STAFF',
-      permissions: adminPerms,
-    });
+    const policy = new AuthorizationPolicy(buildPlatformAdminContext());
 
     expect(policy.hasPermission('platform:brands:manage')).toBe(true);
     expect(policy.hasPermission('storefront:orders:place')).toBe(false);
     expect(policy.hasPermission('orders:place')).toBe(false);
-    expect(policy.assertBranchAccess('branch-1', 'branch:status:manage').ok).toBe(false);
+    expect(policy.assertBranchAccess(SEED_IDS.CLIFTON_BRANCH, 'branch:status:manage').ok).toBe(
+      false,
+    );
   });
 
   it('never leaks wildcard ALL_PERMISSIONS on ANONYMOUS defaults and strips non-tenant rights from POS tokens', async () => {
-    const { Hono } = await import('hono');
-    const { PosTokenService } = await import('@/iam/infrastructure/pos-token-service');
-    const { sign } = await import('hono/jwt');
-
     const dbExports = await import('@foodapp/db');
     expect('ALL_PERMISSIONS' in dbExports).toBe(false);
     expect('SYSTEM_ACTORS' in dbExports).toBe(false);
@@ -76,52 +85,87 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
     });
     expect(anonymousDefaults).toEqual([]);
 
-    const forgedJwt = await sign(
-      {
-        staffId: 'staff-1',
-        brandId: 'brand-1',
-        brandHandle: 'pizza-hut',
-        activeBranchId: 'branch-1',
-        activeBranchKey: 'clifton',
-        roleId: 'role-1',
-        role: 'OWNER',
-        name: 'Tom',
-        email: 'tom@pizza-hut.com',
-        permissions: [
-          'orders:read',
-          'platform:brands:manage',
-          'storefront:orders:place',
-          '*',
-        ],
-        assignedBranches: [],
-        exp: Math.floor(Date.now() / 1000) + 3600,
-      },
-      process.env.BETTER_AUTH_SECRET ?? 'dev_pos_secret_change_in_prod',
-      'HS256',
-    );
+    const forgedJwt = signTestHs256Jwt({
+      staffId: SEED_IDS.TOM_STAFF,
+      brandId: SEED_IDS.PIZZA_HUT_BRAND,
+      brandHandle: 'pizza-hut',
+      activeBranchId: SEED_IDS.CLIFTON_BRANCH,
+      activeBranchKey: 'clifton',
+      roleId: 'role-1',
+      roleName: 'OWNER',
+      name: 'Tom',
+      email: 'tom@pizza-hut.com',
+      permissions: [
+        'orders:read',
+        'platform:brands:manage',
+        'storefront:orders:place',
+        '*',
+      ],
+      assignedBranches: [
+        {
+          branchId: SEED_IDS.CLIFTON_BRANCH,
+          branchName: 'Clifton',
+          branchKey: 'clifton',
+          city: 'Bristol',
+          cityKey: 'bristol',
+          roleId: 'role-1',
+          roleName: 'OWNER',
+          isPrimary: true,
+        },
+      ],
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    });
 
     const svc = new PosTokenService();
-    const testApp = new Hono();
-    testApp.get('/check', async (c) => {
-      const claims = await svc.verifyRequestToken(c);
-      return c.json({
-        permissions: claims?.permissions ?? [],
-      });
-    });
+    const claims = await svc.verifyRawToken(forgedJwt);
 
-    const res = await testApp.request('/check', {
-      headers: {
-        Authorization: `Bearer ${forgedJwt}`,
-      },
-    });
-    const body = (await res.json()) as {
-      permissions: string[];
-    };
-
-    expect(body.permissions).toEqual([
+    expect(claims).not.toBeNull();
+    expect(claims?.staffId).toBe(SEED_IDS.TOM_STAFF);
+    expect(claims?.brandId).toBe(SEED_IDS.PIZZA_HUT_BRAND);
+    expect(claims?.assignedBranches).toHaveLength(1);
+    expect(claims?.permissions).toEqual([
       'orders:read',
     ]);
-    expect(body.permissions).not.toContain('platform:brands:manage');
-    expect(body.permissions).not.toContain('storefront:orders:place');
+    expect(claims?.permissions).not.toContain('platform:brands:manage');
+    expect(claims?.permissions).not.toContain('storefront:orders:place');
+  });
+
+  it('rejects empty, expired, tampered, and APP_USER tokens in PosTokenService.verifyRawToken', async () => {
+    const posSvc = new PosTokenService();
+    const appUserSvc = new AppUserTokenService();
+
+    expect(await posSvc.verifyRawToken('')).toBeNull();
+    expect(await posSvc.verifyRawToken('malformed.token.value')).toBeNull();
+
+    const expiredJwt = signTestHs256Jwt({
+      staffId: SEED_IDS.TOM_STAFF,
+      brandId: SEED_IDS.PIZZA_HUT_BRAND,
+      permissions: [
+        'orders:read',
+      ],
+      exp: Math.floor(Date.now() / 1000) - 60,
+    });
+    expect(await posSvc.verifyRawToken(expiredJwt)).toBeNull();
+
+    const wrongSecretJwt = signTestHs256Jwt(
+      {
+        staffId: SEED_IDS.TOM_STAFF,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        permissions: [
+          'orders:read',
+        ],
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      },
+      'wrong-secret-key',
+    );
+    expect(await posSvc.verifyRawToken(wrongSecretJwt)).toBeNull();
+
+    const customerJwt = await appUserSvc.issueUserToken({
+      userId: SEED_IDS.CUSTOMER_ALICE,
+      actorSource: 'CUSTOMER',
+      email: 'alice@example.com',
+      name: 'Alice',
+    });
+    expect(await posSvc.verifyRawToken(customerJwt)).toBeNull();
   });
 });

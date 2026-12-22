@@ -57,7 +57,8 @@ VALUES
     'ORDER_ACCEPTANCE',
     '{"label":"Whitechapel Station Forecourt Pickup","areaLocality":"Whitechapel","instructions":"Call 5 mins prior; host hands over sealed bag at Main Entrance.","latitude":51.5194,"longitude":-0.0612}'::JSONB,
     '[{"userId":"11111111-1111-4111-8111-111111111111","status":"APPROVED"}]'::JSONB,
-    'ALL_BRAND_ITEMS',
+    -- OPT_OUT_DEFAULT: inherits all brand-wide menu items unless explicitly excluded
+    'OPT_OUT_DEFAULT',
     25,
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()
@@ -88,7 +89,7 @@ VALUES
     'ORDER_ACCEPTANCE',
     NULL,
     '[]'::JSONB,
-    'ALL_BRAND_ITEMS',
+    'OPT_OUT_DEFAULT',
     14,
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()
@@ -119,7 +120,7 @@ VALUES
     'ORDER_ACCEPTANCE',
     NULL,
     '[]'::JSONB,
-    'ALL_BRAND_ITEMS',
+    'OPT_OUT_DEFAULT',
     12,
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()
@@ -150,7 +151,7 @@ VALUES
     'ORDER_ACCEPTANCE',
     NULL,
     '[]'::JSONB,
-    'ALL_BRAND_ITEMS',
+    'OPT_OUT_DEFAULT',
     18,
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()
@@ -181,7 +182,8 @@ VALUES
     'ORDER_ACCEPTANCE',
     NULL,
     '[]'::JSONB,
-    'SELECTED_ITEMS_ONLY',
+    -- OPT_IN_ONLY: brand-wide items stay hidden until explicitly opted in via BranchMenuOverride
+    'OPT_IN_ONLY',
     16,
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()
@@ -212,7 +214,7 @@ VALUES
     'ORDER_ACCEPTANCE',
     NULL,
     '[]'::JSONB,
-    'ALL_BRAND_ITEMS',
+    'OPT_OUT_DEFAULT',
     20,
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()
@@ -243,7 +245,7 @@ VALUES
     'ORDER_ACCEPTANCE',
     NULL,
     '[]'::JSONB,
-    'ALL_BRAND_ITEMS',
+    'OPT_OUT_DEFAULT',
     20,
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()
@@ -274,7 +276,8 @@ VALUES
     'ORDER_ACCEPTANCE',
     NULL,
     '[]'::JSONB,
-    'SELECTED_ITEMS_ONLY',
+    -- OPT_IN_ONLY: branch curates its own subset from the central brand catalog
+    'OPT_IN_ONLY',
     18,
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()

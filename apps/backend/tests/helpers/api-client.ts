@@ -1,3 +1,5 @@
+import { SEED_CREDENTIALS } from './test-fixtures';
+
 export interface ApiResponse<T = Record<string, unknown>> {
   status: number;
   headers: Headers;
@@ -11,20 +13,30 @@ export interface RequestOptions {
   headers?: Record<string, string>;
 }
 
-/**
- * GoF Facade: Encapsulates live HTTP fetch calls, cookie jar persistence,
- * Bearer JWT headers, and JSON response parsing for smoke tests.
- */
+export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
+
+// HTTP client supporting both live-server fetch (smoke) and in-process app.request (integration)
 export class ApiTestClient {
   private readonly baseUrl: string;
+  private readonly fetchFn: FetchLike;
   private readonly cookieJar = new Map<string, string>();
 
-  constructor(baseUrl = process.env.TEST_BASE_URL ?? 'http://localhost:3000') {
+  constructor(
+    baseUrl = process.env.TEST_BASE_URL ?? 'http://localhost:3000',
+    fetchFn: FetchLike = (input, init) => globalThis.fetch(input, init),
+  ) {
     this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.fetchFn = fetchFn;
   }
 
   public clearCookies(): void {
     this.cookieJar.clear();
+  }
+
+  public getCookieHeader(): string {
+    return Array.from(this.cookieJar.entries())
+      .map(([k, v]) => `${k}=${v}`)
+      .join('; ');
   }
 
   public async get<T = Record<string, unknown>>(
@@ -82,12 +94,10 @@ export class ApiTestClient {
       headers.Authorization = `Bearer ${options.token}`;
     }
     if (options?.useCookies && this.cookieJar.size > 0) {
-      headers.Cookie = Array.from(this.cookieJar.entries())
-        .map(([k, v]) => `${k}=${v}`)
-        .join('; ');
+      headers.Cookie = this.getCookieHeader();
     }
 
-    const res = await fetch(`${this.baseUrl}${path}`, {
+    const res = await this.fetchFn(`${this.baseUrl}${path}`, {
       method,
       headers,
       body: payload !== undefined ? JSON.stringify(payload) : undefined,
@@ -136,16 +146,33 @@ export async function loginPosStaff(
   client: ApiTestClient,
   credentials: {
     brandHandle: string;
-    email: string;
+    identifier?: string;
+    email?: string;
     password: string;
     branchId?: string;
-  },
+  } = SEED_CREDENTIALS.TOM_OWNER,
 ): Promise<string> {
   const res = await client.post<{
     token: string;
   }>('/api/pos/auth/login', credentials);
   if (res.status !== 200 || !res.body.token) {
     throw new Error(`POS login failed (${res.status}): ${res.rawText}`);
+  }
+  return res.body.token;
+}
+
+export async function loginPlatformAdmin(
+  client: ApiTestClient,
+  credentials: {
+    email: string;
+    password: string;
+  } = SEED_CREDENTIALS.PLATFORM_ADMIN,
+): Promise<string> {
+  const res = await client.post<{
+    token: string;
+  }>('/api/admin/auth/login', credentials);
+  if (res.status !== 200 || !res.body.token) {
+    throw new Error(`Admin login failed (${res.status}): ${res.rawText}`);
   }
   return res.body.token;
 }

@@ -1,17 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { CUSTOMER_PERMISSIONS, pgPool, redisClient, SYSTEM_ROLE_DEFINITIONS } from '@foodapp/db';
+import { pgPool, redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rootContainer } from '@/container';
-import { AppLogger } from '@/logger';
 import { signDeliveryWebhookPayload } from '@/orders/infrastructure/mocks/simulated-courier';
+import { buildCustomerContext, buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
+import { withScopedServices } from '../helpers/test-harness';
 
 describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot Audit', () => {
-  const brandId = 'a0000000-0000-4000-8000-000000000003';
-  const branchId = 'b0000000-0000-4000-8000-000000000003';
-  const menuItemId = 'e0000000-0000-4000-8000-000000000003';
-  const customerId = '11111111-1111-4111-8111-111111111111';
-  const leoStaffId = 'c0000000-0000-4000-8000-000000000003';
-
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
   });
@@ -21,55 +15,35 @@ describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot A
   });
 
   it('normalizes signed courier delivery webhook into COMPLETED status and rejects unsigned/invalid transitions', async () => {
-    const customerScope = rootContainer.createScope({
-      request: {
-        requestId: randomUUID(),
-        actorId: customerId,
-        actorSource: 'CUSTOMER',
-        permissions: CUSTOMER_PERMISSIONS,
-      },
-      log: new AppLogger('int-3pl-customer'),
+    const burgerLabCtx = buildPosStaffContext({
+      actorId: SEED_IDS.BURGERLAB_OWNER,
+      brandId: SEED_IDS.BURGERLAB_BRAND,
+      branchId: SEED_IDS.BURGERLAB_BRANCH,
     });
 
-    const branchScope = rootContainer.createScope({
-      request: {
-        requestId: randomUUID(),
-        actorId: leoStaffId,
-        actorSource: 'POS_STAFF',
-        brandId,
-        branchId,
-        permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
-      },
-      log: new AppLogger('int-3pl-branch'),
-    });
-
-    try {
-      const checkout = await customerScope.get('commandBus').dispatch<{
-        ok: boolean;
-        value?: {
-          orderId: string;
-        };
-      }>('CheckoutOrder', {
-        branchId,
+    const orderId = await withScopedServices(buildCustomerContext(), async (customerScope) => {
+      const checkout = await customerScope.get('commandBus').dispatch('CheckoutOrder', {
+        branchId: SEED_IDS.BURGERLAB_BRANCH,
         orderSource: 'ONLINE_DELIVERY',
         paymentMethod: 'ONLINE_GATEWAY',
         paymentToken: 'tok_visa_approved',
         items: [
           {
-            menuItemId,
+            menuItemId: SEED_IDS.BURGERLAB_ITEM,
             quantity: 1,
           },
         ],
       });
       expect(checkout.ok).toBe(true);
-      if (!checkout.ok || !checkout.value) return;
+      return checkout.ok ? checkout.value.orderId : '';
+    });
 
-      const orderId = checkout.value.orderId;
+    if (!orderId) return;
+
+    await withScopedServices(burgerLabCtx, async (branchScope) => {
       const branchBus = branchScope.get('commandBus');
 
-      const illegalJump = await branchBus.dispatch<{
-        ok: boolean;
-      }>('TransitionOrderStatus', {
+      const illegalJump = await branchBus.dispatch('TransitionOrderStatus', {
         orderId,
         toStatus: 'COMPLETED',
       });
@@ -82,9 +56,7 @@ describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot A
         'READY_FOR_PICKUP',
         'OUT_FOR_DELIVERY',
       ] as const) {
-        const tr = await branchBus.dispatch<{
-          ok: boolean;
-        }>('TransitionOrderStatus', {
+        const tr = await branchBus.dispatch('TransitionOrderStatus', {
           orderId,
           toStatus,
         });
@@ -111,9 +83,7 @@ describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot A
       );
       expect(parsed?.mappedOrderStatus).toBe('COMPLETED');
 
-      const finalTr = await branchBus.dispatch<{
-        ok: boolean;
-      }>('TransitionOrderStatus', {
+      const finalTr = await branchBus.dispatch('TransitionOrderStatus', {
         orderId,
         toStatus: 'COMPLETED',
         reason: 'Courier stuart: DELIVERED',
@@ -131,9 +101,6 @@ describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot A
       ]);
       expect(statusRow.rows[0]?.status).toBe('COMPLETED');
       expect(statusRow.rows[0]?.deliveryProviderCode).toBe('stuart');
-    } finally {
-      await customerScope.dispose();
-      await branchScope.dispose();
-    }
+    });
   });
 });

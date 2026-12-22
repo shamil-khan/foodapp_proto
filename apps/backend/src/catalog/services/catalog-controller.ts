@@ -1,12 +1,8 @@
-import type { KdsRoutingTarget, MenuPricingPolicyMode, PriceApprovalStatus } from '@foodapp/db';
 import type { Context } from 'hono';
-import type { BrandCategoryDto, DiscoverDishesResultDto } from '@/catalog/application/queries';
-import type { CompiledMenuSnapshot } from '@/catalog/domain/menu-snapshot-builder';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
-import type { DomainError, Result } from '@/core/domain/result';
-import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 
+// Thin HTTP controller for public storefront dish discovery & compiled branch menu snapshots
 export class CatalogController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
@@ -16,6 +12,8 @@ export class CatalogController {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
     this.request = request;
+    void this.commandBus;
+    void this.request;
   }
 
   async discoverDishes(
@@ -32,27 +30,8 @@ export class CatalogController {
       take?: number;
     },
   ) {
-    const result = await this.queryBus.ask<DiscoverDishesResultDto>('DiscoverDishes', query);
-    return c.json(
-      {
-        items: [
-          ...result.items,
-        ].map((item) => ({
-          ...item,
-          ingredientTags: [
-            ...item.ingredientTags,
-          ],
-          allergenFlags: [
-            ...item.allergenFlags,
-          ],
-        })),
-        total: result.total,
-        skip: result.skip,
-        take: result.take,
-        hasMore: result.hasMore,
-      },
-      200,
-    );
+    const result = await this.queryBus.ask('DiscoverDishes', query);
+    return c.json(result, 200);
   }
 
   async getBranchMenuSnapshot(
@@ -60,186 +39,52 @@ export class CatalogController {
     params: {
       branchId: string;
     },
-    query: {
+    query?: {
       tag?: string;
     },
   ) {
-    const snapshot = await this.queryBus.ask<CompiledMenuSnapshot | null>('GetBranchMenuSnapshot', {
+    const snapshot = await this.queryBus.ask('GetBranchMenuSnapshot', {
       branchId: params.branchId,
-      tag: query.tag,
     });
-    if (!snapshot)
+    if (!snapshot) {
       return c.json(
         {
-          code: 'NOT_FOUND',
+          code: 'BRANCH_NOT_FOUND',
           error: 'Branch menu not found',
         },
         404,
       );
-    return c.json(snapshot, 200);
-  }
-
-  async listBrandCategories(
-    c: Context<AppEnv>,
-    query: {
-      brandId?: string;
-    },
-  ) {
-    const brandId = query.brandId ?? this.request.brandId;
-    if (!brandId) {
-      return c.json(
-        {
-          code: 'MISSING_TENANT',
-          error: 'brandId is required',
-        },
-        403,
-      );
     }
-    const categories = await this.queryBus.ask<BrandCategoryDto[]>('ListBrandCategories', {
-      brandId,
-    });
+
+    const rawTag = query?.tag?.trim().toLowerCase();
+    if (!rawTag) {
+      return c.json(snapshot, 200);
+    }
+
+    const normalizedTag = rawTag.startsWith('#') ? rawTag : `#${rawTag}`;
+    const filteredCategories = snapshot.categories
+      .map((cat) => ({
+        id: cat.id,
+        name: cat.name,
+        sortWeight: cat.sortWeight,
+        items: cat.items.filter((item) => item.ingredientTags.includes(normalizedTag)),
+      }))
+      .filter((cat) => cat.items.length > 0);
+
     return c.json(
       {
-        categories,
+        brandId: snapshot.brandId,
+        branchId: snapshot.branchId,
+        brandName: snapshot.brandName,
+        countryCode: snapshot.countryCode,
+        currencyCode: snapshot.currencyCode,
+        branchName: snapshot.branchName,
+        postcodeSector: snapshot.postcodeSector,
+        versionHash: snapshot.versionHash,
+        generatedAt: snapshot.generatedAt,
+        categories: filteredCategories,
       },
       200,
     );
-  }
-
-  async upsertPricingPolicy(
-    c: Context<AppEnv>,
-    body: {
-      brandId?: string;
-      branchId?: string | null;
-      menuPricingMode: MenuPricingPolicyMode;
-      maxDirectPriceDeltaPercent: number;
-      allowBranchLocalItems: boolean;
-      maxDirectOrderDiscountPercent: number;
-      allowFullCompWaiveOff: boolean;
-      requireReasonForCompOrDiscount: boolean;
-      maxDirectRefundAmount: number;
-    },
-  ) {
-    const brandId = body.brandId ?? this.request.brandId;
-    if (!brandId)
-      return c.json(
-        {
-          code: 'MISSING_TENANT',
-          error: 'brandId is required',
-        },
-        403,
-      );
-    const result = await this.commandBus.dispatch<Result<void, DomainError>>(
-      'UpsertPricingPolicy',
-      {
-        ...body,
-        brandId,
-      },
-    );
-    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
-    return c.json(
-      {
-        success: true as const,
-      },
-      200,
-    );
-  }
-
-  async upsertBranchMenuOverride(
-    c: Context<AppEnv>,
-    params: {
-      branchId: string;
-      itemId: string;
-    },
-    body: {
-      isIncluded?: boolean;
-      isAvailable?: boolean;
-      proposedPrice?: number | null;
-    },
-  ) {
-    const result = await this.commandBus.dispatch<
-      Result<
-        {
-          approvalStatus: PriceApprovalStatus;
-          priceOverride: number | null;
-          pendingPriceOverride: number | null;
-        },
-        DomainError
-      >
-    >('UpsertBranchMenuOverride', {
-      branchId: params.branchId,
-      menuItemId: params.itemId,
-      ...body,
-    });
-    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
-    return c.json(result.value, 200);
-  }
-
-  async reviewPriceOverride(
-    c: Context<AppEnv>,
-    params: {
-      branchId: string;
-      itemId: string;
-    },
-    body: {
-      decision: 'APPROVED' | 'REJECTED';
-      reviewNote?: string;
-    },
-  ) {
-    const result = await this.commandBus.dispatch<Result<void, DomainError>>(
-      'ReviewPriceOverride',
-      {
-        branchId: params.branchId,
-        menuItemId: params.itemId,
-        ...body,
-      },
-    );
-    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
-    return c.json(
-      {
-        success: true as const,
-      },
-      200,
-    );
-  }
-
-  async createMenuItem(
-    c: Context<AppEnv>,
-    body: {
-      brandId?: string;
-      categoryId: string;
-      branchId?: string | null;
-      name: string;
-      description?: string;
-      basePrice: number;
-      vatRate?: number;
-      imageUrl?: string | null;
-      allergenFlags?: string[];
-      ingredientTags?: string[];
-      kdsTarget?: KdsRoutingTarget;
-    },
-  ) {
-    const brandId = body.brandId ?? this.request.brandId;
-    if (!brandId)
-      return c.json(
-        {
-          code: 'MISSING_TENANT',
-          error: 'brandId is required',
-        },
-        403,
-      );
-    const result = await this.commandBus.dispatch<
-      Result<
-        {
-          menuItemId: string;
-        },
-        DomainError
-      >
-    >('CreateMenuItem', {
-      ...body,
-      brandId,
-    });
-    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
-    return c.json(result.value, 201);
   }
 }

@@ -70,16 +70,16 @@ PostgreSQL schema, sequential SQL migrations, deterministic development/test see
 
 ### Brands & Branches (`02_catalog_brands.sql` & `03_catalog_branches.sql`)
 
-| Brand (`handle`)                        | Branch (`cityKey` / `branchKey`)   | Kitchen Type                           | Branch UUID                            |
-| :-------------------------------------- | :--------------------------------- | :------------------------------------- | :------------------------------------- |
-| **Zara's Kitchen** (`zaras-kitchen`)    | Whitechapel (`london/whitechapel`) | `HOME_KITCHEN`                         | `b0000000-0000-4000-8000-000000000001` |
-| **BiteIn** (`bitein`)                   | Westminster (`london/westminster`) | `BRAND_BRANCH`                         | `b0000000-0000-4000-8000-000000000002` |
-| **BurgerLab Cloud** (`burgerlab-cloud`) | Shoreditch (`london/shoreditch`)   | `CLOUD_KITCHEN`                        | `b0000000-0000-4000-8000-000000000003` |
-| **PizzaIn** (`pizzain`)                 | Deansgate (`manchester/deansgate`) | `BRAND_BRANCH`                         | `b0000000-0000-4000-8000-000000000004` |
-| **PizzaIn** (`pizzain`)                 | Didsbury (`manchester/didsbury`)   | `BRAND_BRANCH` (`SELECTED_ITEMS_ONLY`) | `b0000000-0000-4000-8000-000000000005` |
-| **Pizza Hut** (`pizza-hut`)             | Clifton (`bristol/clifton`)        | `BRAND_BRANCH`                         | `b0000000-0000-4000-8000-000000000006` |
-| **Pizza Hut** (`pizza-hut`)             | Edgbaston (`birmingham/edgbaston`) | `BRAND_BRANCH`                         | `b0000000-0000-4000-8000-000000000007` |
-| **Pizza Hut** (`pizza-hut`)             | Solihull (`birmingham/solihull`)   | `BRAND_BRANCH` (`SELECTED_ITEMS_ONLY`) | `b0000000-0000-4000-8000-000000000008` |
+| Brand (`handle`)                        | Branch (`cityKey` / `branchKey`)   | Kitchen Type                   | Branch UUID                            |
+| :-------------------------------------- | :--------------------------------- | :----------------------------- | :------------------------------------- |
+| **Zara's Kitchen** (`zaras-kitchen`)    | Whitechapel (`london/whitechapel`) | `HOME_KITCHEN`                 | `b0000000-0000-4000-8000-000000000001` |
+| **BiteIn** (`bitein`)                   | Westminster (`london/westminster`) | `BRAND_BRANCH`                 | `b0000000-0000-4000-8000-000000000002` |
+| **BurgerLab Cloud** (`burgerlab-cloud`) | Shoreditch (`london/shoreditch`)   | `CLOUD_KITCHEN`                | `b0000000-0000-4000-8000-000000000003` |
+| **PizzaIn** (`pizzain`)                 | Deansgate (`manchester/deansgate`) | `BRAND_BRANCH`                 | `b0000000-0000-4000-8000-000000000004` |
+| **PizzaIn** (`pizzain`)                 | Didsbury (`manchester/didsbury`)   | `BRAND_BRANCH` (`OPT_IN_ONLY`) | `b0000000-0000-4000-8000-000000000005` |
+| **Pizza Hut** (`pizza-hut`)             | Clifton (`bristol/clifton`)        | `BRAND_BRANCH`                 | `b0000000-0000-4000-8000-000000000006` |
+| **Pizza Hut** (`pizza-hut`)             | Edgbaston (`birmingham/edgbaston`) | `BRAND_BRANCH`                 | `b0000000-0000-4000-8000-000000000007` |
+| **Pizza Hut** (`pizza-hut`)             | Solihull (`birmingham/solihull`)   | `BRAND_BRANCH` (`OPT_IN_ONLY`) | `b0000000-0000-4000-8000-000000000008` |
 ### POS Staff Logins (`04_pbac_roles_staff.sql`)
 
 _(Dev password check accepts any non-empty password string such as `Password123!`.)_

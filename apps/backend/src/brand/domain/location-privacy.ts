@@ -45,12 +45,14 @@ export interface ProjectedBranchLocation {
   readonly takeawayWhitelistStatus: 'NOT_REQUIRED' | 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
 }
 
+export interface BranchLocationViewer {
+  readonly userId?: string;
+  readonly isPrivilegedStaffOrRider?: boolean;
+}
+
 export function projectBranchLocationForViewer(
   branch: BranchPrivacyInput,
-  viewer: {
-    readonly userId?: string;
-    readonly isPrivilegedStaffOrRider?: boolean;
-  } = {},
+  viewer: BranchLocationViewer = {},
 ): ProjectedBranchLocation {
   const fullLat = branch.latitude !== null ? Number.parseFloat(branch.latitude) : null;
   const fullLng = branch.longitude !== null ? Number.parseFloat(branch.longitude) : null;

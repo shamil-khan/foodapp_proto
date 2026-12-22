@@ -1,13 +1,22 @@
-import type { UnitOfWork } from '@foodapp/db';
 import Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
 import { MenuSnapshotBuilder } from '@/catalog/domain/menu-snapshot-builder';
 import { resolveMenuPricingStrategy } from '@/catalog/domain/pricing-workflow';
+import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
+import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
 import { InMemoryEventBus } from '@/core/application/event-bus';
 import { CompositeSpecification } from '@/core/patterns/specification';
-import { LoyaltySettlementEventHandler } from '@/loyalty/application/loyalty-event-handler';
-import { OrderCheckoutSaga } from '@/orders/application/order-checkout-saga';
+import {
+  LoyaltyHoldRequestedEventHandler,
+  type LoyaltyHoldRequestedPayload,
+} from '@/loyalty/application/wallet/loyalty-hold-requested-event-handler';
+import { OrderCheckoutSaga } from '@/orders/application/events/order-checkout-saga';
 import { OrderAggregate } from '@/orders/domain/order-aggregate';
+import type {
+  LoyaltyHoldConfirmedEvent,
+  LoyaltyHoldFailedEvent,
+} from '@/orders/domain/order-events';
+import { createFakeUnitOfWork } from '../helpers/fake-uow';
 
 describe('catalog.pricing-workflow & MenuSnapshotBuilder — Strategy & Builder Coverage', () => {
   const basePolicy = {
@@ -127,7 +136,8 @@ describe('catalog.pricing-workflow & MenuSnapshotBuilder — Strategy & Builder 
     expect(spec.isSatisfiedBy(11)).toBe(false);
   });
 });
-describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & Compensation Flows', () => {
+
+describe('LoyaltyHoldHandler & OrderCheckoutSaga — Loyalty Hold & Compensation Flows', () => {
   it('publishes LoyaltyHoldConfirmed & LoyaltyHoldFailed and compensates order once on duplicate LoyaltyHoldFailed', async () => {
     const bus = new InMemoryEventBus();
     const publishedTypes: string[] = [];
@@ -141,53 +151,42 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
       publishedTypes.push('OrderCancelledOrRejected');
     });
 
-    const fakeUow = {
-      transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> =>
-        work({
-          queryOne: async () => ({
-            eventId: 'evt-loy',
-          }),
-          execute: async () => 1,
-        }),
-    } as unknown as UnitOfWork;
+    const fakeUow = createFakeUnitOfWork({
+      queryOne: async () => ({
+        eventId: 'evt-loy',
+      }),
+    });
 
     let failHold = false;
-    const fakeLoyaltyPort = {
-      holdCheckoutPoints: async () =>
-        failHold
-          ? {
-              ok: false as const,
-              error: {
-                code: 'INSUFFICIENT_POINTS',
-                message: 'Not enough points',
-                statusCode: 400,
-                name: 'DomainError',
-              },
-            }
-          : {
-              ok: true as const,
-              value: {
-                pointsHeld: 100,
-                discount: new Decimal('1.00'),
-                issuerScope: 'PLATFORM' as const,
-              },
-            },
-      releaseCheckoutHold: async () => {},
-      settleOrderLoyalty: async () => {},
-      redeemMerchantPointsForFeeOffset: async () => ({
-        pointsRedeemed: 50,
-        offset: new Decimal('0.50'),
-      }),
-    };
-
-    new LoyaltySettlementEventHandler(
+    const holdHandler = new LoyaltyHoldRequestedEventHandler(
       fakeUow,
-      () => ({
-        service: fakeLoyaltyPort as never,
-        dispose: async () => {},
-      }),
+      {
+        execute: async () =>
+          failHold
+            ? {
+                ok: false as const,
+                error: {
+                  code: 'INSUFFICIENT_POINTS',
+                  message: 'Not enough points',
+                  statusCode: 400,
+                  name: 'DomainError',
+                },
+              }
+            : {
+                ok: true as const,
+                value: {
+                  pointsHeld: 100,
+                  discount: new Decimal('1.00'),
+                  issuerScope: 'PLATFORM' as const,
+                },
+              },
+      },
       bus,
-    ).register(bus);
+    );
+
+    bus.subscribe('LoyaltyHoldRequested', (event) =>
+      holdHandler.execute(event as DomainEvent<LoyaltyHoldRequestedPayload>),
+    );
 
     const created = OrderAggregate.createOrder(
       'ord-loy-1',
@@ -225,20 +224,16 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
     orderAgg.pullDomainEvents();
 
     const claimedIds = new Set<string>();
-    const sagaUow = {
-      transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> =>
-        work({
-          queryOne: async (compiled: { params?: unknown[] }) => {
-            const id = String(compiled.params?.[0] ?? '');
-            if (claimedIds.has(id)) return null;
-            claimedIds.add(id);
-            return {
-              eventId: id,
-            };
-          },
-          execute: async () => 1,
-        }),
-    } as unknown as UnitOfWork;
+    const sagaUow = createFakeUnitOfWork({
+      queryOne: async (compiled) => {
+        const id = String(compiled.params?.[0] ?? '');
+        if (claimedIds.has(id)) return null;
+        claimedIds.add(id);
+        return {
+          eventId: id,
+        };
+      },
+    });
 
     const fakeSagaRepo = {
       findOrCreate: async () => ({
@@ -254,19 +249,30 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
       advanceStep: async () => true,
     };
 
-    let orderSaveCalls = 0;
-    const fakeOrderRepo = {
-      findById: async () => orderAgg,
-      save: async (agg: OrderAggregate) => {
-        orderSaveCalls += 1;
+    let orderCommitCalls = 0;
+    const fakeRehydrator: AggregateRehydrator = {
+      rehydrate: async () => orderAgg as never,
+    };
+    const fakeCommitter: DomainEventCommitter = {
+      commit: async (agg) => {
+        orderCommitCalls += 1;
         await bus.publish(agg.pullDomainEvents());
       },
     };
 
-    new OrderCheckoutSaga(sagaUow, bus, fakeSagaRepo as never, () => ({
-      service: fakeOrderRepo as never,
-      dispose: async () => {},
-    })).register(bus);
+    const checkoutSaga = new OrderCheckoutSaga(
+      sagaUow,
+      bus,
+      fakeSagaRepo as never,
+      fakeRehydrator,
+      fakeCommitter,
+    );
+    bus.subscribe('LoyaltyHoldConfirmed', (event) =>
+      checkoutSaga.onLoyaltyHoldConfirmed(event as LoyaltyHoldConfirmedEvent),
+    );
+    bus.subscribe('LoyaltyHoldFailed', (event) =>
+      checkoutSaga.onLoyaltyHoldFailed(event as LoyaltyHoldFailedEvent),
+    );
 
     await bus.publish([
       {
@@ -311,17 +317,15 @@ describe('LoyaltySettlementEventHandler & OrderCheckoutSaga — Loyalty Hold & C
         actorId: 'user-1',
       },
     };
-
     await bus.publish([
       failEvent,
     ]);
     expect(publishedTypes).toContain('LoyaltyHoldFailed');
     expect(publishedTypes).toContain('OrderCancelledOrRejected');
-    expect(orderSaveCalls).toBe(1);
-
+    expect(orderCommitCalls).toBe(1);
     await bus.publish([
       failEvent,
     ]);
-    expect(orderSaveCalls).toBe(1);
+    expect(orderCommitCalls).toBe(1);
   });
 });

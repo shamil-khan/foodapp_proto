@@ -1,39 +1,29 @@
-import type { BrandMenuUpdatedPayload } from '@/catalog/domain/catalog-events';
+import type {
+  CategoryDeletedPayload,
+  CategoryUpsertedPayload,
+} from '@/catalog/domain/catalog-events';
 import { AggregateRoot } from '@/core/domain/aggregate-root';
 import type { DomainEvent, EventMetadata } from '@/core/domain/domain-event';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 
 export interface CategoryAggregateState {
-  id: string;
   brandId: string;
   name: string;
   sortWeight: number;
   isDeleted: boolean;
+  isNew: boolean;
 }
 
 const INITIAL_CATEGORY_STATE: CategoryAggregateState = {
-  id: '',
   brandId: '',
   name: '',
-  sortWeight: 10,
+  sortWeight: 0,
   isDeleted: false,
+  isNew: false,
 };
 
-interface CategoryStateDelta {
-  readonly brandId?: string;
-  readonly name?: string;
-  readonly sortWeight?: number;
-  readonly isDeleted?: boolean;
-}
-
-/**
- * DDD Aggregate Root for brand-level menu categories.
- * Applies state transitions inside `apply(event)` while emitting clean `BrandMenuUpdated`
- * integration payloads without leaking internal state deltas.
- */
+// Event-sourced Aggregate Root governing brand menu categories
 export class CategoryAggregate extends AggregateRoot<CategoryAggregateState> {
-  private pendingDelta: CategoryStateDelta | null = null;
-
   private constructor(
     id: string,
     state: CategoryAggregateState = structuredClone(INITIAL_CATEGORY_STATE),
@@ -41,7 +31,11 @@ export class CategoryAggregate extends AggregateRoot<CategoryAggregateState> {
     super(id, 'CategoryAggregate', state);
   }
 
-  public static fromState(
+  public static empty(id: string): CategoryAggregate {
+    return new CategoryAggregate(id);
+  }
+
+  public static fromSnapshot(
     id: string,
     state: CategoryAggregateState,
     version: number,
@@ -60,8 +54,8 @@ export class CategoryAggregate extends AggregateRoot<CategoryAggregateState> {
     },
     metadata: EventMetadata,
   ): Result<CategoryAggregate> {
-    const cleanName = params.name.trim();
-    if (cleanName.length < 2) {
+    const trimmed = params.name.trim();
+    if (trimmed.length < 2) {
       return err(
         new DomainError(
           'INVALID_CATEGORY_NAME',
@@ -72,101 +66,95 @@ export class CategoryAggregate extends AggregateRoot<CategoryAggregateState> {
     }
 
     const agg = new CategoryAggregate(id);
-    agg.emitBrandUpdated(
+    agg.raiseEvent<CategoryUpsertedPayload>(
+      'CategoryUpserted',
       {
+        categoryId: id,
         brandId: params.brandId,
-        name: cleanName,
-        sortWeight: params.sortWeight ?? 10,
-        isDeleted: false,
+        name: trimmed,
+        sortWeight: params.sortWeight ?? 0,
+        isNew: true,
       },
-      {
-        ...metadata,
-        brandId: params.brandId,
-      },
+      metadata,
     );
     return ok(agg);
   }
 
   public updateDetails(
-    patch: {
+    params: {
       readonly name?: string;
       readonly sortWeight?: number;
     },
     metadata: EventMetadata,
   ): Result<void> {
-    let nextName: string | undefined;
-    if (patch.name !== undefined) {
-      const cleanName = patch.name.trim();
-      if (cleanName.length < 2) {
-        return err(
-          new DomainError(
-            'INVALID_CATEGORY_NAME',
-            'Category name must be at least 2 characters.',
-            400,
-          ),
-        );
-      }
-      nextName = cleanName;
+    if (this.state.isDeleted) {
+      return err(new DomainError('CATEGORY_DELETED', 'Cannot update a deleted category.', 409));
     }
 
-    this.emitBrandUpdated(
-      {
-        name: nextName,
-        sortWeight: patch.sortWeight,
-      },
-      metadata,
-    );
-    return ok(undefined);
-  }
-
-  public softDelete(hasActiveItems: boolean, metadata: EventMetadata): Result<void> {
-    if (hasActiveItems) {
+    const nextName = params.name !== undefined ? params.name.trim() : this.state.name;
+    if (nextName.length < 2) {
       return err(
         new DomainError(
-          'CATEGORY_IN_USE',
-          'Cannot delete category while active menu items belong to it.',
-          409,
+          'INVALID_CATEGORY_NAME',
+          'Category name must be at least 2 characters.',
+          400,
         ),
       );
     }
-    this.emitBrandUpdated(
+
+    this.raiseEvent<CategoryUpsertedPayload>(
+      'CategoryUpserted',
       {
-        isDeleted: true,
+        categoryId: this.id,
+        brandId: this.state.brandId,
+        name: nextName,
+        sortWeight: params.sortWeight ?? this.state.sortWeight,
+        isNew: false,
       },
       metadata,
     );
     return ok(undefined);
   }
 
-  private emitBrandUpdated(delta: CategoryStateDelta, metadata: EventMetadata): void {
-    const targetBrandId = delta.brandId ?? this.state.brandId;
-    this.pendingDelta = delta;
-    this.raiseEvent<BrandMenuUpdatedPayload>(
-      'BrandMenuUpdated',
+  public markDeleted(metadata: EventMetadata): Result<void> {
+    if (this.state.isDeleted) {
+      return err(new DomainError('ALREADY_DELETED', 'Category is already deleted.', 409));
+    }
+
+    this.raiseEvent<CategoryDeletedPayload>(
+      'CategoryDeleted',
       {
-        brandId: targetBrandId,
         categoryId: this.id,
+        brandId: this.state.brandId,
       },
-      {
-        ...metadata,
-        brandId: targetBrandId,
-      },
+      metadata,
     );
+    return ok(undefined);
   }
 
-  protected apply(_event: DomainEvent<unknown>): void {
-    const delta = this.pendingDelta;
-    this.pendingDelta = null;
-    if (!delta) return;
-
-    this.state.id = this.id;
-    if (delta.brandId !== undefined) this.state.brandId = delta.brandId;
-    if (delta.name !== undefined) this.state.name = delta.name;
-    if (delta.sortWeight !== undefined) this.state.sortWeight = delta.sortWeight;
-    if (delta.isDeleted !== undefined) this.state.isDeleted = delta.isDeleted;
+  protected apply(event: DomainEvent<unknown>): void {
+    switch (event.eventType) {
+      case 'CategoryUpserted': {
+        const p = event.payload as CategoryUpsertedPayload;
+        this.state.brandId = p.brandId;
+        this.state.name = p.name;
+        this.state.sortWeight = p.sortWeight;
+        this.state.isDeleted = false;
+        this.state.isNew = p.isNew;
+        break;
+      }
+      case 'CategoryDeleted': {
+        this.state.isDeleted = true;
+        break;
+      }
+    }
   }
 
   public get snapshot(): Readonly<CategoryAggregateState> {
     return this.state;
+  }
+
+  public shouldTakeMemento(): boolean {
+    return this._version > 0 && this._version % 5 === 0;
   }
 }

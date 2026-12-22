@@ -66,7 +66,7 @@ FROM
         'BRAND_OWNER',
         'branch:whitelist:manage'
       ),
-      ('BRAND_OWNER', 'catalog:items:manage'),
+      ('BRAND_OWNER', 'catalog:menu:manage'),
       ('BRAND_OWNER', 'catalog:price:update'),
       ('BRAND_OWNER', 'catalog:price:approve'),
       ('BRAND_OWNER', 'pricing:policy:manage'),
@@ -101,7 +101,7 @@ FROM
       ),
       (
         'OPERATIONAL_MANAGER',
-        'catalog:items:manage'
+        'catalog:menu:manage'
       ),
       (
         'OPERATIONAL_MANAGER',
@@ -143,7 +143,7 @@ FROM
       ),
       (
         'BRANCH_MANAGER',
-        'catalog:items:manage'
+        'catalog:menu:manage'
       ),
       (
         'BRANCH_MANAGER',

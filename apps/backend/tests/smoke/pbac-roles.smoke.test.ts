@@ -1,5 +1,7 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { ApiTestClient, loginPosStaff } from '../helpers/api-client.js';
+import { redisClient } from '@foodapp/db';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loginPosStaff } from '../helpers/api-client';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
 interface RoleSummary {
   id: string;
@@ -8,7 +10,7 @@ interface RoleSummary {
 }
 
 describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
-  const client = new ApiTestClient();
+  const client = createInProcessHttpClient();
   const handle = `pbac-brand-${Date.now()}`;
   const ownerEmail = `owner@${handle}.example.com`;
 
@@ -20,6 +22,7 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
   let customRoleId = '';
 
   beforeAll(async () => {
+    if (!redisClient.isOpen) await redisClient.connect();
     const reg = await client.post<{
       branchId: string;
       ownerStaffId: string;
@@ -88,6 +91,10 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
       },
     );
     expect(assignSecondary.status).toBe(200);
+  });
+
+  afterAll(async () => {
+    if (redisClient.isOpen) await redisClient.quit();
   });
 
   it('lists 19 rights and predefined brand roles', async () => {

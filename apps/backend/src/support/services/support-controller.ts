@@ -1,22 +1,32 @@
-import type { PlatformSupportScope } from '@foodapp/db';
+import type { PlatformSupportScope, SupportTicketStatus } from '@foodapp/db';
 import type { Context } from 'hono';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
-import { DomainError, type Result } from '@/core/domain/result';
+import { DomainError } from '@/core/domain/result';
+import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 import type { SupportTicketRecord } from '@/support/domain/support-ticket';
 
-function mapSupportError(c: Context<AppEnv>, error: DomainError) {
-  const payload = {
-    code: error.code,
-    error: error.message,
-  };
-  if (error.statusCode === 401) return c.json(payload, 401);
-  if (error.statusCode === 403) return c.json(payload, 403);
-  if (error.statusCode === 404) return c.json(payload, 404);
-  if (error.statusCode === 409) return c.json(payload, 409);
-  return c.json(payload, 400);
+export interface SupportTicketHttpDto {
+  readonly id: string;
+  readonly brandId: string;
+  readonly branchId: string | null;
+  readonly requestedByStaffId: string;
+  readonly approvedByStaffId: string | null;
+  readonly approvedAt: string | null;
+  readonly assignedPlatformUserId: string | null;
+  readonly scopePermission: string;
+  readonly reason: string;
+  readonly attachmentUrl: string | null;
+  readonly attachmentNote: string | null;
+  readonly status: SupportTicketStatus;
+  readonly expiresAt: string;
 }
 
+export interface SupportTicketsListHttpDto {
+  readonly tickets: SupportTicketHttpDto[];
+}
+
+// HTTP adapter for brand-authorized JIT support ticket approval, listing, and revocation
 export class SupportController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
@@ -52,20 +62,17 @@ export class SupportController {
       );
     }
 
-    const res = await this.commandBus.dispatch<
-      Result<
-        {
-          ticketId: string;
-          status: 'APPROVED';
-          expiresAt: string;
-        },
-        DomainError
-      >
-    >('CreateApprovedSupportTicket', {
-      ...body,
+    const res = await this.commandBus.dispatch('CreateApprovedSupportTicket', {
       brandId,
+      branchId: body.branchId,
+      assignedPlatformUserId: body.assignedPlatformUserId,
+      scopePermission: body.scopePermission,
+      reason: body.reason,
+      attachmentUrl: body.attachmentUrl,
+      attachmentNote: body.attachmentNote,
+      expiresInHours: body.expiresInHours,
     });
-    if (!res.ok) return mapSupportError(c, res.error);
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(res.value, 201);
   }
 
@@ -87,24 +94,32 @@ export class SupportController {
     }
 
     try {
-      const tickets = await this.queryBus.ask<readonly SupportTicketRecord[]>(
+      const tickets: readonly SupportTicketRecord[] = await this.queryBus.ask(
         'ListBrandSupportTickets',
         {
           brandId,
         },
       );
-      return c.json(
-        {
-          tickets: tickets.map((t) => ({
-            ...t,
-            approvedAt: t.approvedAt ? t.approvedAt.toISOString() : null,
-            expiresAt: t.expiresAt.toISOString(),
-          })),
-        },
-        200,
-      );
+      const responseBody: SupportTicketsListHttpDto = {
+        tickets: tickets.map((t) => ({
+          id: t.id,
+          brandId: t.brandId,
+          branchId: t.branchId,
+          requestedByStaffId: t.requestedByStaffId,
+          approvedByStaffId: t.approvedByStaffId,
+          approvedAt: t.approvedAt ? t.approvedAt.toISOString() : null,
+          assignedPlatformUserId: t.assignedPlatformUserId,
+          scopePermission: t.scopePermission,
+          reason: t.reason,
+          attachmentUrl: t.attachmentUrl,
+          attachmentNote: t.attachmentNote,
+          status: t.status,
+          expiresAt: t.expiresAt.toISOString(),
+        })),
+      };
+      return c.json(responseBody, 200);
     } catch (error) {
-      if (error instanceof DomainError) return mapSupportError(c, error);
+      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
       throw error;
     }
   }
@@ -115,10 +130,10 @@ export class SupportController {
       ticketId: string;
     },
   ) {
-    const res = await this.commandBus.dispatch<Result<void, DomainError>>('RevokeSupportTicket', {
+    const res = await this.commandBus.dispatch('RevokeSupportTicket', {
       ticketId: params.ticketId,
     });
-    if (!res.ok) return mapSupportError(c, res.error);
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(
       {
         success: true as const,

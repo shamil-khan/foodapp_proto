@@ -1,5 +1,5 @@
 import * as crypto from 'node:crypto';
-import type { KdsRoutingTarget } from '@foodapp/db';
+import type { KdsRoutingTarget } from '@/catalog/domain/catalog-events';
 
 export interface SnapshotModifierDto {
   id: string;

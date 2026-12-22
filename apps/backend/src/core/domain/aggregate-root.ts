@@ -65,6 +65,11 @@ export abstract class AggregateRoot<TState> implements MementoOriginator<TState>
    */
   protected abstract apply(event: DomainEvent<unknown>): void;
 
+  // Override in long-lived aggregates to capture periodic Memento checkpoints
+  public shouldTakeMemento(): boolean {
+    return false;
+  }
+
   public createMemento(): Memento<TState> {
     return {
       aggregateId: this.id,
@@ -80,10 +85,9 @@ export abstract class AggregateRoot<TState> implements MementoOriginator<TState>
     this._version = memento.version;
   }
 
+  // Drains uncommitted domain events without array spread operators
   public pullDomainEvents(): DomainEvent<unknown>[] {
-    const events = [
-      ...this.uncommittedEvents,
-    ];
+    const events = Array.from(this.uncommittedEvents);
     this.uncommittedEvents = [];
     return events;
   }

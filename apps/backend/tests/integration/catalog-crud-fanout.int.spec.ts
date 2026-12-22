@@ -1,28 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '@/app';
+import { loginPosStaff } from '../helpers/api-client';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
-const app = createApp();
-
-async function loginPos(credentials: {
-  brandHandle: string;
-  identifier: string;
-  password: string;
-  branchId?: string;
-}): Promise<string> {
-  const res = await app.request('/api/pos/auth/login', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(credentials),
-  });
-  const body = (await res.json()) as {
-    token?: string;
-  };
-  return body.token ?? '';
-}
+const client = createInProcessHttpClient();
 
 describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fan-Out & Override Semantics', () => {
   const uniqueSuffix = randomUUID().slice(0, 8);
@@ -39,38 +21,31 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
 
-    const regRes = await app.request('/api/brands/register', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        brandName: `Fanout Grill ${uniqueSuffix}`,
-        handle: brandHandle,
-        countryCode: 'GB',
-        currencyCode: 'GBP',
-        kitchenType: 'BRAND_BRANCH',
-        isMultiBranchEnterprise: true,
-        branchName: 'Central Kitchen',
-        city: 'London',
-        postcodeSector: 'E1',
-        streetAddress: '10 Brick Lane, London E1 6RF',
-        contactPersonName: 'Owner',
-        contactPersonPhone: '+44-20-7946-0123',
-        ownerName: 'Brand Owner',
-        ownerEmail,
-        ownerPassword,
-      }),
-    });
-    expect(regRes.status).toBe(201);
-    const regBody = (await regRes.json()) as {
+    const regRes = await client.post<{
       brandId: string;
       branchId: string;
-    };
-    brandId = regBody.brandId;
-    primaryBranchId = regBody.branchId;
+    }>('/api/brands/register', {
+      brandName: `Fanout Grill ${uniqueSuffix}`,
+      handle: brandHandle,
+      countryCode: 'GB',
+      currencyCode: 'GBP',
+      kitchenType: 'BRAND_BRANCH',
+      isMultiBranchEnterprise: true,
+      branchName: 'Central Kitchen',
+      city: 'London',
+      postcodeSector: 'E1',
+      streetAddress: '10 Brick Lane, London E1 6RF',
+      contactPersonName: 'Owner',
+      contactPersonPhone: '+44-20-7946-0123',
+      ownerName: 'Brand Owner',
+      ownerEmail,
+      ownerPassword,
+    });
+    expect(regRes.status).toBe(201);
+    brandId = regRes.body.brandId;
+    primaryBranchId = regRes.body.branchId;
 
-    ownerToken = await loginPos({
+    ownerToken = await loginPosStaff(client, {
       brandHandle,
       identifier: ownerEmail,
       password: ownerPassword,
@@ -78,13 +53,11 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
     });
     expect(ownerToken).toBeTruthy();
 
-    const secondBranchRes = await app.request('/api/pos/brands/branches', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const secondBranchRes = await client.post<{
+      branchId: string;
+    }>(
+      '/api/pos/brands/branches',
+      {
         brandId,
         name: 'West End Branch',
         city: 'London',
@@ -93,50 +66,47 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
         streetAddress: '25 Oxford Street, London W1D 2DW',
         contactPersonName: 'Manager',
         contactPersonPhone: '+44-20-7946-0456',
-      }),
-    });
-    expect(secondBranchRes.status).toBe(201);
-    const secondBody = (await secondBranchRes.json()) as {
-      branchId: string;
-    };
-    secondaryBranchId = secondBody.branchId;
-
-    const createBaseCat = await app.request('/api/pos/catalog/categories', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
       },
-      body: JSON.stringify({
+      {
+        token: ownerToken,
+      },
+    );
+    expect(secondBranchRes.status).toBe(201);
+    secondaryBranchId = secondBranchRes.body.branchId;
+
+    const createBaseCat = await client.post<{
+      categoryId: string;
+    }>(
+      '/api/pos/catalog/categories',
+      {
         brandId,
         name: `Core Burgers ${uniqueSuffix}`,
         sortWeight: 1,
-      }),
-    });
-    expect(createBaseCat.status).toBe(201);
-    const { categoryId: defaultCategoryId } = (await createBaseCat.json()) as {
-      categoryId: string;
-    };
-
-    const baseItemRes = await app.request('/api/pos/catalog/items', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
       },
-      body: JSON.stringify({
+      {
+        token: ownerToken,
+      },
+    );
+    expect(createBaseCat.status).toBe(201);
+    const defaultCategoryId = createBaseCat.body.categoryId;
+
+    const baseItemRes = await client.post<{
+      menuItemId: string;
+    }>(
+      '/api/pos/catalog/items',
+      {
         brandId,
         categoryId: defaultCategoryId,
         branchId: null,
         name: 'Signature Classic Burger',
         basePrice: 12.5,
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(baseItemRes.status).toBe(201);
-    const baseItemBody = (await baseItemRes.json()) as {
-      menuItemId: string;
-    };
-    baseMenuItemId = baseItemBody.menuItemId;
+    baseMenuItemId = baseItemRes.body.menuItemId;
   });
 
   afterAll(async () => {
@@ -145,43 +115,39 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
 
   it('creates/updates category, fans out brand-wide item + modifiers across all branches, and enforces 409 CATEGORY_IN_USE', async () => {
     const catName = `Seasonal Specials ${randomUUID().slice(0, 6)}`;
-    const createCat = await app.request('/api/pos/catalog/categories', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const createCat = await client.post<{
+      categoryId: string;
+    }>(
+      '/api/pos/catalog/categories',
+      {
         brandId,
         name: catName,
         sortWeight: 5,
-      }),
-    });
-    expect(createCat.status).toBe(201);
-    const { categoryId } = (await createCat.json()) as {
-      categoryId: string;
-    };
-
-    const patchCat = await app.request(`/api/pos/catalog/categories/${categoryId}`, {
-      method: 'PATCH',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
       },
-      body: JSON.stringify({
+      {
+        token: ownerToken,
+      },
+    );
+    expect(createCat.status).toBe(201);
+    const { categoryId } = createCat.body;
+
+    const patchCat = await client.patch(
+      `/api/pos/catalog/categories/${categoryId}`,
+      {
         name: `${catName} Updated`,
         sortWeight: 3,
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(patchCat.status).toBe(200);
 
-    const createBrandItem = await app.request('/api/pos/catalog/items', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const createBrandItem = await client.post<{
+      menuItemId: string;
+    }>(
+      '/api/pos/catalog/items',
+      {
         brandId,
         categoryId,
         branchId: null,
@@ -198,20 +164,23 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
           'mushroom',
         ],
         kdsTarget: 'KITCHEN_SCREEN',
-      }),
-    });
-    expect(createBrandItem.status).toBe(201);
-    const { menuItemId } = (await createBrandItem.json()) as {
-      menuItemId: string;
-    };
-
-    const upsertMods = await app.request(`/api/pos/catalog/items/${menuItemId}/modifiers`, {
-      method: 'PUT',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
       },
-      body: JSON.stringify({
+      {
+        token: ownerToken,
+      },
+    );
+    expect(createBrandItem.status).toBe(201);
+    const { menuItemId } = createBrandItem.body;
+
+    const upsertMods = await client.put<{
+      modifiers: Array<{
+        id: string;
+        name: string;
+        extraPrice: number;
+      }>;
+    }>(
+      `/api/pos/catalog/items/${menuItemId}/modifiers`,
+      {
         modifiers: [
           {
             name: 'Stuffed Mozzarella Crust',
@@ -222,25 +191,19 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
             extraPrice: 1.75,
           },
         ],
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(upsertMods.status).toBe(200);
-    const modsBody = (await upsertMods.json()) as {
-      modifiers: Array<{
-        id: string;
-        name: string;
-        extraPrice: number;
-      }>;
-    };
-    expect(modsBody.modifiers).toHaveLength(2);
+    expect(upsertMods.body.modifiers).toHaveLength(2);
 
     for (const targetBranchId of [
       primaryBranchId,
       secondaryBranchId,
     ]) {
-      const snapRes = await app.request(`/api/catalog/branches/${targetBranchId}/menu`);
-      expect(snapRes.status).toBe(200);
-      const snap = (await snapRes.json()) as {
+      const snapRes = await client.get<{
         categories: Array<{
           id: string;
           items: Array<{
@@ -250,29 +213,23 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
             }>;
           }>;
         }>;
-      };
-      const matchedCat = snap.categories.find((c) => c.id === categoryId);
+      }>(`/api/catalog/branches/${targetBranchId}/menu`);
+      expect(snapRes.status).toBe(200);
+      const matchedCat = snapRes.body.categories.find((c) => c.id === categoryId);
       const matchedItem = matchedCat?.items.find((i) => i.id === menuItemId);
       expect(matchedItem).toBeDefined();
       expect(matchedItem?.modifiers).toHaveLength(2);
     }
 
-    const delCatInUse = await app.request(`/api/pos/catalog/categories/${categoryId}`, {
-      method: 'DELETE',
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
+    const delCatInUse = await client.delete(`/api/pos/catalog/categories/${categoryId}`, {
+      token: ownerToken,
     });
     expect(delCatInUse.status).toBe(409);
 
-    const foreignModId = modsBody.modifiers[0]?.id ?? '';
-    const badSync = await app.request('/api/pos/orders/sync', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const foreignModId = upsertMods.body.modifiers[0]?.id ?? '';
+    const badSync = await client.post(
+      '/api/pos/orders/sync',
+      {
         orders: [
           {
             clientOrderId: `POS-BADMOD-${randomUUID().slice(0, 8)}`,
@@ -292,67 +249,58 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
             ],
           },
         ],
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(badSync.status).toBe(400);
 
-    const delItem = await app.request(`/api/pos/catalog/items/${menuItemId}`, {
-      method: 'DELETE',
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    expect(delItem.status).toBe(200);
-
-    const delCatOk = await app.request(`/api/pos/catalog/categories/${categoryId}`, {
-      method: 'DELETE',
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    expect(delCatOk.status).toBe(200);
+    expect(
+      (
+        await client.delete(`/api/pos/catalog/items/${menuItemId}`, {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await client.delete(`/api/pos/catalog/categories/${categoryId}`, {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
   });
 
   it('exposes full POS branch catalog read model, enforces rowVersion lock (409), and safely patches/clears overrides', async () => {
-    const posCatRes = await app.request(`/api/pos/catalog/branches/${primaryBranchId}/items`, {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    expect(posCatRes.status).toBe(200);
-    const posCatalog = (await posCatRes.json()) as {
-      brandId: string;
-      branchId: string;
+    const posCatRes = await client.get<{
       canManageBrandCatalog: boolean;
       items: Array<{
         id: string;
         rowVersion: number;
       }>;
-    };
-    expect(posCatalog.canManageBrandCatalog).toBe(true);
-    const targetItem = posCatalog.items.find((i) => i.id === baseMenuItemId);
-    expect(targetItem).toBeDefined();
+    }>(`/api/pos/catalog/branches/${primaryBranchId}/items`, {
+      token: ownerToken,
+    });
+    expect(posCatRes.status).toBe(200);
+    expect(posCatRes.body.canManageBrandCatalog).toBe(true);
+    expect(posCatRes.body.items.find((i) => i.id === baseMenuItemId)).toBeDefined();
 
-    const stalePatch = await app.request(`/api/pos/catalog/items/${baseMenuItemId}`, {
-      method: 'PATCH',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const stalePatch = await client.patch(
+      `/api/pos/catalog/items/${baseMenuItemId}`,
+      {
         expectedRowVersion: 9999,
         description: 'Stale write attempt',
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(stalePatch.status).toBe(409);
 
-    const setDirect = await app.request('/api/pos/catalog/pricing-policy', {
-      method: 'PUT',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const setDirect = await client.put(
+      '/api/pos/catalog/pricing-policy',
+      {
         brandId,
         menuPricingMode: 'BRANCH_DIRECT',
         maxDirectPriceDeltaPercent: 25,
@@ -361,48 +309,45 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
         allowFullCompWaiveOff: false,
         requireReasonForCompOrDiscount: true,
         maxDirectRefundAmount: 25,
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(setDirect.status).toBe(200);
 
-    const setOverride = await app.request(
-      `/api/pos/catalog/branches/${primaryBranchId}/menu/${baseMenuItemId}`,
-      {
-        method: 'PUT',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${ownerToken}`,
-        },
-        body: JSON.stringify({
-          isIncluded: true,
-          isAvailable: true,
-          proposedPrice: 19.5,
-        }),
-      },
-    );
-    expect(setOverride.status).toBe(200);
+    const overridePath = `/api/pos/catalog/branches/${primaryBranchId}/menu/${baseMenuItemId}`;
+    expect(
+      (
+        await client.put(
+          overridePath,
+          {
+            isIncluded: true,
+            isAvailable: true,
+            proposedPrice: 19.5,
+          },
+          {
+            token: ownerToken,
+          },
+        )
+      ).status,
+    ).toBe(200);
 
-    const toggleAvail = await app.request(
-      `/api/pos/catalog/branches/${primaryBranchId}/menu/${baseMenuItemId}`,
-      {
-        method: 'PUT',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${ownerToken}`,
-        },
-        body: JSON.stringify({
-          isAvailable: false,
-        }),
-      },
-    );
-    expect(toggleAvail.status).toBe(200);
+    expect(
+      (
+        await client.put(
+          overridePath,
+          {
+            isAvailable: false,
+          },
+          {
+            token: ownerToken,
+          },
+        )
+      ).status,
+    ).toBe(200);
 
-    const afterToggle = await app.request(`/api/pos/catalog/branches/${primaryBranchId}/items`, {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    const afterToggleBody = (await afterToggle.json()) as {
+    const afterToggle = await client.get<{
       items: Array<{
         id: string;
         override: {
@@ -410,33 +355,29 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
           priceOverride: number | null;
         };
       }>;
-    };
-    const toggledItem = afterToggleBody.items.find((i) => i.id === baseMenuItemId);
+    }>(`/api/pos/catalog/branches/${primaryBranchId}/items`, {
+      token: ownerToken,
+    });
+    const toggledItem = afterToggle.body.items.find((i) => i.id === baseMenuItemId);
     expect(toggledItem?.override.isAvailable).toBe(false);
     expect(toggledItem?.override.priceOverride).toBe(19.5);
 
-    const clearOverride = await app.request(
-      `/api/pos/catalog/branches/${primaryBranchId}/menu/${baseMenuItemId}`,
-      {
-        method: 'PUT',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${ownerToken}`,
-        },
-        body: JSON.stringify({
-          isAvailable: true,
-          proposedPrice: null,
-        }),
-      },
-    );
-    expect(clearOverride.status).toBe(200);
+    expect(
+      (
+        await client.put(
+          overridePath,
+          {
+            isAvailable: true,
+            proposedPrice: null,
+          },
+          {
+            token: ownerToken,
+          },
+        )
+      ).status,
+    ).toBe(200);
 
-    const afterClear = await app.request(`/api/pos/catalog/branches/${primaryBranchId}/items`, {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    const afterClearBody = (await afterClear.json()) as {
+    const afterClear = await client.get<{
       items: Array<{
         id: string;
         override: {
@@ -444,8 +385,10 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
           priceOverride: number | null;
         };
       }>;
-    };
-    const clearedItem = afterClearBody.items.find((i) => i.id === baseMenuItemId);
+    }>(`/api/pos/catalog/branches/${primaryBranchId}/items`, {
+      token: ownerToken,
+    });
+    const clearedItem = afterClear.body.items.find((i) => i.id === baseMenuItemId);
     expect(clearedItem?.override.isAvailable).toBe(true);
     expect(clearedItem?.override.priceOverride).toBeNull();
   });

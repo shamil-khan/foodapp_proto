@@ -23,27 +23,35 @@ export type GatewayChargeOutcome =
       readonly message: string;
     };
 
+export interface GatewayRefundRequest {
+  readonly providerReference: string;
+  readonly amount: Decimal;
+  readonly reason: string;
+}
+
+export interface GatewayRefundOutcome {
+  readonly status: 'REFUNDED' | 'FAILED';
+  readonly refundReference: string;
+}
+
+export interface TerminalTapRequest {
+  readonly terminalId: string;
+  readonly orderId: string;
+  readonly amount: Decimal;
+  readonly authCode?: string;
+}
+
+export interface TerminalTapOutcome {
+  readonly approved: boolean;
+  readonly terminalTxRef: string;
+}
+
 export interface PaymentGatewayPort {
   readonly providerName: string;
   captureCharge(req: GatewayChargeRequest): Promise<GatewayChargeOutcome>;
-  refundCharge(params: {
-    readonly providerReference: string;
-    readonly amount: Decimal;
-    readonly reason: string;
-  }): Promise<{
-    readonly status: 'REFUNDED' | 'FAILED';
-    readonly refundReference: string;
-  }>;
+  refundCharge(params: GatewayRefundRequest): Promise<GatewayRefundOutcome>;
 }
 
 export interface CardTerminalPort {
-  recordTerminalTap(params: {
-    readonly terminalId: string;
-    readonly orderId: string;
-    readonly amount: Decimal;
-    readonly authCode?: string;
-  }): Promise<{
-    readonly approved: boolean;
-    readonly terminalTxRef: string;
-  }>;
+  recordTerminalTap(params: TerminalTapRequest): Promise<TerminalTapOutcome>;
 }

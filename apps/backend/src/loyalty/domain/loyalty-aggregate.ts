@@ -6,12 +6,14 @@ import type {
   LoyaltyIssuerScope,
   LoyaltyProgramStatus,
   PointsAccruedPendingPayload,
+  PointsAuditStatusChangedPayload,
   PointsHeldPayload,
   PointsRedeemedPayload,
   PointsReleasedPayload,
   PointsRevokedPayload,
 } from '@/loyalty/domain/loyalty-events';
 
+// Internal invariant state for a customer or merchant loyalty wallet
 export interface LoyaltyWalletState {
   holderType: LoyaltyHolderType;
   holderId: string;
@@ -32,6 +34,10 @@ const INITIAL_WALLET_STATE: LoyaltyWalletState = {
   pendingMaturationPoints: 0,
 };
 
+/**
+ * Event-sourced Aggregate Root governing customer and merchant point balances,
+ * checkout holds, maturation accrual, compliance audit holds, and revocations.
+ */
 export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
   private constructor(
     id: string,
@@ -40,12 +46,20 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
     super(id, 'LoyaltyWalletAggregate', state);
   }
 
+  // Reconstitutes an empty wallet aggregate shell before replaying mementos and events
+  public static empty(id: string): LoyaltyWalletAggregate {
+    return new LoyaltyWalletAggregate(id);
+  }
+
+  // Reconstitutes a wallet aggregate from a computed ledger snapshot
   public static fromSnapshot(id: string, state: LoyaltyWalletState): LoyaltyWalletAggregate {
     return new LoyaltyWalletAggregate(id, state);
   }
 
+  // Validates program availability and available balance before placing a checkout redemption hold
   public holdForCheckout(
     params: {
+      userId?: string;
       orderId: string;
       pointsToHold: number;
       programStatus: LoyaltyProgramStatus;
@@ -89,6 +103,7 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
     this.raiseEvent<PointsHeldPayload>(
       'PointsHeld',
       {
+        userId: params.userId ?? this.state.holderId,
         holderType: this.state.holderType,
         holderId: this.state.holderId,
         issuerScope: this.state.issuerScope,
@@ -101,15 +116,18 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
     return ok(undefined);
   }
 
+  // Commits held points permanently when an order settles
   public commitHeldPoints(
     orderId: string,
     pointsHeld: number,
     metadata: EventMetadata,
+    userId?: string,
   ): Result<void> {
     if (pointsHeld <= 0) return ok(undefined);
     this.raiseEvent<PointsRedeemedPayload>(
       'PointsRedeemed',
       {
+        userId: userId ?? this.state.holderId,
         holderType: this.state.holderType,
         holderId: this.state.holderId,
         issuerScope: this.state.issuerScope,
@@ -122,16 +140,62 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
     return ok(undefined);
   }
 
+  // Redeems available B2B merchant wallet points directly against a settlement fee offset
+  public redeemAvailablePoints(
+    params: {
+      readonly userId: string;
+      readonly pointsToRedeem: number;
+      readonly sourceType: string;
+      readonly auditReason: string;
+    },
+    metadata: EventMetadata,
+  ): Result<void> {
+    if (params.pointsToRedeem <= 0 || !Number.isInteger(params.pointsToRedeem)) {
+      return err(
+        new DomainError('INVALID_POINTS', 'Points to redeem must be a positive integer.', 400),
+      );
+    }
+    if (this.state.availablePoints < params.pointsToRedeem) {
+      return err(
+        new DomainError(
+          'INSUFFICIENT_POINTS',
+          `Available balance (${this.state.availablePoints}) is less than ${params.pointsToRedeem} points.`,
+          400,
+        ),
+      );
+    }
+
+    this.raiseEvent<PointsRedeemedPayload>(
+      'PointsRedeemed',
+      {
+        userId: params.userId,
+        holderType: this.state.holderType,
+        holderId: this.state.holderId,
+        issuerScope: this.state.issuerScope,
+        issuerBrandId: this.state.issuerBrandId,
+        orderId: null,
+        pointsRedeemed: params.pointsToRedeem,
+        sourceType: params.sourceType,
+        auditReason: params.auditReason,
+      },
+      metadata,
+    );
+    return ok(undefined);
+  }
+
+  // Releases held points back to available balance when an order cancels or fails
   public releaseHeldPoints(
     orderId: string,
     pointsHeld: number,
     reason: string,
     metadata: EventMetadata,
+    userId?: string,
   ): Result<void> {
     if (pointsHeld <= 0) return ok(undefined);
     this.raiseEvent<PointsReleasedPayload>(
       'PointsReleased',
       {
+        userId: userId ?? this.state.holderId,
         holderId: this.state.holderId,
         orderId,
         pointsReleased: pointsHeld,
@@ -142,8 +206,10 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
     return ok(undefined);
   }
 
+  // Accrues newly earned points into PENDING_MATURATION state until maturation date
   public accruePendingPoints(
     params: {
+      userId?: string;
       orderId: string | null;
       sourceType: string;
       pointsEarned: number;
@@ -156,6 +222,7 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
     this.raiseEvent<PointsAccruedPendingPayload>(
       'PointsAccruedPending',
       {
+        userId: params.userId ?? this.state.holderId,
         holderType: this.state.holderType,
         holderId: this.state.holderId,
         issuerScope: this.state.issuerScope,
@@ -171,29 +238,72 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
     return ok(undefined);
   }
 
-  public revokePoints(
-    referenceEntryId: string,
-    pointsToRevoke: number,
+  // Places AUDIT_HOLD or approves an entry back to AVAILABLE after compliance review
+  public updateEntryAuditStatus(
+    entryId: string,
+    nextStatus: 'AUDIT_HOLD' | 'AVAILABLE',
     auditReason: string,
     metadata: EventMetadata,
   ): Result<void> {
-    if (pointsToRevoke <= 0) {
-      return err(new DomainError('INVALID_POINTS', 'Points to revoke must be positive.', 400));
+    const cleanReason = auditReason.trim();
+    if (cleanReason.length < 3) {
+      return err(
+        new DomainError('INVALID_AUDIT_REASON', 'Audit reason must be at least 3 characters.', 400),
+      );
     }
-    // Append-only clawback is allowed even if post-spend balance goes negative (blocks future redeems)
-    this.raiseEvent<PointsRevokedPayload>(
-      'PointsRevoked',
+
+    this.raiseEvent<PointsAuditStatusChangedPayload>(
+      'PointsAuditStatusChanged',
       {
         holderId: this.state.holderId,
-        referenceEntryId,
-        pointsRevoked: pointsToRevoke,
-        auditReason,
+        entryId,
+        nextStatus,
+        auditReason: cleanReason,
       },
       metadata,
     );
     return ok(undefined);
   }
 
+  // Appends a REVOKED clawback event (explicitly permits negative balances if points were already spent)
+  public revokePoints(
+    referenceEntryId: string,
+    pointsToRevoke: number,
+    auditReason: string,
+    metadata: EventMetadata,
+    entryContext?: {
+      readonly userId: string;
+      readonly orderId: string | null;
+    },
+  ): Result<void> {
+    if (pointsToRevoke <= 0) {
+      return err(new DomainError('INVALID_POINTS', 'Points to revoke must be positive.', 400));
+    }
+
+    this.raiseEvent<PointsRevokedPayload>(
+      'PointsRevoked',
+      {
+        userId: entryContext?.userId ?? this.state.holderId,
+        holderType: this.state.holderType,
+        holderId: this.state.holderId,
+        orderId: entryContext?.orderId ?? null,
+        issuerScope: this.state.issuerScope,
+        issuerBrandId: this.state.issuerBrandId,
+        referenceEntryId,
+        pointsRevoked: pointsToRevoke,
+        auditReason: auditReason.trim(),
+      },
+      metadata,
+    );
+    return ok(undefined);
+  }
+
+  // Captures a memento snapshot every 10 wallet transitions
+  public shouldTakeMemento(): boolean {
+    return this._version > 0 && this._version % 10 === 0;
+  }
+
+  // Deterministic event-sourcing state reducer
   protected apply(event: DomainEvent<unknown>): void {
     switch (event.eventType) {
       case 'PointsHeld': {
@@ -204,7 +314,11 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
       }
       case 'PointsRedeemed': {
         const p = event.payload as PointsRedeemedPayload;
-        this.state.heldPoints = Math.max(0, this.state.heldPoints - p.pointsRedeemed);
+        if (p.orderId) {
+          this.state.heldPoints = Math.max(0, this.state.heldPoints - p.pointsRedeemed);
+        } else {
+          this.state.availablePoints -= p.pointsRedeemed;
+        }
         break;
       }
       case 'PointsReleased': {
@@ -223,6 +337,8 @@ export class LoyaltyWalletAggregate extends AggregateRoot<LoyaltyWalletState> {
         this.state.availablePoints -= p.pointsRevoked;
         break;
       }
+      case 'PointsAuditStatusChanged':
+        break;
     }
   }
 

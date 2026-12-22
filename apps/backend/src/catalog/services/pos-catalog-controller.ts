@@ -1,12 +1,12 @@
 import type { KdsRoutingTarget } from '@foodapp/db';
 import type { Context } from 'hono';
-import type { PosBranchCatalogDto } from '@/catalog/application';
-import type { PricingPolicyConfig } from '@/catalog/domain/pricing-workflow';
+import type { ItemModifierEntry, MenuPricingMode } from '@/catalog/domain/catalog-events';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
-import { DomainError, type Result } from '@/core/domain/result';
+import { DomainError } from '@/core/domain/result';
 import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 
+// Thin HTTP controller for POS branch catalog, category CRUD, item CRUD, modifiers, and pricing governance
 export class PosCatalogController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
@@ -18,51 +18,133 @@ export class PosCatalogController {
     this.request = request;
   }
 
-  public async getPosBranchCatalog(
+  async getPosBranchCatalog(
     c: Context<AppEnv>,
     params: {
       branchId: string;
     },
   ) {
     try {
-      const data = await this.queryBus.ask<PosBranchCatalogDto>('GetPosBranchCatalog', {
+      const catalog = await this.queryBus.ask('GetPosBranchCatalog', {
         branchId: params.branchId,
       });
-      return c.json(
-        {
-          ...data,
-          categories: data.categories.map((cat) => ({
-            ...cat,
-          })),
-          items: data.items.map((item) => ({
-            ...item,
-            allergenFlags: [
-              ...item.allergenFlags,
-            ],
-            ingredientTags: [
-              ...item.ingredientTags,
-            ],
-            modifiers: item.modifiers.map((mod) => ({
-              ...mod,
-            })),
-          })),
-        },
-        200,
-      );
+      return c.json(catalog, 200);
     } catch (error) {
       if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
       throw error;
     }
   }
 
-  public async getPricingPolicy(
+  async getPricingPolicy(
     c: Context<AppEnv>,
-    queryParams: {
+    query: {
       brandId?: string;
       branchId?: string;
     },
   ) {
-    const brandId = queryParams.brandId ?? this.request.brandId;
+    const brandId = query.brandId ?? this.request.brandId;
+    if (!brandId) {
+      return c.json(
+        {
+          code: 'MISSING_TENANT',
+          error: 'brandId is required',
+        },
+        400,
+      );
+    }
+
+    try {
+      const policy = await this.queryBus.ask('GetPricingPolicy', {
+        brandId,
+        branchId: query.branchId ?? this.request.branchId,
+      });
+      return c.json(policy, 200);
+    } catch (error) {
+      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
+      throw error;
+    }
+  }
+
+  async upsertPricingPolicy(
+    c: Context<AppEnv>,
+    body: {
+      brandId?: string;
+      branchId?: string | null;
+      menuPricingMode: MenuPricingMode;
+      maxDirectPriceDeltaPercent: number;
+      allowBranchLocalItems: boolean;
+      maxDirectOrderDiscountPercent: number;
+      allowFullCompWaiveOff: boolean;
+      requireReasonForCompOrDiscount: boolean;
+      maxDirectRefundAmount: number;
+    },
+  ) {
+    const res = await this.commandBus.dispatch('UpsertPricingPolicy', body);
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(
+      {
+        success: true as const,
+      },
+      200,
+    );
+  }
+
+  async upsertBranchMenuOverride(
+    c: Context<AppEnv>,
+    params: {
+      branchId: string;
+      itemId: string;
+    },
+    body: {
+      isIncluded?: boolean;
+      isAvailable?: boolean;
+      proposedPrice?: number | null;
+    },
+  ) {
+    const res = await this.commandBus.dispatch('UpsertBranchMenuOverride', {
+      branchId: params.branchId,
+      menuItemId: params.itemId,
+      isIncluded: body.isIncluded,
+      isAvailable: body.isAvailable,
+      priceOverride: body.proposedPrice,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(res.value, 200);
+  }
+
+  async reviewPriceOverride(
+    c: Context<AppEnv>,
+    params: {
+      branchId: string;
+      itemId: string;
+    },
+    body: {
+      decision: 'APPROVED' | 'REJECTED';
+      reviewNote?: string;
+    },
+  ) {
+    const res = await this.commandBus.dispatch('ReviewPriceOverride', {
+      branchId: params.branchId,
+      menuItemId: params.itemId,
+      decision: body.decision,
+      reviewNote: body.reviewNote,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(
+      {
+        success: true as const,
+      },
+      200,
+    );
+  }
+
+  async listBrandCategories(
+    c: Context<AppEnv>,
+    query: {
+      brandId?: string;
+    },
+  ) {
+    const brandId = query.brandId ?? this.request.brandId;
     if (!brandId) {
       return c.json(
         {
@@ -72,19 +154,24 @@ export class PosCatalogController {
         403,
       );
     }
-    try {
-      const data = await this.queryBus.ask<PricingPolicyConfig>('GetPricingPolicy', {
-        brandId,
-        branchId: queryParams.branchId ?? null,
-      });
-      return c.json(data, 200);
-    } catch (error) {
-      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
-      throw error;
-    }
+
+    const categories = await this.queryBus.ask('ListBrandCategories', {
+      brandId,
+    });
+    return c.json(
+      {
+        categories: categories.map((cat) => ({
+          id: cat.id,
+          brandId: cat.brandId,
+          name: cat.name,
+          sortWeight: cat.sortWeight,
+        })),
+      },
+      200,
+    );
   }
 
-  public async createCategory(
+  async createCategory(
     c: Context<AppEnv>,
     body: {
       brandId?: string;
@@ -92,34 +179,18 @@ export class PosCatalogController {
       sortWeight?: number;
     },
   ) {
-    const brandId = body.brandId ?? this.request.brandId;
-    if (!brandId) {
-      return c.json(
-        {
-          code: 'MISSING_TENANT',
-          error: 'brandId is required',
-        },
-        403,
-      );
-    }
-    const res = await this.commandBus.dispatch<
-      Result<
-        {
-          categoryId: string;
-          name: string;
-        },
-        DomainError
-      >
-    >('CreateMenuCategory', {
-      brandId,
-      name: body.name,
-      sortWeight: body.sortWeight,
-    });
+    const res = await this.commandBus.dispatch('CreateMenuCategory', body);
     if (!res.ok) return mapDomainErrorToHttp(c, res.error);
-    return c.json(res.value, 201);
+    return c.json(
+      {
+        categoryId: res.value.id,
+        name: body.name.trim(),
+      },
+      201,
+    );
   }
 
-  public async updateCategory(
+  async updateCategory(
     c: Context<AppEnv>,
     params: {
       categoryId: string;
@@ -129,7 +200,7 @@ export class PosCatalogController {
       sortWeight?: number;
     },
   ) {
-    const res = await this.commandBus.dispatch<Result<void, DomainError>>('UpdateMenuCategory', {
+    const res = await this.commandBus.dispatch('UpdateMenuCategory', {
       categoryId: params.categoryId,
       name: body.name,
       sortWeight: body.sortWeight,
@@ -143,13 +214,13 @@ export class PosCatalogController {
     );
   }
 
-  public async deleteCategory(
+  async deleteCategory(
     c: Context<AppEnv>,
     params: {
       categoryId: string;
     },
   ) {
-    const res = await this.commandBus.dispatch<Result<void, DomainError>>('DeleteMenuCategory', {
+    const res = await this.commandBus.dispatch('DeleteMenuCategory', {
       categoryId: params.categoryId,
     });
     if (!res.ok) return mapDomainErrorToHttp(c, res.error);
@@ -161,7 +232,45 @@ export class PosCatalogController {
     );
   }
 
-  public async updateMenuItem(
+  async createMenuItem(
+    c: Context<AppEnv>,
+    body: {
+      brandId?: string;
+      branchId?: string | null;
+      categoryId: string;
+      name: string;
+      description?: string;
+      basePrice: number;
+      vatRate?: number;
+      imageUrl?: string | null;
+      allergenFlags?: string[];
+      ingredientTags?: string[];
+      kdsTarget?: KdsRoutingTarget;
+    },
+  ) {
+    const res = await this.commandBus.dispatch('CreateMenuItem', {
+      brandId: body.brandId,
+      branchId: body.branchId,
+      categoryId: body.categoryId,
+      name: body.name,
+      description: body.description,
+      basePrice: body.basePrice,
+      vatRate: body.vatRate,
+      imageUrl: body.imageUrl ?? undefined,
+      allergenFlags: body.allergenFlags,
+      ingredientTags: body.ingredientTags,
+      kdsTarget: body.kdsTarget,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(
+      {
+        menuItemId: res.value.id,
+      },
+      201,
+    );
+  }
+
+  async updateMenuItem(
     c: Context<AppEnv>,
     params: {
       itemId: string;
@@ -180,9 +289,19 @@ export class PosCatalogController {
       expectedRowVersion?: number;
     },
   ) {
-    const res = await this.commandBus.dispatch<Result<void, DomainError>>('UpdateMenuItem', {
-      itemId: params.itemId,
-      ...body,
+    const res = await this.commandBus.dispatch('UpdateMenuItem', {
+      menuItemId: params.itemId,
+      categoryId: body.categoryId,
+      name: body.name,
+      description: body.description,
+      basePrice: body.basePrice,
+      vatRate: body.vatRate,
+      imageUrl: body.imageUrl,
+      allergenFlags: body.allergenFlags,
+      ingredientTags: body.ingredientTags,
+      kdsTarget: body.kdsTarget,
+      isActive: body.isActive,
+      expectedRowVersion: body.expectedRowVersion,
     });
     if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(
@@ -193,14 +312,14 @@ export class PosCatalogController {
     );
   }
 
-  public async deleteMenuItem(
+  async deleteMenuItem(
     c: Context<AppEnv>,
     params: {
       itemId: string;
     },
   ) {
-    const res = await this.commandBus.dispatch<Result<void, DomainError>>('DeleteMenuItem', {
-      itemId: params.itemId,
+    const res = await this.commandBus.dispatch('DeleteMenuItem', {
+      menuItemId: params.itemId,
     });
     if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(
@@ -211,35 +330,47 @@ export class PosCatalogController {
     );
   }
 
-  public async upsertItemModifiers(
+  async upsertItemModifiers(
     c: Context<AppEnv>,
     params: {
       itemId: string;
     },
     body: {
-      modifiers: Array<{
-        id?: string;
-        name: string;
-        extraPrice: number;
-      }>;
+      modifiers: ItemModifierEntry[];
     },
   ) {
-    const res = await this.commandBus.dispatch<
-      Result<
-        {
-          modifiers: Array<{
-            id: string;
-            name: string;
-            extraPrice: number;
-          }>;
-        },
-        DomainError
-      >
-    >('UpsertItemModifiers', {
-      itemId: params.itemId,
+    const res = await this.commandBus.dispatch('UpsertItemModifiers', {
+      menuItemId: params.itemId,
       modifiers: body.modifiers,
     });
     if (!res.ok) return mapDomainErrorToHttp(c, res.error);
-    return c.json(res.value, 200);
+    return c.json(
+      {
+        modifiers: Array.from(res.value.modifiers),
+      },
+      200,
+    );
+  }
+
+  async updateMenuItemPrice(
+    c: Context<AppEnv>,
+    params: {
+      itemId: string;
+    },
+    body: {
+      newBasePrice: number;
+    },
+  ) {
+    const res = await this.commandBus.dispatch('UpdateMenuItemPrice', {
+      menuItemId: params.itemId,
+      newBasePrice: body.newBasePrice,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(
+      {
+        success: true as const,
+      },
+      200,
+    );
   }
 }

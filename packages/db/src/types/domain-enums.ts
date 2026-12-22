@@ -18,7 +18,13 @@ export type MenuPricingPolicyMode =
   | 'BRANCH_APPROVAL_REQUIRED'
   | 'THRESHOLD_HYBRID';
 
-export type MenuSelectionMode = 'ALL_BRAND_ITEMS' | 'SELECTED_ITEMS_ONLY';
+// Controls how a branch inherits brand-wide menu items (where MenuItem.branchId === null):
+// - OPT_OUT_DEFAULT: Every brand-wide item is visible on the branch menu automatically unless
+//   the branch creates a BranchMenuOverride with isIncluded = false (opt-out).
+// - OPT_IN_ONLY: Brand-wide items are hidden by default; the branch only serves its own
+//   branch-local items (item.branchId === branch.id) plus brand items explicitly opted in
+//   via BranchMenuOverride with isIncluded = true (opt-in).
+export type MenuSelectionMode = 'OPT_OUT_DEFAULT' | 'OPT_IN_ONLY';
 
 export type HomePickupPrivacyMode = 'ORDER_ACCEPTANCE' | 'WHITELIST';
 

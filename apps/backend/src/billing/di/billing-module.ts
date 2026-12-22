@@ -1,130 +1,183 @@
 import type { Spec, WithRequirements } from '@inferdi/inferdi';
-import { BillingSettlementEventHandler } from '@/billing/application/billing-event-handler';
+import { BillingRefundRecordedEventHandler } from '@/billing/application/events/billing-refund-recorded-event-handler';
+import { BillingSettlementRecordedEventHandler } from '@/billing/application/events/billing-settlement-recorded-event-handler';
 import {
-  BillingSettlementService,
-  RefundOrderHandler,
-  SettleMerchantHandler,
-} from '@/billing/application/commands';
-import { GetBrandBillingHandler } from '@/billing/application/queries';
-import { BillingRepository } from '@/billing/infrastructure/billing-repository';
+  MerchantLoyaltyOffsetAppliedEventHandler,
+  type MerchantLoyaltyOffsetAppliedPayload,
+} from '@/billing/application/events/merchant-loyalty-offset-applied-event-handler';
+import { MerchantSettlementCreatedEventHandler } from '@/billing/application/events/merchant-settlement-created-event-handler';
+import {
+  OrderSettlementFinancialsRequestedEventHandler,
+  type OrderSettlementFinancialsRequestedPayload,
+} from '@/billing/application/events/order-settlement-financials-requested-event-handler';
+import {
+  type RefundOrderCommand,
+  RefundOrderCommandHandler,
+  type RefundOrderResultDto,
+} from '@/billing/application/refunds/refund-order-command-handler';
+import {
+  type BrandBillingSummaryDto,
+  type GetBrandBillingQuery,
+  GetBrandBillingQueryHandler,
+} from '@/billing/application/settlement/get-brand-billing-query-handler';
+import {
+  type RecordOrderFinancialsCommand,
+  RecordOrderFinancialsCommandHandler,
+} from '@/billing/application/settlement/record-order-financials-command-handler';
+import {
+  type SettleMerchantCommand,
+  SettleMerchantCommandHandler,
+  type SettleMerchantResultDto,
+} from '@/billing/application/settlement/settle-merchant-command-handler';
+import type {
+  BillingRefundRecordedPayload,
+  BillingSettlementRecordedPayload,
+  MerchantSettlementCreatedPayload,
+} from '@/billing/domain/billing-events';
+import { BillingLookupAdapter } from '@/billing/infrastructure/billing-lookup-adapter';
 import { DeterministicMockGateway } from '@/billing/infrastructure/mocks/deterministic-mock-gateway';
 import { MockCardTerminalAdapter } from '@/billing/infrastructure/mocks/mock-card-terminal';
 import { BillingController } from '@/billing/services/billing-controller';
 import { billingRoutes } from '@/billing/services/billing-routes';
-import type { ScopedFactory } from '@/core/application/scoped-factory';
-import { CORE_TOKENS, defineBoundedContext } from '@/core/di/core-container';
-import { AppLogger } from '@/logger';
+import { defineBoundedContext } from '@/core/di/bounded-context';
+import { CORE_TOKENS } from '@/core/di/core-tokens';
+import type { DomainEvent } from '@/core/domain/domain-event';
+import type { Result } from '@/core/domain/result';
+
+declare module '@/core/application/cqrs' {
+  interface AppCommandMap {
+    RecordOrderFinancials: CommandSpec<RecordOrderFinancialsCommand, Result<void>>;
+    RefundOrder: CommandSpec<RefundOrderCommand, Result<RefundOrderResultDto>>;
+    SettleMerchant: CommandSpec<SettleMerchantCommand, Result<SettleMerchantResultDto>>;
+  }
+
+  interface AppQueryMap {
+    GetBrandBilling: QuerySpec<GetBrandBillingQuery, BrandBillingSummaryDto>;
+  }
+}
 
 const BILLING_TOKENS = {
-  REPO: 'billingRepo',
+  LOOKUP_ADAPTER: 'billingLookupAdapter',
   GATEWAY: 'paymentGateway',
   CARD_TERMINAL: 'cardTerminal',
-  SETTLEMENT_SERVICE: 'billingSettlementService',
-  SETTLEMENT_SERVICE_FACTORY: 'billingSettlementServiceFactory',
-  EVENT_HANDLER: 'billingSettlementEventHandler',
+  RECORD_FINANCIALS_HANDLER: 'recordOrderFinancialsHandler',
+  ORDER_FINANCIALS_EVENT_HANDLER: 'orderSettlementFinancialsRequestedEventHandler',
+  LOYALTY_OFFSET_EVENT_HANDLER: 'merchantLoyaltyOffsetAppliedEventHandler',
+  SETTLEMENT_RECORDED_EVENT_HANDLER: 'billingSettlementRecordedEventHandler',
+  REFUND_RECORDED_EVENT_HANDLER: 'billingRefundRecordedEventHandler',
+  SETTLEMENT_CREATED_EVENT_HANDLER: 'merchantSettlementCreatedEventHandler',
   GET_BRAND_BILLING_HANDLER: 'getBrandBillingHandler',
   REFUND_ORDER_HANDLER: 'refundOrderHandler',
   SETTLE_MERCHANT_HANDLER: 'settleMerchantHandler',
   CONTROLLER: 'billingController',
 } as const;
 
-export type BillingProvides = {
-  billingRepo: WithRequirements<Spec<BillingRepository, 'scoped'>, 'request'>;
+type BillingProvides = {
+  billingLookupAdapter: Spec<BillingLookupAdapter, 'singleton'>;
   paymentGateway: Spec<DeterministicMockGateway, 'singleton'>;
   cardTerminal: Spec<MockCardTerminalAdapter, 'singleton'>;
-  billingSettlementService: WithRequirements<Spec<BillingSettlementService, 'scoped'>, 'request'>;
-  billingSettlementServiceFactory: Spec<ScopedFactory<BillingSettlementService>, 'singleton'>;
-  billingSettlementEventHandler: Spec<BillingSettlementEventHandler, 'singleton'>;
-  getBrandBillingHandler: WithRequirements<Spec<GetBrandBillingHandler, 'scoped'>, 'request'>;
-  refundOrderHandler: WithRequirements<Spec<RefundOrderHandler, 'scoped'>, 'request'>;
-  settleMerchantHandler: WithRequirements<Spec<SettleMerchantHandler, 'scoped'>, 'request'>;
+  recordOrderFinancialsHandler: Spec<RecordOrderFinancialsCommandHandler, 'singleton'>;
+  orderSettlementFinancialsRequestedEventHandler: Spec<
+    OrderSettlementFinancialsRequestedEventHandler,
+    'singleton'
+  >;
+  merchantLoyaltyOffsetAppliedEventHandler: Spec<
+    MerchantLoyaltyOffsetAppliedEventHandler,
+    'singleton'
+  >;
+  billingSettlementRecordedEventHandler: Spec<BillingSettlementRecordedEventHandler, 'singleton'>;
+  billingRefundRecordedEventHandler: Spec<BillingRefundRecordedEventHandler, 'singleton'>;
+  merchantSettlementCreatedEventHandler: Spec<MerchantSettlementCreatedEventHandler, 'singleton'>;
+  getBrandBillingHandler: WithRequirements<Spec<GetBrandBillingQueryHandler, 'scoped'>, 'request'>;
+  refundOrderHandler: WithRequirements<Spec<RefundOrderCommandHandler, 'scoped'>, 'request'>;
+  settleMerchantHandler: WithRequirements<Spec<SettleMerchantCommandHandler, 'scoped'>, 'request'>;
   billingController: WithRequirements<Spec<BillingController, 'scoped'>, 'log' | 'request'>;
 };
 
-export type BillingResolved = {
-  getBrandBillingHandler: GetBrandBillingHandler;
-  refundOrderHandler: RefundOrderHandler;
-  settleMerchantHandler: SettleMerchantHandler;
-};
-
-export const billingModule = defineBoundedContext<BillingProvides, BillingResolved>({
+export const billingModule = defineBoundedContext<BillingProvides>({
   name: 'Billing',
-  commandDeps: [
-    BILLING_TOKENS.REFUND_ORDER_HANDLER,
-    BILLING_TOKENS.SETTLE_MERCHANT_HANDLER,
-  ],
-  queryDeps: [
-    BILLING_TOKENS.GET_BRAND_BILLING_HANDLER,
-  ],
   module: (container) =>
     container
-      .registerFactory(
-        BILLING_TOKENS.SETTLEMENT_SERVICE_FACTORY,
-        (c): ScopedFactory<BillingSettlementService> => {
-          const createScope = c.get(CORE_TOKENS.SCOPE_FACTORY);
-          return (request) => {
-            const scope = createScope({
-              request,
-              log: new AppLogger(request.requestId),
-            });
-            return {
-              service: scope.get<BillingSettlementService>(BILLING_TOKENS.SETTLEMENT_SERVICE),
-              dispose: () => scope.dispose(),
-            };
-          };
-        },
+      .registerClass(
+        BILLING_TOKENS.LOOKUP_ADAPTER,
+        BillingLookupAdapter,
         [
-          CORE_TOKENS.SCOPE_FACTORY,
+          CORE_TOKENS.READ_REPO,
         ],
         'singleton',
-      )
-      .registerClass(
-        BILLING_TOKENS.EVENT_HANDLER,
-        BillingSettlementEventHandler,
-        [
-          CORE_TOKENS.UOW,
-          BILLING_TOKENS.SETTLEMENT_SERVICE_FACTORY,
-        ],
-        'singleton',
-      )
-      .registerClass(
-        BILLING_TOKENS.REPO,
-        BillingRepository,
-        [
-          CORE_TOKENS.UOW,
-          CORE_TOKENS.REQUEST,
-        ],
-        'scoped',
       )
       .registerClass(BILLING_TOKENS.GATEWAY, DeterministicMockGateway, [], 'singleton')
       .registerClass(BILLING_TOKENS.CARD_TERMINAL, MockCardTerminalAdapter, [], 'singleton')
       .registerClass(
-        BILLING_TOKENS.SETTLEMENT_SERVICE,
-        BillingSettlementService,
+        BILLING_TOKENS.RECORD_FINANCIALS_HANDLER,
+        RecordOrderFinancialsCommandHandler,
+        [
+          CORE_TOKENS.REHYDRATOR,
+          CORE_TOKENS.COMMITTER,
+          BILLING_TOKENS.LOOKUP_ADAPTER,
+        ],
+        'singleton',
+      )
+      .registerClass(
+        BILLING_TOKENS.ORDER_FINANCIALS_EVENT_HANDLER,
+        OrderSettlementFinancialsRequestedEventHandler,
         [
           CORE_TOKENS.UOW,
-          BILLING_TOKENS.REPO,
+          BILLING_TOKENS.RECORD_FINANCIALS_HANDLER,
+        ],
+        'singleton',
+      )
+      .registerClass(
+        BILLING_TOKENS.LOYALTY_OFFSET_EVENT_HANDLER,
+        MerchantLoyaltyOffsetAppliedEventHandler,
+        [
+          CORE_TOKENS.UOW,
+        ],
+        'singleton',
+      )
+      .registerClass(
+        BILLING_TOKENS.SETTLEMENT_RECORDED_EVENT_HANDLER,
+        BillingSettlementRecordedEventHandler,
+        [
+          CORE_TOKENS.UOW,
+        ],
+        'singleton',
+      )
+      .registerClass(
+        BILLING_TOKENS.REFUND_RECORDED_EVENT_HANDLER,
+        BillingRefundRecordedEventHandler,
+        [
+          CORE_TOKENS.UOW,
+        ],
+        'singleton',
+      )
+      .registerClass(
+        BILLING_TOKENS.SETTLEMENT_CREATED_EVENT_HANDLER,
+        MerchantSettlementCreatedEventHandler,
+        [
+          CORE_TOKENS.UOW,
           CORE_TOKENS.EVENT_BUS,
         ],
-        'scoped',
+        'singleton',
       )
       .registerClass(
         BILLING_TOKENS.GET_BRAND_BILLING_HANDLER,
-        GetBrandBillingHandler,
+        GetBrandBillingQueryHandler,
         [
           CORE_TOKENS.READ_REPO,
-          BILLING_TOKENS.REPO,
           CORE_TOKENS.AUTHZ,
         ],
         'scoped',
       )
       .registerClass(
         BILLING_TOKENS.REFUND_ORDER_HANDLER,
-        RefundOrderHandler,
+        RefundOrderCommandHandler,
         [
-          CORE_TOKENS.UOW,
-          BILLING_TOKENS.REPO,
+          CORE_TOKENS.REHYDRATOR,
+          CORE_TOKENS.COMMITTER,
+          BILLING_TOKENS.LOOKUP_ADAPTER,
           BILLING_TOKENS.GATEWAY,
+          CORE_TOKENS.REDIS,
           CORE_TOKENS.AUTHZ,
           CORE_TOKENS.REQUEST,
         ],
@@ -132,11 +185,11 @@ export const billingModule = defineBoundedContext<BillingProvides, BillingResolv
       )
       .registerClass(
         BILLING_TOKENS.SETTLE_MERCHANT_HANDLER,
-        SettleMerchantHandler,
+        SettleMerchantCommandHandler,
         [
-          CORE_TOKENS.UOW,
-          BILLING_TOKENS.REPO,
-          CORE_TOKENS.EVENT_BUS,
+          CORE_TOKENS.REHYDRATOR,
+          CORE_TOKENS.COMMITTER,
+          BILLING_TOKENS.LOOKUP_ADAPTER,
           CORE_TOKENS.AUTHZ,
           CORE_TOKENS.REQUEST,
         ],
@@ -153,10 +206,14 @@ export const billingModule = defineBoundedContext<BillingProvides, BillingResolv
         'scoped',
       ),
   commands: (c, commandBus) => {
+    commandBus.register('RecordOrderFinancials', c.get(BILLING_TOKENS.RECORD_FINANCIALS_HANDLER));
     commandBus.register('RefundOrder', c.get(BILLING_TOKENS.REFUND_ORDER_HANDLER), {
       requiredPermission: 'orders:settle',
     });
-    commandBus.register('SettleMerchant', c.get(BILLING_TOKENS.SETTLE_MERCHANT_HANDLER));
+    commandBus.register('SettleMerchant', c.get(BILLING_TOKENS.SETTLE_MERCHANT_HANDLER), {
+      requiredPermission: 'ledger:read',
+      elevatedPermission: 'platform:support:billing-settle',
+    });
   },
   queries: (c, queryBus) => {
     queryBus.register('GetBrandBilling', c.get(BILLING_TOKENS.GET_BRAND_BILLING_HANDLER), {
@@ -164,7 +221,27 @@ export const billingModule = defineBoundedContext<BillingProvides, BillingResolv
     });
   },
   subscribers: (scope, bus) => {
-    scope.get<BillingSettlementEventHandler>(BILLING_TOKENS.EVENT_HANDLER).register(bus);
+    const orderFinancials = scope.get(BILLING_TOKENS.ORDER_FINANCIALS_EVENT_HANDLER);
+    const loyaltyOffset = scope.get(BILLING_TOKENS.LOYALTY_OFFSET_EVENT_HANDLER);
+    const settlementRecorded = scope.get(BILLING_TOKENS.SETTLEMENT_RECORDED_EVENT_HANDLER);
+    const refundRecorded = scope.get(BILLING_TOKENS.REFUND_RECORDED_EVENT_HANDLER);
+    const settlementCreated = scope.get(BILLING_TOKENS.SETTLEMENT_CREATED_EVENT_HANDLER);
+
+    bus.subscribe('OrderSettlementFinancialsRequested', (event) =>
+      orderFinancials.execute(event as DomainEvent<OrderSettlementFinancialsRequestedPayload>),
+    );
+    bus.subscribe('MerchantLoyaltyOffsetApplied', (event) =>
+      loyaltyOffset.execute(event as DomainEvent<MerchantLoyaltyOffsetAppliedPayload>),
+    );
+    bus.subscribe('BillingSettlementRecorded', (event) =>
+      settlementRecorded.execute(event as DomainEvent<BillingSettlementRecordedPayload>),
+    );
+    bus.subscribe('BillingRefundRecorded', (event) =>
+      refundRecorded.execute(event as DomainEvent<BillingRefundRecordedPayload>),
+    );
+    bus.subscribe('MerchantSettlementCreated', (event) =>
+      settlementCreated.execute(event as DomainEvent<MerchantSettlementCreatedPayload>),
+    );
   },
   routes: () => [
     {

@@ -18,6 +18,7 @@ export type LoyaltyEntryStatus =
 export type LoyaltyProgramStatus = 'ACTIVE' | 'PAUSED_REDEEM' | 'FROZEN';
 
 export interface PointsHeldPayload {
+  readonly userId: string;
   readonly holderType: LoyaltyHolderType;
   readonly holderId: string;
   readonly issuerScope: LoyaltyIssuerScope;
@@ -27,6 +28,7 @@ export interface PointsHeldPayload {
 }
 
 export interface PointsReleasedPayload {
+  readonly userId: string;
   readonly holderId: string;
   readonly orderId: string;
   readonly pointsReleased: number;
@@ -34,15 +36,19 @@ export interface PointsReleasedPayload {
 }
 
 export interface PointsRedeemedPayload {
+  readonly userId: string;
   readonly holderType: LoyaltyHolderType;
   readonly holderId: string;
   readonly issuerScope: LoyaltyIssuerScope;
   readonly issuerBrandId: string | null;
   readonly orderId: string | null;
   readonly pointsRedeemed: number;
+  readonly sourceType?: string;
+  readonly auditReason?: string | null;
 }
 
 export interface PointsAccruedPendingPayload {
+  readonly userId: string;
   readonly holderType: LoyaltyHolderType;
   readonly holderId: string;
   readonly issuerScope: LoyaltyIssuerScope;
@@ -55,7 +61,12 @@ export interface PointsAccruedPendingPayload {
 }
 
 export interface PointsRevokedPayload {
+  readonly userId: string;
+  readonly holderType: LoyaltyHolderType;
   readonly holderId: string;
+  readonly orderId: string | null;
+  readonly issuerScope: LoyaltyIssuerScope;
+  readonly issuerBrandId: string | null;
   readonly referenceEntryId: string;
   readonly pointsRevoked: number;
   readonly auditReason: string;
@@ -84,6 +95,22 @@ export interface MerchantLoyaltyOffsetAppliedPayload {
   readonly markPaidReference?: string;
 }
 
+export interface LoyaltyGovernanceUpdatedPayload {
+  readonly policyId: string;
+  readonly issuerScope: LoyaltyIssuerScope;
+  readonly brandId: string | null;
+  readonly status: LoyaltyProgramStatus;
+  readonly freezeExpiry: boolean;
+  readonly statusReason: string;
+}
+
+export interface PointsAuditStatusChangedPayload {
+  readonly holderId: string;
+  readonly entryId: string;
+  readonly nextStatus: 'AUDIT_HOLD' | 'AVAILABLE';
+  readonly auditReason: string;
+}
+
 export type PointsHeldEvent = DomainEvent<PointsHeldPayload>;
 
 export type PointsReleasedEvent = DomainEvent<PointsReleasedPayload>;
@@ -99,3 +126,7 @@ export type LoyaltyHoldConfirmedEvent = DomainEvent<LoyaltyHoldConfirmedPayload>
 export type LoyaltyHoldFailedEvent = DomainEvent<LoyaltyHoldFailedPayload>;
 
 export type MerchantLoyaltyOffsetAppliedEvent = DomainEvent<MerchantLoyaltyOffsetAppliedPayload>;
+
+export type LoyaltyGovernanceUpdatedEvent = DomainEvent<LoyaltyGovernanceUpdatedPayload>;
+
+export type PointsAuditStatusChangedEvent = DomainEvent<PointsAuditStatusChangedPayload>;

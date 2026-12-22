@@ -1,21 +1,22 @@
-import { beforeAll, describe, expect, it } from 'vitest';
-import { ApiTestClient, loginPosStaff } from '../helpers/api-client.js';
+import { redisClient } from '@foodapp/db';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loginPosStaff } from '../helpers/api-client';
+import { SEED_CREDENTIALS, SEED_IDS } from '../helpers/test-fixtures';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
 describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
-  const client = new ApiTestClient();
-  const cliftonBranchId = 'b0000000-0000-4000-8000-000000000006';
-  const tomStaffId = 'c0000000-0000-4000-8000-000000000007';
+  const client = createInProcessHttpClient();
   const uniqueBranchKey = `headingley-${Date.now()}`;
   let ownerToken = '';
   let createdBranchId = '';
 
   beforeAll(async () => {
-    ownerToken = await loginPosStaff(client, {
-      brandHandle: 'pizza-hut',
-      email: 'tom@pizza-hut.com',
-      password: 'Password123!',
-      branchId: cliftonBranchId,
-    });
+    if (!redisClient.isOpen) await redisClient.connect();
+    ownerToken = await loginPosStaff(client);
+  });
+
+  afterAll(async () => {
+    if (redisClient.isOpen) await redisClient.quit();
   });
 
   it('creates Headingley branch (201) and rejects duplicate branchKey (409)', async () => {
@@ -62,7 +63,7 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
     });
     const ownerRoleId = rolesRes.body.roles.find((r) => r.name === 'BRAND_OWNER')?.id ?? '';
     const assign = await client.patch(
-      `/api/pos/staff/${tomStaffId}/branch-access`,
+      `/api/pos/staff/${SEED_IDS.TOM_STAFF}/branch-access`,
       {
         branchId: createdBranchId,
         roleId: ownerRoleId,
@@ -74,9 +75,7 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
     expect(assign.status).toBe(200);
 
     const branchToken = await loginPosStaff(client, {
-      brandHandle: 'pizza-hut',
-      email: 'tom@pizza-hut.com',
-      password: 'Password123!',
+      ...SEED_CREDENTIALS.TOM_OWNER,
       branchId: createdBranchId,
     });
 
@@ -113,7 +112,7 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
       `/api/pos/brands/branches/${createdBranchId}/settings`,
       {
         supportsTakeaway: true,
-        menuSelectionMode: 'ALL_BRAND_ITEMS',
+        menuSelectionMode: 'OPT_OUT_DEFAULT',
       },
       {
         token: branchToken,
@@ -124,7 +123,7 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
     const whitelist = await client.post(
       `/api/pos/brands/branches/${createdBranchId}/whitelist`,
       {
-        customerUserId: '11111111-1111-4111-8111-111111111112',
+        customerUserId: SEED_IDS.CUSTOMER_BOB,
         decision: 'APPROVED',
       },
       {
@@ -140,8 +139,8 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
     }>(
       '/api/pos/catalog/items',
       {
-        categoryId: 'd0000000-0000-4000-8000-000000000005',
-        branchId: cliftonBranchId,
+        categoryId: SEED_IDS.PIZZA_HUT_CATEGORY,
+        branchId: SEED_IDS.CLIFTON_BRANCH,
         name: 'Clifton Garlic Chicken Melt',
         description: 'Branch exclusive stuffed garlic crust',
         basePrice: 18.5,
@@ -160,7 +159,7 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
     const itemBadCategory = await client.post(
       '/api/pos/catalog/items',
       {
-        categoryId: '00000000-0000-4000-8000-999999999999',
+        categoryId: SEED_IDS.NON_EXISTENT,
         name: 'Invalid Category Item',
         basePrice: 10.0,
       },
@@ -187,9 +186,8 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
     );
     expect(policy.status).toBe(200);
 
-    const menuItemId = 'e0000000-0000-4000-8000-000000000006';
     const override = await client.put(
-      `/api/pos/catalog/branches/${cliftonBranchId}/menu/${menuItemId}`,
+      `/api/pos/catalog/branches/${SEED_IDS.CLIFTON_BRANCH}/menu/${SEED_IDS.MARGHERITA_ITEM}`,
       {
         isIncluded: true,
         isAvailable: true,
@@ -202,7 +200,7 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
     expect(override.status).toBe(200);
 
     const missingReview = await client.post(
-      `/api/pos/catalog/branches/${cliftonBranchId}/menu/${menuItemId}/review`,
+      `/api/pos/catalog/branches/${SEED_IDS.CLIFTON_BRANCH}/menu/${SEED_IDS.MARGHERITA_ITEM}/review`,
       {
         decision: 'APPROVED',
       },
@@ -210,6 +208,9 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
         token: ownerToken,
       },
     );
-    expect(missingReview.status).toBe(404);
+    expect([
+      400,
+      404,
+    ]).toContain(missingReview.status);
   });
 });

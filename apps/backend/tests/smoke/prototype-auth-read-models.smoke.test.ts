@@ -1,12 +1,12 @@
 import { redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '@/app';
+import { loginPlatformAdmin, loginPosStaff } from '../helpers/api-client';
+import { SEED_CREDENTIALS, SEED_IDS } from '../helpers/test-fixtures';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
-const app = createApp();
+const client = createInProcessHttpClient();
 
 describe('prototype-auth-read-models — Customer Phone Login, Admin Login, Staff Username & Read Lists', () => {
-  const cliftonBranchId = 'b0000000-0000-4000-8000-000000000006';
-
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
   });
@@ -16,170 +16,111 @@ describe('prototype-auth-read-models — Customer Phone Login, Admin Login, Staf
   });
 
   it('authenticates customer via mobile number and lists customer orders via GET /api/orders/me', async () => {
-    const loginRes = await app.request('/api/auth/customer/phone-login', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        phoneNumber: '+447700900555',
-        name: 'Prototype Guest',
-      }),
-    });
-    expect(loginRes.status).toBe(200);
-    const loginBody = (await loginRes.json()) as {
+    const loginRes = await client.post<{
       token: string;
       customer: {
         phoneNumber: string;
       };
-    };
-    expect(loginBody.token).toBeTruthy();
-    expect(loginBody.customer.phoneNumber).toBe('+447700900555');
+    }>('/api/auth/customer/phone-login', {
+      phoneNumber: '+447700900555',
+      name: 'Prototype Guest',
+    });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.token).toBeTruthy();
+    expect(loginRes.body.customer.phoneNumber).toBe('+447700900555');
 
-    const meRes = await app.request('/api/me', {
-      headers: {
-        authorization: `Bearer ${loginBody.token}`,
-      },
+    const meRes = await client.get('/api/me', {
+      token: loginRes.body.token,
     });
     expect(meRes.status).toBe(200);
 
-    const ordersRes = await app.request('/api/orders/me', {
-      headers: {
-        authorization: `Bearer ${loginBody.token}`,
-      },
+    const ordersRes = await client.get<{
+      orders: unknown[];
+    }>('/api/orders/me', {
+      token: loginRes.body.token,
     });
     expect(ordersRes.status).toBe(200);
-    const ordersBody = (await ordersRes.json()) as {
-      orders: unknown[];
-    };
-    expect(Array.isArray(ordersBody.orders)).toBe(true);
+    expect(Array.isArray(ordersRes.body.orders)).toBe(true);
   });
 
   it('authenticates platform admin and lists all brands via GET /api/admin/brands', async () => {
-    const adminLogin = await app.request('/api/admin/auth/login', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        email: 'john@example.com',
-        password: 'Password123!',
-      }),
-    });
-    expect(adminLogin.status).toBe(200);
-    const adminBody = (await adminLogin.json()) as {
-      token: string;
-    };
-    expect(adminBody.token).toBeTruthy();
+    const adminToken = await loginPlatformAdmin(client);
 
-    const brandsRes = await app.request('/api/admin/brands', {
-      headers: {
-        authorization: `Bearer ${adminBody.token}`,
-      },
-    });
-    expect(brandsRes.status).toBe(200);
-    const brandsBody = (await brandsRes.json()) as {
+    const brandsRes = await client.get<{
       brands: Array<{
         handle: string;
       }>;
-    };
-    expect(brandsBody.brands.length).toBeGreaterThanOrEqual(5);
+    }>('/api/admin/brands', {
+      token: adminToken,
+    });
+    expect(brandsRes.status).toBe(200);
+    expect(brandsRes.body.brands.length).toBeGreaterThanOrEqual(5);
   });
 
   it('provisions username-only staff, logs in by username, and lists branches, staff & categories', async () => {
-    const ownerLogin = await app.request('/api/pos/auth/login', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        brandHandle: 'pizza-hut',
-        identifier: 'tom',
-        password: 'Password123!',
-        branchId: cliftonBranchId,
-      }),
-    });
-    expect(ownerLogin.status).toBe(200);
-    const ownerBody = (await ownerLogin.json()) as {
-      token: string;
-    };
-    const token = ownerBody.token;
+    const token = await loginPosStaff(client);
 
-    const branchesRes = await app.request('/api/pos/brands/branches', {
-      headers: {
-        authorization: `Bearer ${token}`,
-      },
-    });
-    expect(branchesRes.status).toBe(200);
+    expect(
+      (
+        await client.get('/api/pos/brands/branches', {
+          token,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await client.get('/api/pos/catalog/categories', {
+          token,
+        })
+      ).status,
+    ).toBe(200);
 
-    const categoriesRes = await app.request('/api/pos/catalog/categories', {
-      headers: {
-        authorization: `Bearer ${token}`,
-      },
-    });
-    expect(categoriesRes.status).toBe(200);
-
-    const rolesRes = await app.request('/api/pos/roles', {
-      headers: {
-        authorization: `Bearer ${token}`,
-      },
-    });
-    const rolesData = (await rolesRes.json()) as {
+    const rolesRes = await client.get<{
       roles: Array<{
         id: string;
         name: string;
       }>;
-    };
-    const cashierRoleId = rolesData.roles.find((r) => r.name === 'CASHIER')?.id ?? '';
+    }>('/api/pos/roles', {
+      token,
+    });
+    const cashierRoleId = rolesRes.body.roles.find((r) => r.name === 'CASHIER')?.id ?? '';
 
     const uniqueUser = `cashier_${Date.now()}`;
-    const createStaffRes = await app.request('/api/pos/staff', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
+    const createStaffRes = await client.post(
+      '/api/pos/staff',
+      {
         name: 'Floor Cashier',
         username: uniqueUser,
         password: 'ShiftPass123!',
-        branchId: cliftonBranchId,
+        branchId: SEED_IDS.CLIFTON_BRANCH,
         roleId: cashierRoleId,
-      }),
-    });
+      },
+      {
+        token,
+      },
+    );
     expect(createStaffRes.status).toBe(201);
 
-    const staffListRes = await app.request('/api/pos/staff', {
-      headers: {
-        authorization: `Bearer ${token}`,
-      },
-    });
-    expect(staffListRes.status).toBe(200);
+    expect(
+      (
+        await client.get('/api/pos/staff', {
+          token,
+        })
+      ).status,
+    ).toBe(200);
 
-    const staffLoginRes = await app.request('/api/pos/auth/login', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        brandHandle: 'pizza-hut',
-        identifier: uniqueUser,
-        password: 'ShiftPass123!',
-      }),
+    const staffToken = await loginPosStaff(client, {
+      brandHandle: SEED_CREDENTIALS.TOM_OWNER.brandHandle,
+      identifier: uniqueUser,
+      password: 'ShiftPass123!',
     });
-    expect(staffLoginRes.status).toBe(200);
 
-    const staffMeRes = await app.request('/api/me', {
-      headers: {
-        authorization: `Bearer ${
-          (
-            (await staffLoginRes.json()) as {
-              token: string;
-            }
-          ).token
-        }`,
-      },
-    });
-    expect(staffMeRes.status).toBe(200);
+    expect(
+      (
+        await client.get('/api/me', {
+          token: staffToken,
+        })
+      ).status,
+    ).toBe(200);
   });
 });

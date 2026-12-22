@@ -1,17 +1,12 @@
 import * as crypto from 'node:crypto';
-import type Decimal from 'decimal.js';
-import type { CardTerminalPort } from '@/billing/application/payment-gateway-port';
+import type {
+  CardTerminalPort,
+  TerminalTapOutcome,
+  TerminalTapRequest,
+} from '@/billing/application/payment-gateway-port';
 
 export class MockCardTerminalAdapter implements CardTerminalPort {
-  async recordTerminalTap(params: {
-    readonly terminalId: string;
-    readonly orderId: string;
-    readonly amount: Decimal;
-    readonly authCode?: string;
-  }): Promise<{
-    readonly approved: boolean;
-    readonly terminalTxRef: string;
-  }> {
+  async recordTerminalTap(params: TerminalTapRequest): Promise<TerminalTapOutcome> {
     if (params.authCode === 'DECLINE') {
       return {
         approved: false,

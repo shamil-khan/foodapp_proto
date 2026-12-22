@@ -1,9 +1,20 @@
-import { describe, expect, it } from 'vitest';
-import { ApiTestClient, loginPosStaff } from '../helpers/api-client.js';
+import { redisClient } from '@foodapp/db';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loginPosStaff } from '../helpers/api-client';
+import { SEED_IDS } from '../helpers/test-fixtures';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
 describe('Platform Health, Identity & Branch Switching', () => {
-  const client = new ApiTestClient();
+  const client = createInProcessHttpClient();
   let ownerToken = '';
+
+  beforeAll(async () => {
+    if (!redisClient.isOpen) await redisClient.connect();
+  });
+
+  afterAll(async () => {
+    if (redisClient.isOpen) await redisClient.quit();
+  });
 
   it('GET /api/health returns 200 OK', async () => {
     const res = await client.get<{
@@ -53,11 +64,7 @@ describe('Platform Health, Identity & Branch Switching', () => {
   });
 
   it('logs in Pizza Hut Owner (Tom) and inspects 19 rights via GET /api/me', async () => {
-    ownerToken = await loginPosStaff(client, {
-      brandHandle: 'pizza-hut',
-      email: 'tom@pizza-hut.com',
-      password: 'Password123!',
-    });
+    ownerToken = await loginPosStaff(client);
 
     const me = await client.get<{
       actor: {
@@ -79,7 +86,7 @@ describe('Platform Health, Identity & Branch Switching', () => {
     }>(
       '/api/pos/auth/switch-branch',
       {
-        targetBranchId: 'b0000000-0000-4000-8000-000000000004',
+        targetBranchId: SEED_IDS.PIZZAIN_BRANCH,
       },
       {
         token: ownerToken,
@@ -90,7 +97,7 @@ describe('Platform Health, Identity & Branch Switching', () => {
   });
 
   it('switches active branch to Pizza Hut Edgbaston (200)', async () => {
-    const targetBranchId = 'b0000000-0000-4000-8000-000000000007';
+    const targetBranchId = SEED_IDS.EDGBASTON_BRANCH;
     const res = await client.post<{
       success: boolean;
       staff: {

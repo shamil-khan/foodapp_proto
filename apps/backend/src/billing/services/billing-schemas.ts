@@ -9,6 +9,44 @@ const BadRequestUnionSchema = z.union([
   DomainErrorResponseSchema,
 ]);
 
+export const LedgerJournalLineSchema = z
+  .object({
+    id: z.string(),
+    orderId: z.string().nullable(),
+    accountCode: z.string(),
+    entryType: z.enum([
+      'DEBIT',
+      'CREDIT',
+    ]),
+    amount: z.string(),
+    description: z.string(),
+    createdAt: z.string(),
+  })
+  .openapi('LedgerJournalLine');
+
+export const MerchantSettlementSummarySchema = z
+  .object({
+    id: z.string(),
+    grossOnlinePayable: z.string(),
+    cashCommissionReceivable: z.string(),
+    loyaltyFeeOffset: z.string(),
+    netPayout: z.string(),
+    status: z.string(),
+    payoutReference: z.string().nullable(),
+  })
+  .openapi('MerchantSettlementSummary');
+
+export const BrandBillingSummarySchema = z
+  .object({
+    brandId: z.string(),
+    currencyCode: z.string(),
+    unsettledOnlinePayable: z.string(),
+    unsettledCashReceivable: z.string(),
+    recentJournalLines: z.array(LedgerJournalLineSchema),
+    settlements: z.array(MerchantSettlementSummarySchema),
+  })
+  .openapi('BrandBillingSummary');
+
 export const getMerchantBillingRoute = createRoute({
   method: 'get',
   path: '/merchant',
@@ -39,7 +77,7 @@ export const getMerchantBillingRoute = createRoute({
       description: 'Brand billing summary',
       content: {
         'application/json': {
-          schema: z.record(z.string(), z.unknown()),
+          schema: BrandBillingSummarySchema,
         },
       },
     },
@@ -117,9 +155,11 @@ export const refundOrderRoute = createRoute({
       description: 'Refund recorded',
       content: {
         'application/json': {
-          schema: z.object({
-            refundReference: z.string(),
-          }),
+          schema: z
+            .object({
+              refundReference: z.string(),
+            })
+            .openapi('RefundOrderResponse'),
         },
       },
     },
@@ -204,10 +244,12 @@ export const settleMerchantRoute = createRoute({
       description: 'B2B merchant settlement created',
       content: {
         'application/json': {
-          schema: z.object({
-            settlementId: z.string(),
-            netPayout: z.string(),
-          }),
+          schema: z
+            .object({
+              settlementId: z.string(),
+              netPayout: z.string(),
+            })
+            .openapi('SettleMerchantResponse'),
         },
       },
     },

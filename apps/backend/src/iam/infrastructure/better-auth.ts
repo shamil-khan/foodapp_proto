@@ -8,6 +8,7 @@ import { AppLogger } from '@/logger';
 
 const bootstrapLog = new AppLogger('better-auth');
 
+// Lazily opens the shared Redis client for Better Auth session & OTP storage
 async function ensureRedisConnected() {
   if (!redisClient.isOpen) {
     await redisClient.connect();
@@ -17,15 +18,15 @@ async function ensureRedisConnected() {
 
 const ac = createAccessControl(defaultStatements);
 
-const platformAdminRole = ac.newRole({
-  ...adminAc.statements,
-});
+// Explicit shallow copy of Better Auth admin statements without spread operators
+const platformAdminRole = ac.newRole(Object.assign({}, adminAc.statements));
 
 const customerRole = ac.newRole({
   user: [],
   session: [],
 });
 
+// Better Auth instance backing platform admin sessions, mobile OTP auth, and Redis secondary storage
 export const auth = betterAuth({
   database: pgPool,
   trustedOrigins: getAllowedOrigins,

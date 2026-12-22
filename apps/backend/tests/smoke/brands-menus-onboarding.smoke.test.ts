@@ -1,8 +1,18 @@
-import { describe, expect, it } from 'vitest';
-import { ApiTestClient } from '../helpers/api-client.js';
+import { redisClient } from '@foodapp/db';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SEED_IDS } from '../helpers/test-fixtures';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
 describe('Brands, Privacy Redaction, Menus & Seller Onboarding', () => {
-  const client = new ApiTestClient();
+  const client = createInProcessHttpClient();
+
+  beforeAll(async () => {
+    if (!redisClient.isOpen) await redisClient.connect();
+  });
+
+  afterAll(async () => {
+    if (redisClient.isOpen) await redisClient.quit();
+  });
 
   it('lists all active brands (200)', async () => {
     const res = await client.get<{
@@ -22,45 +32,28 @@ describe('Brands, Privacy Redaction, Menus & Seller Onboarding', () => {
     }>('/api/brands/zaras-kitchen');
     expect(homeKitchen.status).toBe(200);
 
-    const biteIn = await client.get('/api/brands/bitein');
-    expect(biteIn.status).toBe(200);
-
-    const cloud = await client.get('/api/brands/burgerlab-cloud');
-    expect(cloud.status).toBe(200);
-
-    const pizzaIn = await client.get('/api/brands/pizzain');
-    expect(pizzaIn.status).toBe(200);
-
-    const pizzaHut = await client.get('/api/brands/pizza-hut');
-    expect(pizzaHut.status).toBe(200);
-
-    const clifton = await client.get('/api/brands/pizza-hut/bristol/clifton');
-    expect(clifton.status).toBe(200);
+    expect((await client.get('/api/brands/bitein')).status).toBe(200);
+    expect((await client.get('/api/brands/burgerlab-cloud')).status).toBe(200);
+    expect((await client.get('/api/brands/pizzain')).status).toBe(200);
+    expect((await client.get('/api/brands/pizza-hut')).status).toBe(200);
+    expect((await client.get('/api/brands/pizza-hut/bristol/clifton')).status).toBe(200);
   });
 
   it('returns 404 for unknown brand or branch slug', async () => {
-    const missingBrand = await client.get('/api/brands/unknown-brand-xyz');
-    expect(missingBrand.status).toBe(404);
-
-    const missingBranch = await client.get('/api/brands/pizza-hut/leeds/non-existent-branch');
-    expect(missingBranch.status).toBe(404);
+    expect((await client.get('/api/brands/unknown-brand-xyz')).status).toBe(404);
+    expect((await client.get('/api/brands/pizza-hut/leeds/non-existent-branch')).status).toBe(404);
   });
 
   it('fetches branch menu snapshots, hashtag filters, and 404 on unknown branch', async () => {
-    const didsburyMenu = await client.get(
-      '/api/catalog/branches/b0000000-0000-4000-8000-000000000005/menu',
+    expect(
+      (await client.get(`/api/catalog/branches/${SEED_IDS.DIDSBURY_BRANCH}/menu`)).status,
+    ).toBe(200);
+    expect(
+      (await client.get(`/api/catalog/branches/${SEED_IDS.PIZZAIN_BRANCH}/menu?tag=cheese`)).status,
+    ).toBe(200);
+    expect((await client.get(`/api/catalog/branches/${SEED_IDS.NON_EXISTENT}/menu`)).status).toBe(
+      404,
     );
-    expect(didsburyMenu.status).toBe(200);
-
-    const taggedMenu = await client.get(
-      '/api/catalog/branches/b0000000-0000-4000-8000-000000000004/menu?tag=cheese',
-    );
-    expect(taggedMenu.status).toBe(200);
-
-    const missingMenu = await client.get(
-      '/api/catalog/branches/00000000-0000-4000-8000-999999999999/menu',
-    );
-    expect(missingMenu.status).toBe(404);
   });
 
   it('registers Home Kitchen seller (201) and rejects duplicate (409) or reserved (400) handle', async () => {

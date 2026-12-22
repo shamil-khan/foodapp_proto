@@ -231,7 +231,7 @@ class TenantOrElevatedPermissionPolicy extends BaseGuardPolicy {
  * Supports per-request `X-Enforce-Device-Gate` override, `POS_ENFORCE_DEVICE_PAIRING` env var,
  * and defaults to fail-closed (`true`) in production.
  */
-export function isDevicePairingEnforcementActive(c: Context<AppEnv>): boolean {
+function isDevicePairingEnforcementActive(c: Context<AppEnv>): boolean {
   const overrideHeader = c.req.header('X-Enforce-Device-Gate')?.trim().toLowerCase();
   if (overrideHeader === 'true' || overrideHeader === '1') return true;
   if (overrideHeader === 'false' || overrideHeader === '0') return false;

@@ -1,27 +1,38 @@
-import type { Permission } from '@foodapp/db';
+import type { Permission, PlatformSupportScope } from '@foodapp/db';
 import type { MiddlewareHandler } from 'hono';
 import { createMiddleware } from 'hono/factory';
-import type { AppEnv } from '@/container';
+import type { AppEnv, RequestContext } from '@/container';
+import type { SupportTicketGrant } from '@/support/domain/support-ticket';
+import { isValidPlatformSupportScope } from '@/support/domain/support-ticket';
 
-/**
- * Support-context Hono middleware registered globally on `/api/*`.
- * Runs immediately after `createInitDiScope` (`iam`) and before any route-level `guard(...)`.
- *
- * Lifecycle & Security Invariants:
- * 1. Fast no-op when `X-Support-Ticket-Id` is absent or `request.actorSource !== 'PLATFORM_STAFF'`.
- * 2. Validates the ticket against `SupportTicketRepository` (must be `APPROVED`, unexpired,
- *    assigned to `request.actorId`, and persisted into `SupportAccessAuditLog`).
- * 3. Elevates the request-scoped `RequestContext` in-place by setting `brandId`, optional
- *    `branchId`, and appending `grant.scopePermission` to `request.permissions`.
- * 4. Downstream route guards (`AuthPolicy.tenantOrElevatedPermission`), `AuthorizationPolicy`,
- *    and `ScopedRepository` enforce tenant/branch boundaries uniformly without knowing anything
- *    about support tickets.
- *
- * Microservice extraction strategy:
- * When `support` is extracted into a standalone service, replace this in-process middleware
- * with an API Gateway `ext_authz` check (or short-lived signed JWT issued by `support`) that
- * populates the exact same `brandId`, `branchId`, and `permissions` claims on `RequestContext`.
- */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function extractTargetResourceId(path: string): string | undefined {
+  const segments = path.split('/').filter(Boolean);
+  for (let i = segments.length - 1; i >= 0; i -= 1) {
+    const seg = segments[i];
+    if (seg && UUID_PATTERN.test(seg)) {
+      return seg;
+    }
+  }
+  return undefined;
+}
+
+// Mutates request scope in-place without spread operators to bind brandId, optional branchId, and granted support permission
+function applyGrantedSupportScope(request: RequestContext, grant: SupportTicketGrant): void {
+  const nextPermissions: Permission[] = Array.from(request.permissions);
+  if (!nextPermissions.includes(grant.scopePermission)) {
+    nextPermissions.push(grant.scopePermission);
+  }
+
+  Object.assign(request, {
+    brandId: grant.brandId,
+    branchId: grant.branchId ?? request.branchId,
+    permissions: nextPermissions,
+  });
+}
+
+// Elevates PLATFORM_STAFF requests carrying X-Support-Ticket-Id after validating & auditing the JIT ticket
 export function supportElevationMiddleware(): MiddlewareHandler<AppEnv> {
   return createMiddleware<AppEnv>(async (c, next) => {
     const ticketId = c.req.header('X-Support-Ticket-Id')?.trim();
@@ -32,37 +43,55 @@ export function supportElevationMiddleware(): MiddlewareHandler<AppEnv> {
 
     const request = c.var.di.get('request');
     if (request.actorSource !== 'PLATFORM_STAFF') {
-      await next();
-      return;
-    }
-
-    const grantRes = await c.var.di.get('supportTicketRepository').validateAndAuditTicket({
-      ticketId,
-      platformUserId: request.actorId,
-      httpMethod: c.req.method,
-      httpPath: c.req.path,
-    });
-
-    if (!grantRes.ok) {
       return c.json(
         {
-          code: grantRes.error.code,
-          error: grantRes.error.message,
+          code: 'SUPPORT_TICKET_FORBIDDEN',
+          error: 'Only authenticated PLATFORM_STAFF users may present X-Support-Ticket-Id.',
         },
-        grantRes.error.statusCode === 404 ? 404 : 403,
+        403,
       );
     }
 
-    const grant = grantRes.value;
-    Object.assign(request, {
-      brandId: grant.brandId,
-      branchId: grant.branchId ?? request.branchId,
-      permissions: [
-        ...request.permissions,
-        grant.scopePermission as Permission,
-      ],
+    const requiredScopeHeader = c.req.header('X-Support-Scope')?.trim();
+    let requiredScope: PlatformSupportScope | undefined;
+    if (requiredScopeHeader) {
+      if (!isValidPlatformSupportScope(requiredScopeHeader)) {
+        return c.json(
+          {
+            code: 'INVALID_SUPPORT_SCOPE',
+            error: 'Unrecognized X-Support-Scope header value.',
+          },
+          400,
+        );
+      }
+      requiredScope = requiredScopeHeader;
+    }
+
+    const supportAccess = c.var.di.get('supportAccessPort');
+    const decision = await supportAccess.validateAndAuditTicket({
+      ticketId,
+      platformUserId: request.actorId,
+      requiredScope,
+      expectedBrandId:
+        c.req.header('X-Support-Brand-Id')?.trim() || c.req.query('brandId')?.trim() || undefined,
+      expectedBranchId:
+        c.req.header('X-Support-Branch-Id')?.trim() || c.req.query('branchId')?.trim() || undefined,
+      httpMethod: c.req.method,
+      httpPath: c.req.path,
+      targetResourceId: extractTargetResourceId(c.req.path),
     });
 
+    if (!decision.ok) {
+      return c.json(
+        {
+          code: decision.error.code,
+          error: decision.error.message,
+        },
+        decision.error.statusCode as 403 | 404,
+      );
+    }
+
+    applyGrantedSupportScope(request, decision.value);
     await next();
   });
 }

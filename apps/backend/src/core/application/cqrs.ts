@@ -1,18 +1,24 @@
 import type { Permission } from '@foodapp/db';
 import type { AuthorizationPolicy } from '@/core/application/authorization';
-import { DomainError, err, type Result } from '@/core/domain/result';
+import {
+  AuthorizingCommandHandlerDecorator,
+  AuthorizingQueryHandlerDecorator,
+  LoggingCommandHandlerDecorator,
+} from '@/core/application/cqrs-decorators';
+import type { DomainError, Result } from '@/core/domain/result';
+import { CoreConfigurationError, InfrastructureError } from '@/core/errors';
 import type { AppLogger } from '@/logger';
 
-export interface Command<TResult = void> {
-  readonly _resultType?: TResult;
+export interface Command<TData = void> {
+  readonly _resultType?: Result<TData>;
 }
 
 export interface Query<TResult> {
   readonly _resultType?: TResult;
 }
 
-export interface CommandHandler<in TCommand extends Command<TResult>, TResult = void> {
-  execute(command: TCommand): Promise<TResult>;
+export interface CommandHandler<in TCommand extends Command<TData>, TData = void> {
+  execute(command: TCommand): Promise<Result<TData>>;
 }
 
 export interface QueryHandler<in TQuery extends Query<TResult>, TResult> {
@@ -21,102 +27,54 @@ export interface QueryHandler<in TQuery extends Query<TResult>, TResult> {
 
 export interface ExecutionAuthOptions {
   readonly requiredPermission?: Permission;
+  readonly elevatedPermission?: Permission;
 }
 
-// GoF Pattern: Decorator — Cross-cutting timing/audit logger around command execution
-export class LoggingCommandHandlerDecorator<TCommand extends Command<TResult>, TResult = void>
-  implements CommandHandler<TCommand, TResult>
-{
-  private readonly inner: CommandHandler<TCommand, TResult>;
-  private readonly commandName: string;
-  private readonly log: AppLogger;
-
-  constructor(inner: CommandHandler<TCommand, TResult>, commandName: string, log: AppLogger) {
-    this.inner = inner;
-    this.commandName = commandName;
-    this.log = log;
-  }
-
-  async execute(command: TCommand): Promise<TResult> {
-    const start = performance.now();
-    this.log.info`Executing command: ${this.commandName}`;
-    try {
-      const result = await this.inner.execute(command);
-      const durationMs = (performance.now() - start).toFixed(2);
-      this.log.info`Completed command: ${this.commandName} in ${durationMs}ms`;
-      return result;
-    } catch (error) {
-      const durationMs = (performance.now() - start).toFixed(2);
-      this.log.info`Failed command: ${this.commandName} after ${durationMs}ms`;
-      throw error;
-    }
-  }
+// Type-safe command & query specification contracts augmented per bounded context
+export interface CommandSpec<TCmd extends Command<unknown>, TRes> {
+  readonly command: TCmd;
+  readonly result: TRes;
 }
 
-// GoF Pattern: Decorator — Enforces required right before command execution
-export class AuthorizingCommandHandlerDecorator<TCommand extends Command<TResult>, TResult = void>
-  implements CommandHandler<TCommand, TResult>
-{
-  private readonly inner: CommandHandler<TCommand, TResult>;
-  private readonly authz: AuthorizationPolicy;
-  private readonly requiredPermission: Permission;
-
-  constructor(
-    inner: CommandHandler<TCommand, TResult>,
-    authz: AuthorizationPolicy,
-    requiredPermission: Permission,
-  ) {
-    this.inner = inner;
-    this.authz = authz;
-    this.requiredPermission = requiredPermission;
-  }
-
-  async execute(command: TCommand): Promise<TResult> {
-    const check = this.authz.assertPermission(this.requiredPermission);
-    if (!check.ok) {
-      return err(check.error) as TResult;
-    }
-    return this.inner.execute(command);
-  }
+export interface QuerySpec<TQry extends Query<TRes>, TRes> {
+  readonly query: TQry;
+  readonly result: TRes;
 }
 
-// GoF Pattern: Decorator — Enforces required right before query execution
-export class AuthorizingQueryHandlerDecorator<TQuery extends Query<TResult>, TResult>
-  implements QueryHandler<TQuery, TResult>
-{
-  private readonly inner: QueryHandler<TQuery, TResult>;
-  private readonly authz: AuthorizationPolicy;
-  private readonly requiredPermission: Permission;
+// Declaration-merged by each bounded context's DI module or slice
+// biome-ignore lint/suspicious/noEmptyInterface: augmented via module declaration merging
+export interface AppCommandMap {}
 
-  constructor(
-    inner: QueryHandler<TQuery, TResult>,
-    authz: AuthorizationPolicy,
-    requiredPermission: Permission,
-  ) {
-    this.inner = inner;
-    this.authz = authz;
-    this.requiredPermission = requiredPermission;
-  }
+// Declaration-merged by each bounded context's di/<ctx>-tokens.ts
+// biome-ignore lint/suspicious/noEmptyInterface: augmented via module declaration merging
+export interface AppQueryMap {}
 
-  async execute(query: TQuery): Promise<TResult> {
-    const check = this.authz.assertPermission(this.requiredPermission);
-    if (!check.ok) {
-      throw new DomainError(check.error.code, check.error.message, 403);
-    }
-    return this.inner.execute(query);
-  }
-}
+export type KnownCommandName = keyof AppCommandMap & string;
+
+export type KnownQueryName = keyof AppQueryMap & string;
 
 type StoredCommandHandler = CommandHandler<never, unknown>;
 
 type StoredQueryHandler = QueryHandler<never, unknown>;
 
 export interface CommandBus {
-  register<TCommand extends Command<TResult>, TResult>(
-    commandName: string,
-    handler: CommandHandler<TCommand, TResult>,
+  register<K extends KnownCommandName>(
+    commandName: K,
+    handler: {
+      execute(command: AppCommandMap[K]['command']): Promise<AppCommandMap[K]['result']>;
+    },
     options?: ExecutionAuthOptions,
   ): void;
+  register<TCommand extends Command<TData>, TData>(
+    commandName: string,
+    handler: CommandHandler<TCommand, TData>,
+    options?: ExecutionAuthOptions,
+  ): void;
+
+  dispatch<K extends KnownCommandName>(
+    commandName: K,
+    command: Omit<AppCommandMap[K]['command'], '_resultType'>,
+  ): Promise<AppCommandMap[K]['result']>;
   dispatch<
     TResult extends Result<unknown, DomainError> | unknown,
     TPayload extends object = Record<string, unknown>,
@@ -124,17 +82,28 @@ export interface CommandBus {
 }
 
 export interface QueryBus {
+  register<K extends KnownQueryName>(
+    queryName: K,
+    handler: QueryHandler<AppQueryMap[K]['query'], AppQueryMap[K]['result']>,
+    options?: ExecutionAuthOptions,
+  ): void;
   register<TQuery extends Query<TResult>, TResult>(
     queryName: string,
     handler: QueryHandler<TQuery, TResult>,
     options?: ExecutionAuthOptions,
   ): void;
+
+  ask<K extends KnownQueryName>(
+    queryName: K,
+    query: Omit<AppQueryMap[K]['query'], '_resultType'>,
+  ): Promise<AppQueryMap[K]['result']>;
   ask<TResult, TPayload extends object = Record<string, unknown>>(
     queryName: string,
     query: TPayload,
   ): Promise<TResult>;
 }
 
+// In-memory command dispatcher wrapping handlers with optional PBAC, latency logging, and duplicate-registration guard
 export class InMemoryCommandBus implements CommandBus {
   private readonly handlers = new Map<string, StoredCommandHandler>();
   private readonly log: AppLogger;
@@ -145,17 +114,26 @@ export class InMemoryCommandBus implements CommandBus {
     this.authz = authz;
   }
 
-  register<TCommand extends Command<TResult>, TResult>(
+  register<TCommand extends Command<TData>, TData>(
     commandName: string,
-    handler: CommandHandler<TCommand, TResult>,
+    handler: CommandHandler<TCommand, TData>,
     options?: ExecutionAuthOptions,
   ): void {
-    let wrapped: CommandHandler<TCommand, TResult> = handler;
+    // Fail fast if two bounded contexts register the same command name
+    if (this.handlers.has(commandName)) {
+      throw new CoreConfigurationError(
+        'DUPLICATE_COMMAND_HANDLER',
+        `Duplicate CommandHandler registration detected for: ${commandName}`,
+      );
+    }
+
+    let wrapped: CommandHandler<TCommand, TData> = handler;
     if (options?.requiredPermission && this.authz) {
       wrapped = new AuthorizingCommandHandlerDecorator(
         wrapped,
         this.authz,
         options.requiredPermission,
+        options.elevatedPermission,
       );
     }
     const decorated = new LoggingCommandHandlerDecorator(wrapped, commandName, this.log);
@@ -168,12 +146,16 @@ export class InMemoryCommandBus implements CommandBus {
   ): Promise<TResult> {
     const handler = this.handlers.get(commandName);
     if (!handler) {
-      throw new Error(`No CommandHandler registered for: ${commandName}`);
+      throw new InfrastructureError(
+        'UNREGISTERED_COMMAND_HANDLER',
+        `No CommandHandler registered for: ${commandName}`,
+      );
     }
     return (await (handler as CommandHandler<TPayload, TResult>).execute(command)) as TResult;
   }
 }
 
+// In-memory query dispatcher wrapping handlers with optional PBAC authorization and duplicate-registration guard
 export class InMemoryQueryBus implements QueryBus {
   private readonly handlers = new Map<string, StoredQueryHandler>();
   private readonly authz?: AuthorizationPolicy;
@@ -187,12 +169,21 @@ export class InMemoryQueryBus implements QueryBus {
     handler: QueryHandler<TQuery, TResult>,
     options?: ExecutionAuthOptions,
   ): void {
+    // Fail fast if two bounded contexts register the same query name
+    if (this.handlers.has(queryName)) {
+      throw new CoreConfigurationError(
+        'DUPLICATE_QUERY_HANDLER',
+        `Duplicate QueryHandler registration detected for: ${queryName}`,
+      );
+    }
+
     let wrapped: QueryHandler<TQuery, TResult> = handler;
     if (options?.requiredPermission && this.authz) {
       wrapped = new AuthorizingQueryHandlerDecorator(
         wrapped,
         this.authz,
         options.requiredPermission,
+        options.elevatedPermission,
       );
     }
     this.handlers.set(queryName, wrapped);
@@ -204,7 +195,10 @@ export class InMemoryQueryBus implements QueryBus {
   ): Promise<TResult> {
     const handler = this.handlers.get(queryName);
     if (!handler) {
-      throw new Error(`No QueryHandler registered for: ${queryName}`);
+      throw new InfrastructureError(
+        'UNREGISTERED_QUERY_HANDLER',
+        `No QueryHandler registered for: ${queryName}`,
+      );
     }
     return (await (handler as QueryHandler<TPayload, TResult>).execute(query)) as TResult;
   }

@@ -1,15 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import strip from 'strip-comments';
 
+// Resolve workspace root one level above this script's directory
 const ROOT_DIR = (() => {
-  // --- ESM __dirname shim ---
   const __filename = fileURLToPath(import.meta.url);
   const __dirname = path.dirname(__filename);
-
-  // --- Configuration ---
-  // Script is in root/scripts, so ROOT_DIR is one level up
   return path.resolve(__dirname, '..');
 })();
 
@@ -23,10 +19,18 @@ const CONFIG = {
     '.yml',
     '.jsonc',
     '.toml',
+    '.sql',
   ],
   ignoredDirs: [
     'node_modules',
     'dist',
+    'build',
+    '.next',
+    'coverage',
+    'ios',
+    'android',
+    'generated',
+    'logs',
     '.vscode',
     '.turbo',
     '.git',
@@ -36,11 +40,17 @@ const CONFIG = {
     'package-lock.json',
     'yarn.lock',
     'pnpm-lock.yaml',
+    'bun.lock',
+    'bun.lockb',
+    'tsconfig.tsbuildinfo',
     'ai-context.txt',
-    '.env.prod',
+    'readme.md',
   ],
+  // Skip files larger than 250 KB to prevent huge JSON fixtures/dumps from exhausting context
+  maxFileSizeBytes: 250 * 1024,
 };
 
+// Parse --path and --files CLI flags
 function parseArgs() {
   const args = process.argv.slice(2);
   const result = {
@@ -49,9 +59,9 @@ function parseArgs() {
   };
 
   for (let i = 0; i < args.length; i++) {
-    if (args[i] === '--path') result.basePath = args[++i];
-    else if (args[i] === '--files') {
-      // Collect everything after --files until the next flag
+    if (args[i] === '--path') {
+      result.basePath = args[++i];
+    } else if (args[i] === '--files') {
       while (args[i + 1] && !args[i + 1].startsWith('--')) {
         result.files.push(args[++i]);
       }
@@ -60,12 +70,11 @@ function parseArgs() {
   return result;
 }
 
-// --- Functions ---
+// Build deterministic output file path under ai-dist/
 function getOutputFile(basePath) {
   const outputDir = path.join(ROOT_DIR, 'ai-dist');
-
-  // Generate filename: apps/web -> ai-context-apps.web.txt
-  const fileSuffix = basePath ? `-${basePath.replace(/[\\/]/g, '.')}` : '';
+  const normalizedBase = basePath.replace(/^[./\\]+/, '').replace(/[\\/]+/g, '.');
+  const fileSuffix = normalizedBase ? `-${normalizedBase}` : '';
   const outputFile = path.join(outputDir, `ai-context${fileSuffix}.txt`);
 
   if (!fs.existsSync(outputDir)) {
@@ -76,73 +85,125 @@ function getOutputFile(basePath) {
   return outputFile;
 }
 
+// Check if a file or any parent segment is excluded
 function shouldIgnore(filePath) {
   const fileName = path.basename(filePath);
+  const lowerName = fileName.toLowerCase();
 
-  if (CONFIG.ignoredFiles.includes(fileName)) return true;
-  if (fileName.endsWith('.d.ts')) return true;
+  if (CONFIG.ignoredFiles.includes(lowerName)) return true;
+  if (lowerName.endsWith('.d.ts') || lowerName.endsWith('.map') || lowerName.endsWith('.min.js')) {
+    return true;
+  }
 
   const relativeFromRoot = path.relative(ROOT_DIR, filePath);
   const pathParts = relativeFromRoot.split(path.sep);
   return pathParts.some((part) => CONFIG.ignoredDirs.includes(part));
 }
 
+// Recursively collect matching source/config files
 function getAllFiles(dirPath, arrayOfFiles = []) {
   if (!fs.existsSync(dirPath)) {
     console.error(`Error: Path does not exist: ${dirPath}`);
     return arrayOfFiles;
   }
 
-  const files = fs.readdirSync(dirPath);
-  files.forEach((file) => {
-    const fullPath = path.join(dirPath, file);
-    if (shouldIgnore(fullPath)) return;
+  const entries = fs.readdirSync(dirPath);
+  for (const entry of entries) {
+    const fullPath = path.join(dirPath, entry);
+    if (shouldIgnore(fullPath)) continue;
 
-    if (fs.statSync(fullPath).isDirectory()) {
-      arrayOfFiles = getAllFiles(fullPath, arrayOfFiles);
+    const stat = fs.statSync(fullPath);
+    if (stat.isDirectory()) {
+      getAllFiles(fullPath, arrayOfFiles);
     } else {
-      const ext = path.extname(fullPath);
+      const ext = path.extname(fullPath).toLowerCase();
       const fileName = path.basename(fullPath);
 
       if (CONFIG.allowedExtensions.includes(ext) || fileName.startsWith('.env')) {
         arrayOfFiles.push(fullPath);
       }
     }
-  });
+  }
   return arrayOfFiles;
+}
+
+// Mask secret values in .env* files while keeping variable names visible
+function sanitizeEnvContent(content) {
+  return content
+    .split(/\r?\n/)
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) return line;
+      const eqIndex = line.indexOf('=');
+      if (eqIndex === -1) return line;
+      const key = line.slice(0, eqIndex);
+      return `${key}=<REDACTED>`;
+    })
+    .join('\n');
+}
+
+// Normalize line endings and trim excessive trailing whitespace without removing comments
+function normalizeContent(rawCode, fileName) {
+  const unifiedNewlines = rawCode.replace(/\r\n/g, '\n');
+  if (fileName.startsWith('.env')) {
+    return sanitizeEnvContent(unifiedNewlines).trimEnd();
+  }
+  return unifiedNewlines.trimEnd();
 }
 
 function main() {
   const { basePath, files } = parseArgs();
   if (!basePath) {
-    console.error('❗Error: --path is required.');
+    console.error('Error: --path is required.');
     process.exit(1);
   }
 
   const searchPath = path.resolve(ROOT_DIR, basePath);
-
-  // --- Execution ---
-  console.log(`🔍 Target Path: ${searchPath}`);
+  console.log(`Target Path: ${searchPath}`);
   const outputFile = getOutputFile(basePath);
 
+  // Resolve explicit --files relative to searchPath, or scan directory
   const allFiles =
-    files.length > 0 ? files.map((f) => path.join(basePath, f)) : getAllFiles(searchPath);
+    files.length > 0
+      ? files.map((f) => path.resolve(searchPath, f)).filter((f) => !shouldIgnore(f))
+      : getAllFiles(searchPath);
 
-  let combinedContent = '';
+  // Sort deterministically so diffs across runs stay clean
+  allFiles.sort((a, b) => a.localeCompare(b));
 
-  allFiles.forEach((file) => {
-    const relativePath = path.relative(ROOT_DIR, file);
-    combinedContent += `\n\n// --- FILE: ${relativePath} ---\n\n`;
-    try {
-      const rawCode = fs.readFileSync(file, 'utf8');
-      combinedContent += strip(rawCode);
-    } catch (err) {
-      console.error(`Error reading ${file}: ${err}`);
+  const sections = [];
+  let includedCount = 0;
+
+  for (const file of allFiles) {
+    if (!fs.existsSync(file)) {
+      console.warn(`Skipping missing file: ${file}`);
+      continue;
     }
-  });
 
-  fs.writeFileSync(outputFile, combinedContent);
-  console.log(`✨ Successfully generated: ${outputFile}`);
+    const stat = fs.statSync(file);
+    if (stat.size > CONFIG.maxFileSizeBytes) {
+      console.warn(`Skipping oversized file (${stat.size} bytes): ${file}`);
+      continue;
+    }
+
+    const rawCode = fs.readFileSync(file, 'utf8');
+    // Skip accidental binary files containing null bytes
+    if (rawCode.includes('\0')) {
+      console.warn(`Skipping binary file: ${file}`);
+      continue;
+    }
+
+    const relativePath = path.relative(ROOT_DIR, file).replace(/\\/g, '/');
+    const fileName = path.basename(file);
+    const cleaned = normalizeContent(rawCode, fileName);
+
+    // Use an XML-like boundary tag so JSON, CSS, YAML, and TS delimiters never collide
+    sections.push(`<file path="${relativePath}">\n${cleaned}\n</file>`);
+    includedCount++;
+  }
+
+  fs.writeFileSync(outputFile, `${sections.join('\n\n')}\n`, 'utf8');
+  console.log(`Generated ${outputFile} (${includedCount} files)`);
 }
 
 main();

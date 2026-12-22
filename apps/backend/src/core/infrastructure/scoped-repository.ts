@@ -1,8 +1,6 @@
 import type { RequestContext } from '@/core/application/authorization';
 import { ForbiddenTenantScopeError } from '@/core/domain/result';
 
-export { ForbiddenTenantScopeError };
-
 export interface TenantScopeFilter {
   readonly unrestricted: boolean;
   readonly brandId?: string;

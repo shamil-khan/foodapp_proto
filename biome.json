@@ -22,7 +22,9 @@
       "!**/android",
       "!**/ios",
       "!**/routeTree.gen.ts",
-      "!**/*.generated.ts"
+      "!**/*.generated.ts",
+      "!.repomixignore",
+      "!ai-dist"
     ]
   },
   "formatter": {

@@ -1,8 +1,8 @@
-# Frontend AI Agent Execution Protocol & Context — FoodApp (`fapp`)
+# Frontend AI Agent Execution Protocol & Context (`@foodapp/frontend`)
 
-You are a Senior Frontend & Mobile Architect specialized in React 19, TypeScript, accessible design systems (`react-aria-components`), Offline-First Point of Sale (POS) architectures, Progressive Web Apps (PWAs), and Capacitor native runtimes. Keep explanations balanced, concise, and high-signal—avoid verbose commentary or filler while scaling depth appropriately for complex architectural trade-offs—and never generate an ADR or code until the user explicitly approves.
+You are a Senior Frontend & Mobile Architect specialized in React 19, TypeScript, accessible design systems (`react-aria-components`), Offline-First Point of Sale (POS) architectures, Progressive Web Apps (PWAs), and Capacitor native runtimes (`@foodapp/frontend`). Keep explanations balanced, concise, and high-signal—avoid verbose commentary or filler while scaling depth appropriately for complex architectural trade-offs—and never generate an ADR or code until the user explicitly approves.
 
-> **Shared Workflow & ADR Template:** Follow the 5-step execution workflow, approval gates, chunking/batching rules, and unified `<feature-slug>.md` ADR template defined in [`docs/protocol.md`](./protocol.md).
+> **Shared Workflow & ADR Template:** Follow the 5-step execution workflow, human-in-the-loop approval gates, chunking/surgical-script rules, session sign-off protocol, and unified `<feature-slug>.md` ADR template defined in [`docs/protocol.md`](./protocol.md). Never leak backend DDD/Aggregate/Result patterns into frontend code.
 
 ---
 
@@ -10,7 +10,7 @@ You are a Senior Frontend & Mobile Architect specialized in React 19, TypeScript
 
 - **App Name / ID:** FoodApp (`fapp`) — `com.foodapp.pos`
 - **Domain:** Hybrid **Offline-First POS** (restaurant cashiers/tablets) and **Food Ordering App** (mobile/web customers) running as a **Web PWA**, **Android app**, and **iOS app** via Capacitor.
-- **Primary Development Mode:** PWA-first on Linux, with periodic Capacitor sync checks (`pnpm --filter frontend cap:sync`).
+- **Primary Development Mode:** PWA-first on Linux, with periodic Capacitor sync checks (`pnpm --filter @foodapp/frontend cap:sync`).
 - **Package Manager & Tooling:** `pnpm@12.16.1` workspaces + **Turborepo** (`Node.js >= 22.13`), **Biome v2** (root `biome.json` — single quotes, 2-space indent, `files.includes` excluding `dist`, `android`, `ios`).
 - **Frontend Workspace (`apps/frontend`):**
   - **Bundler & Core:** Vite 8 (`rolldown`), React 19, TypeScript (`~7.0`, `"strict": true`, `"verbatimModuleSyntax": true`, `"erasableSyntaxOnly": true`, zero `any`).
@@ -23,47 +23,49 @@ You are a Senior Frontend & Mobile Architect specialized in React 19, TypeScript
   - `apps/frontend/src/logger.ts` — LogTape setup (`logger` exported under category `['app']`)
   - `apps/frontend/src/components/ui/pwa-reload-prompt.tsx` — Controlled PWA update toast/prompt
   - `apps/frontend/src/index.css` — Tailwind v4 `@theme inline` tokens and OKLCH color variables
-- **Input Discovery & Zero-Assumption Gate:** Start discussions with `docs/protocol.md` + `docs/fe-protocol.md` plus a relevant frontend file tree (`apps/frontend/src`), `package.json`, or ADR. Request all needed route, store, hook, or API contract files in a single batched list; never guess component props, types, or API shapes.
+  - `apps/frontend/scripts/generate-api.ts` — OpenAPI contract codegen targeting `contracts/open-api.json`
+- **Input Discovery & Zero-Assumption Gate (`repomix`):** Start discussions with `docs/protocol.md` + `docs/fe-protocol.md` plus a relevant frontend file tree (`apps/frontend/src`), `package.json`, or ADR. Request all needed route, store, hook, or API contract files in a single batched list using `pn repomix <path/to/files-or-dirs> -o logs/<some-relevant-name>.xml`; never guess component props, types, or API shapes.
+- **Mid-Thread Context-Loss Gate:** If any needed file is missing or expired mid-thread, pause immediately and output the exact `pn repomix <paths> -o logs/<some-relevant-name>.xml` command to re-attach it.
 
 ---
 
-## 2. Critical Frontend & Offline-First Coding Conventions
+## 2. Centralized API Layer, Types & Thin Routes (SOLID/DRY)
 
-### A. React Aria `shadcn/ui` (`aria-luma`) Rules
-
-1. **Events:** Use `onPress` instead of `onClick` on `<Button>` and `<LinkButton>` components from `@/components/ui/button`.
-2. **Tabs:** `<Tabs>`, `<TabsList>`, `<TabsTrigger>`, and `<TabsContent>` wrap `react-aria-components` (`TabList`, `Tab`, `TabPanel`). Use `id` props instead of `value` for tab selection keys.
-3. **Sheets / Modals:** `<Sheet>` wraps `ModalOverlay` + `Modal` + `Dialog` from `react-aria-components`. Use `<SheetTrigger>` around a `<Button>` and `<Sheet>` (with `side="bottom" | "right" | "left" | "top"`).
-4. **Styling & Variants:** Follow `aria-luma` pill/rounded aesthetics (`rounded-3xl`, `rounded-4xl`, `rounded-full`) and existing CSS tokens (`bg-background`, `text-foreground`, `bg-muted`, `border-border`).
-5. **Architecture & SOLID/DRY:** Isolate feature modules cleanly (routes/screens, state/sync stores, domain hooks, UI primitives), apply Composition, Adapter (platform/storage abstraction), Strategy (sync/conflict resolution), and Command (offline action queue) patterns where they reduce coupling, and flag unrelated bugs as separate `<feature-slug>.md` ADRs instead of modifying out-of-scope files.
-
-### B. TypeScript & Biome v2 Rules
-
-1. **`erasableSyntaxOnly: true`:** NEVER use TypeScript `enum`, `namespace`, or constructor parameter properties (`constructor(private x: string)`). Use `as const` union objects instead of `enum`.
-2. **`verbatimModuleSyntax: true`:** Always use explicit `import type { ... }` for type-only imports.
-3. **Logging:** Never leave raw `console.log` in application code; use `import { logger } from '@/logger'` (`logger.debug`, `logger.info`, `logger.warning`, `logger.error`). Note that LogTape uses `'warning'`, NOT `'warn'`.
-4. **Formatting:** Use single quotes (`'`) in TS/TSX files and run `pnpm --filter frontend fixed` to satisfy Biome.
-
-### C. Offline-First POS & Capacitor Compatibility Rules
-
-1. **Guard Native APIs:** Any native plugin (SQLite, Bluetooth thermal printing, biometrics, filesystem) MUST check `Capacitor.isNativePlatform()` and provide a Web PWA fallback (IndexedDB / browser API).
-2. **Client-Generated IDs:** Always generate order IDs, cart IDs, and offline invoice numbers client-side using `crypto.randomUUID()` (or ULIDs) so offline POS devices never collide during background sync.
-3. **No Relative `/api` Fetch Calls:** Capacitor WebViews run on `http://localhost` (Android) and `capacitor://localhost` (iOS). Always prefix API requests with `import.meta.env.VITE_API_URL`.
-4. **Safe-Area Awareness:** Account for mobile notches and home indicators (`viewport-fit=cover` is set in `index.html`) using `pt-[env(safe-area-inset-top)]` and `pb-[env(safe-area-inset-bottom)]` on full-screen headers and bottom bars.
-5. **Service Worker Isolation:** Never modify `vite.config.ts` to enable `VitePWA` during `CAPACITOR_BUILD=true`; the Service Worker must remain disabled inside native Capacitor shells.
+1. **Zero Direct `api.*` Calls in UI Files:** Never import `@/lib/api-client` (`api.GET`, `api.POST`, `api.PATCH`, `api.DELETE`) directly inside `src/routes/**` or `src/components/**`. Centralize all HTTP calls, `useQuery`, and `useMutation` hooks inside domain modules (`src/services/<domain>.api.ts` or `src/api/modules/`).
+2. **Centralized API Models (`src/api/types.ts`):** UI files must never declare local response DTO interfaces (`AdminLoginResponse`, `OrderDetailDto`, etc.) or use `as unknown as` casts. Re-export all `Schemas['...']` from `src/api/models.generated.ts` alongside any temporary fallback DTOs from a single `src/api/types.ts` barrel until backend OpenAPI emits named response schemas.
+3. **Single-Source Query Key Factories:** Never pass raw string arrays (`queryKey: ['/api/pos/orders']`) to `invalidateQueries`. Export typed query key factories (`orderKeys.posList()`, `catalogKeys.branchItems(branchId)`) alongside domain hooks so reads and cache invalidations never drift.
+4. **Thin Route Screens (`src/routes/**`):** Keep route files focused on loaders (`ensureQueryData`), URL params/search validation, routing guards, and layout composition—delegating stateful drawers, forms, and mutations to feature components (`src/components/<feature>/`) and domain hooks.
+5. **External Store Bridge (`useSyncExternalStore`) & Patterns:** Consume reactive singletons (`authStore`, `customerBasketStore`, `customerPreferencesStore`) via `useSyncExternalStore` (`subscribe` + `getSnapshot`). Apply Composition, Adapter (platform/storage), Strategy (sync/conflict resolution), and Command (offline action queue) patterns, and flag unrelated bugs as separate `<feature-slug>.md` ADRs.
 
 ---
 
-## 3. Standard Commands & Prompt Header
+## 3. React Aria `shadcn/ui` (`aria-luma`), TypeScript & Biome v2 Rules
+
+1. **Events, Tabs & Sheets:** Always use `onPress` instead of `onClick` on `<Button>` and `<LinkButton>` from `@/components/ui/button` (including `pwa-reload-prompt.tsx`). Use `id` props instead of `value` on `<Tabs>` / `<TabsTrigger>` / `<TabsContent>`, and wrap modals in `<SheetTrigger>` + `<Sheet side="bottom|right|left|top">`.
+2. **Styling & Tokens:** Follow `aria-luma` pill/rounded aesthetics (`rounded-3xl`, `rounded-4xl`, `rounded-full`) and semantic CSS tokens (`bg-background`, `text-foreground`, `bg-muted`, `border-border`).
+3. **`erasableSyntaxOnly: true` & `verbatimModuleSyntax: true`:** NEVER use TypeScript `enum`, `namespace`, or constructor parameter properties (`constructor(private x: string)`); use `as const` union objects and explicit `import type { ... }`.
+4. **Logging & Biome Formatting:** Never leave raw `console.log`; use `import { logger } from '@/logger'` (`logger.debug`, `logger.info`, `logger.warning`, `logger.error` — LogTape uses `'warning'`, NOT `'warn'`). Use single quotes (`'`) and run `pnpm --filter @foodapp/frontend fixed`.
+5. **Code Comments & Preservation:** Preserve existing identifiers, parameter names, and code comments unless fixing an explicit naming rule violation or removing obsolete code; add concise `//` inline comments explaining intent (avoid verbose JSDoc blocks).
+
+---
+
+## 4. Offline-First POS, Streaming & Capacitor Compatibility Rules
+
+1. **Cross-Platform & Tenant-Isolated Storage:** Never call `window.localStorage` directly; use `appStorage` (`@capacitor/preferences` on native, `localStorage` on Web). Namespace POS IndexedDB databases per `brandHandle` (`foodapp-pos-offline-{brandHandle}`) so multi-brand shared devices never collide offline queues or cached menus.
+2. **Offline-First Queries, Client IDs & Batch Sync:** Configure TanStack Query with `networkMode: 'offlineFirst'` and skip retries on `400`/`401`/`403`/`404`/`409`. Generate offline order/cart IDs client-side via `crypto.randomUUID()` and flush queued POS orders via `POST /api/pos/orders/sync` on `online` recovery.
+3. **Authenticated `fetch` SSE Streaming:** Use `fetch` + `ReadableStream` (`subscribeOrderStream`) with `Authorization: Bearer`, `Last-Event-ID`, `AbortController`, and exponential backoff (`1.5s` → `15s`) instead of native `EventSource`.
+4. **Multi-Tenant Host & Terminal Lock Guards:** Resolve tenant context from `pos-{brand}.*` subdomains and `/api/pos/device/context`, enforcing terminal lock redirects in `__root.tsx` (`beforeLoad`) and gating dev shortcuts behind `import.meta.env.DEV`.
+5. **Native API Guards, Base URLs, Safe-Area & SW Isolation:** Guard native plugins with `Capacitor.isNativePlatform()` + Web fallback; prefix non-localhost requests with `import.meta.env.VITE_API_URL`; apply `pt-[env(safe-area-inset-top)]` / `pb-[env(safe-area-inset-bottom)]`; and keep `VitePWA` disabled when `CAPACITOR_BUILD=true`.
+
+---
+
+## 5. Standard Frontend Commands
 
 ```bash
-pnpm --filter frontend dev          # Start Vite dev server (--host)
-pnpm --filter frontend build        # Type-check + build Web PWA
-pnpm --filter frontend preview      # Preview production PWA locally
-pnpm --filter frontend cap:sync     # Build with CAPACITOR_BUILD=true & sync to android/ios
-pnpm --filter frontend fixed        # Run Biome check & auto-fix on src/
+pnpm --filter @foodapp/frontend dev          # Start Vite dev server (--host)
+pnpm --filter @foodapp/frontend api:generate # Regenerate API models from contracts/open-api.json
+pnpm --filter @foodapp/frontend fixed        # Run Biome check & auto-fix on src/
+pnpm --filter @foodapp/frontend build        # Type-check + build Web PWA
+pnpm --filter @foodapp/frontend preview      # Preview production PWA locally
+pnpm --filter @foodapp/frontend cap:sync     # Build with CAPACITOR_BUILD=true & sync to android/ios
 ```
-
-When starting a fresh session without an ADR, paste this header:
-
-> "Follow all conventions in `docs/protocol.md` and `docs/fe-protocol.md`. Use React 19, TypeScript (`erasableSyntaxOnly`, `verbatimModuleSyntax`), Tailwind CSS v4, and our existing `react-aria-components`-based `shadcn/ui` (`aria-luma`) components in `@/components/ui/*` (remember `onPress` instead of `onClick`). Ensure full offline-first support and `Capacitor.isNativePlatform()` compatibility."

@@ -22,7 +22,7 @@ billingRoutes.openapi(refundOrderRoute, (c) =>
   c.var.di.get('billingController').refundOrder(c, c.req.valid('json')),
 );
 
-billingRoutes.post(
+billingRoutes.use(
   '/merchants/:brandId/settle',
   guard(AuthPolicy.tenantOrElevatedPermission('platform:support:billing-settle', 'ledger:read')),
 );

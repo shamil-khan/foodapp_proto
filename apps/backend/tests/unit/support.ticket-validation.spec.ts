@@ -3,15 +3,16 @@ import {
   evaluateSupportTicketAccess,
   type SupportTicketRecord,
 } from '@/support/domain/support-ticket';
+import { SEED_IDS } from '../helpers/test-fixtures';
 
 const baseTicket: SupportTicketRecord = {
-  id: '70000000-0000-4000-8000-000000000001',
-  brandId: 'a0000000-0000-4000-8000-000000000001',
-  branchId: 'b0000000-0000-4000-8000-000000000001',
-  requestedByStaffId: 'c0000000-0000-4000-8000-000000000001',
-  approvedByStaffId: 'c0000000-0000-4000-8000-000000000001',
+  id: SEED_IDS.SUPPORT_TICKET,
+  brandId: SEED_IDS.ZARAS_BRAND,
+  branchId: SEED_IDS.ZARAS_BRANCH,
+  requestedByStaffId: SEED_IDS.ZARAS_OWNER,
+  approvedByStaffId: SEED_IDS.ZARAS_OWNER,
   approvedAt: new Date('2026-11-24T10:00:00.000Z'),
-  assignedPlatformUserId: '00000000-0000-4000-8000-000000000001',
+  assignedPlatformUserId: SEED_IDS.PLATFORM_ADMIN,
   scopePermission: 'platform:support:catalog-override',
   reason: 'Menu photo update',
   attachmentUrl: 'https://foodapp.co.uk',
@@ -26,10 +27,10 @@ describe('support.ticket-validation — JIT Support Ticket Invariants', () => {
   it('grants scoped access when ticket is APPROVED, unexpired, and matches assignee, scope, and tenant', () => {
     const res = evaluateSupportTicketAccess({
       ticket: baseTicket,
-      platformUserId: '00000000-0000-4000-8000-000000000001',
+      platformUserId: SEED_IDS.PLATFORM_ADMIN,
       requiredScope: 'platform:support:catalog-override',
-      expectedBrandId: 'a0000000-0000-4000-8000-000000000001',
-      expectedBranchId: 'b0000000-0000-4000-8000-000000000001',
+      expectedBrandId: SEED_IDS.ZARAS_BRAND,
+      expectedBranchId: SEED_IDS.ZARAS_BRANCH,
       now,
     });
 
@@ -47,7 +48,7 @@ describe('support.ticket-validation — JIT Support Ticket Invariants', () => {
           ...baseTicket,
           expiresAt: new Date('2026-11-24T11:59:59.000Z'),
         },
-        platformUserId: '00000000-0000-4000-8000-000000000001',
+        platformUserId: SEED_IDS.PLATFORM_ADMIN,
         now,
       }).ok,
     ).toBe(false);
@@ -58,7 +59,7 @@ describe('support.ticket-validation — JIT Support Ticket Invariants', () => {
           ...baseTicket,
           status: 'REVOKED',
         },
-        platformUserId: '00000000-0000-4000-8000-000000000001',
+        platformUserId: SEED_IDS.PLATFORM_ADMIN,
         now,
       }).ok,
     ).toBe(false);
@@ -66,7 +67,7 @@ describe('support.ticket-validation — JIT Support Ticket Invariants', () => {
     expect(
       evaluateSupportTicketAccess({
         ticket: baseTicket,
-        platformUserId: '00000000-0000-4000-8000-000000000001',
+        platformUserId: SEED_IDS.PLATFORM_ADMIN,
         requiredScope: 'platform:support:billing-settle',
         now,
       }).ok,
@@ -75,7 +76,7 @@ describe('support.ticket-validation — JIT Support Ticket Invariants', () => {
     expect(
       evaluateSupportTicketAccess({
         ticket: baseTicket,
-        platformUserId: '00000000-0000-4000-8000-000000000002',
+        platformUserId: SEED_IDS.CUSTOMER_BOB,
         now,
       }).ok,
     ).toBe(false);
@@ -83,8 +84,8 @@ describe('support.ticket-validation — JIT Support Ticket Invariants', () => {
     expect(
       evaluateSupportTicketAccess({
         ticket: baseTicket,
-        platformUserId: '00000000-0000-4000-8000-000000000001',
-        expectedBranchId: 'b0000000-0000-4000-8000-000000000099',
+        platformUserId: SEED_IDS.PLATFORM_ADMIN,
+        expectedBranchId: SEED_IDS.NON_EXISTENT,
         now,
       }).ok,
     ).toBe(false);

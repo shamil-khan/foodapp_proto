@@ -16,11 +16,22 @@ export interface AppUserJwtClaims {
   readonly name: string;
 }
 
+// Issues and verifies 12-hour POS staff shift JWTs bound to a single active branch
 export class PosTokenService {
   async issueShiftSession(c: Context, claims: PosStaffSessionClaims): Promise<string> {
     const token = await sign(
       {
-        ...claims,
+        staffId: claims.staffId,
+        brandId: claims.brandId,
+        brandHandle: claims.brandHandle,
+        activeBranchId: claims.activeBranchId,
+        activeBranchKey: claims.activeBranchKey,
+        roleId: claims.roleId,
+        roleName: claims.roleName,
+        name: claims.name,
+        email: claims.email,
+        permissions: Array.from(claims.permissions),
+        assignedBranches: Array.from(claims.assignedBranches),
         exp: Math.floor(Date.now() / 1000) + SHIFT_TTL_SECONDS,
       },
       POS_JWT_SECRET,
@@ -48,10 +59,24 @@ export class PosTokenService {
    * Rejects `APP_USER` tokens and strips any non-tenant permissions (`ALLOWED_PERMS`) as defense-in-depth
    * before `auth-middleware` hydrates live Redis permissions via `RolePermissionCache`.
    */
+  // Extracts shift JWT from HttpOnly cookie first, falling back to Bearer Authorization header
   async verifyRequestToken(c: Context): Promise<PosStaffSessionClaims | null> {
     const rawToken =
       getCookie(c, POS_COOKIE_NAME) ?? c.req.header('Authorization')?.replace(/^Bearer\s+/i, '');
 
+    if (!rawToken) {
+      return null;
+    }
+
+    return this.verifyRawToken(rawToken);
+  }
+
+  /**
+   * Verifies a raw POS staff shift JWT string.
+   * Rejects `APP_USER` tokens and strips any non-tenant permissions (`ALLOWED_PERMS`) as defense-in-depth
+   * before `auth-middleware` hydrates live Redis permissions via `RolePermissionCache`.
+   */
+  async verifyRawToken(rawToken: string): Promise<PosStaffSessionClaims | null> {
     if (!rawToken) {
       return null;
     }
@@ -88,6 +113,7 @@ export class PosTokenService {
   }
 }
 
+// Issues and verifies Bearer JWTs for storefront CUSTOMER and PLATFORM_STAFF sessions
 export class AppUserTokenService {
   async issueUserToken(claims: AppUserJwtClaims): Promise<string> {
     return await sign(

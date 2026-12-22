@@ -1,8 +1,9 @@
 import * as crypto from 'node:crypto';
-import type Decimal from 'decimal.js';
 import type {
   GatewayChargeOutcome,
   GatewayChargeRequest,
+  GatewayRefundOutcome,
+  GatewayRefundRequest,
   PaymentGatewayPort,
 } from '@/billing/application/payment-gateway-port';
 
@@ -40,14 +41,7 @@ export class DeterministicMockGateway implements PaymentGatewayPort {
     };
   }
 
-  async refundCharge(params: {
-    readonly providerReference: string;
-    readonly amount: Decimal;
-    readonly reason: string;
-  }): Promise<{
-    readonly status: 'REFUNDED' | 'FAILED';
-    readonly refundReference: string;
-  }> {
+  async refundCharge(params: GatewayRefundRequest): Promise<GatewayRefundOutcome> {
     if (params.providerReference.includes('fail_refund')) {
       return {
         status: 'FAILED',

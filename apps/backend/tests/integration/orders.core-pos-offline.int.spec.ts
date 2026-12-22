@@ -1,43 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { pgPool, redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '@/app';
+import { loginPosStaff } from '../helpers/api-client';
+import { SEED_IDS } from '../helpers/test-fixtures';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
-const app = createApp();
-
-async function loginPos(credentials: {
-  brandHandle: string;
-  email: string;
-  password: string;
-  branchId?: string;
-}): Promise<string> {
-  const res = await app.request('/api/pos/auth/login', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(credentials),
-  });
-  const body = (await res.json()) as {
-    token?: string;
-  };
-  return body.token ?? '';
-}
+const client = createInProcessHttpClient();
 
 describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lifecycle Concurrency', () => {
-  const cliftonBranchId = 'b0000000-0000-4000-8000-000000000006';
-  const menuItemId = 'e0000000-0000-4000-8000-000000000006';
-  const customerId = '11111111-1111-4111-8111-111111111111';
   let ownerToken = '';
 
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
-    ownerToken = await loginPos({
-      brandHandle: 'pizza-hut',
-      email: 'tom@pizza-hut.com',
-      password: 'Password123!',
-      branchId: cliftonBranchId,
-    });
+    ownerToken = await loginPosStaff(client);
   });
 
   afterAll(async () => {
@@ -46,13 +21,15 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
 
   it('syncs offline POS batch with tips & customer loyalty, and rejects missing menu items (404)', async () => {
     const clientOrderId = `POS-TIP-${randomUUID().slice(0, 8)}`;
-    const syncOk = await app.request('/api/pos/orders/sync', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const syncOk = await client.post<{
+      syncedCount: number;
+      results: Array<{
+        orderId: string;
+        status: string;
+      }>;
+    }>(
+      '/api/pos/orders/sync',
+      {
         orders: [
           {
             clientOrderId,
@@ -61,42 +38,32 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
             occurredAt: new Date().toISOString(),
             orderSource: 'POS',
             paymentMethod: 'CARD_TERMINAL',
-            customerId,
+            customerId: SEED_IDS.CUSTOMER_ALICE,
             tipAmount: 2.5,
             items: [
               {
-                menuItemId,
+                menuItemId: SEED_IDS.MARGHERITA_ITEM,
                 quantity: 2,
               },
             ],
           },
         ],
-      }),
-    });
-    expect(syncOk.status).toBe(200);
-    const syncBody = (await syncOk.json()) as {
-      syncedCount: number;
-      results: Array<{
-        orderId: string;
-        status: string;
-      }>;
-    };
-    expect(syncBody.syncedCount).toBe(1);
-
-    const detail = await app.request(`/api/orders/${syncBody.results[0]?.orderId}`, {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
       },
+      {
+        token: ownerToken,
+      },
+    );
+    expect(syncOk.status).toBe(200);
+    expect(syncOk.body.syncedCount).toBe(1);
+
+    const detail = await client.get(`/api/orders/${syncOk.body.results[0]?.orderId}`, {
+      token: ownerToken,
     });
     expect(detail.status).toBe(200);
 
-    const missingItemSync = await app.request('/api/pos/orders/sync', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const missingItemSync = await client.post(
+      '/api/pos/orders/sync',
+      {
         orders: [
           {
             clientOrderId: `POS-MISS-${randomUUID().slice(0, 8)}`,
@@ -107,14 +74,17 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
             paymentMethod: 'CASH',
             items: [
               {
-                menuItemId: '00000000-0000-4000-8000-999999999999',
+                menuItemId: SEED_IDS.NON_EXISTENT,
                 quantity: 1,
               },
             ],
           },
         ],
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(missingItemSync.status).toBe(404);
   });
 
@@ -122,43 +92,41 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
     await pgPool.query(
       `UPDATE "BrandBranch" SET "deliveryMode" = 'EXTERNAL_3PL', "deliveryProviderCode" = 'stuart' WHERE "id" = $1`,
       [
-        cliftonBranchId,
+        SEED_IDS.CLIFTON_BRANCH,
       ],
     );
 
-    const placed = await app.request('/api/pos/orders', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const placed = await client.post<{
+      orderId: string;
+    }>(
+      '/api/pos/orders',
+      {
         orderSource: 'ONLINE_DELIVERY',
-        customerId,
+        customerId: SEED_IDS.CUSTOMER_ALICE,
         items: [
           {
-            menuItemId,
+            menuItemId: SEED_IDS.MARGHERITA_ITEM,
             quantity: 1,
           },
         ],
-      }),
-    });
-    expect(placed.status).toBe(201);
-    const { orderId } = (await placed.json()) as {
-      orderId: string;
-    };
-
-    const staleLock = await app.request(`/api/orders/${orderId}/status`, {
-      method: 'PATCH',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
       },
-      body: JSON.stringify({
+      {
+        token: ownerToken,
+      },
+    );
+    expect(placed.status).toBe(201);
+    const { orderId } = placed.body;
+
+    const staleLock = await client.patch(
+      `/api/orders/${orderId}/status`,
+      {
         toStatus: 'ACCEPTED',
         expectedRowVersion: 99,
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(staleLock.status).toBe(409);
 
     for (const toStatus of [
@@ -166,88 +134,70 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
       'PREPARING',
       'OUT_FOR_DELIVERY',
     ] as const) {
-      const step = await app.request(`/api/orders/${orderId}/status`, {
-        method: 'PATCH',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${ownerToken}`,
-        },
-        body: JSON.stringify({
+      const step = await client.patch(
+        `/api/orders/${orderId}/status`,
+        {
           toStatus,
-        }),
-      });
+        },
+        {
+          token: ownerToken,
+        },
+      );
       expect(step.status).toBe(200);
     }
 
-    const cancelAfterDispatch = await app.request(`/api/orders/${orderId}/status`, {
-      method: 'PATCH',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const cancelAfterDispatch = await client.patch(
+      `/api/orders/${orderId}/status`,
+      {
         toStatus: 'CANCELLED',
         reason: 'Late customer cancel attempt',
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(cancelAfterDispatch.status).toBe(409);
 
-    const detail = await app.request(`/api/orders/${orderId}`, {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    expect(detail.status).toBe(200);
-    const detailBody = (await detail.json()) as {
+    const detail = await client.get<{
       deliveryProviderCode: string | null;
       externalDeliveryId: string | null;
-    };
-    expect(detailBody.deliveryProviderCode).toBe('stuart');
-    expect(detailBody.externalDeliveryId).toBeTruthy();
+    }>(`/api/orders/${orderId}`, {
+      token: ownerToken,
+    });
+    expect(detail.status).toBe(200);
+    expect(detail.body.deliveryProviderCode).toBe('stuart');
+    expect(detail.body.externalDeliveryId).toBeTruthy();
   });
 
   it('evaluates promo code edge cases (unknown promo 404, takeaway zero delivery fee) in PreviewOrder', async () => {
-    const takeawayPreview = await app.request('/api/orders/preview', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        branchId: cliftonBranchId,
-        orderSource: 'TAKEAWAY',
-        promoCode: 'UKLAUNCH20',
-        items: [
-          {
-            menuItemId,
-            quantity: 2,
-          },
-        ],
-      }),
-    });
-    expect(takeawayPreview.status).toBe(200);
-    const body = (await takeawayPreview.json()) as {
+    const takeawayPreview = await client.post<{
       deliveryFee: string;
       promoDiscount: string;
-    };
-    expect(body.deliveryFee).toBe('0.00');
-    expect(Number(body.promoDiscount)).toBeGreaterThan(0);
+    }>('/api/orders/preview', {
+      branchId: SEED_IDS.CLIFTON_BRANCH,
+      orderSource: 'TAKEAWAY',
+      promoCode: 'UKLAUNCH20',
+      items: [
+        {
+          menuItemId: SEED_IDS.MARGHERITA_ITEM,
+          quantity: 2,
+        },
+      ],
+    });
+    expect(takeawayPreview.status).toBe(200);
+    expect(takeawayPreview.body.deliveryFee).toBe('0.00');
+    expect(Number(takeawayPreview.body.promoDiscount)).toBeGreaterThan(0);
 
-    const badPromo = await app.request('/api/orders/preview', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        branchId: cliftonBranchId,
-        orderSource: 'DINE_IN',
-        promoCode: 'DOES_NOT_EXIST_99',
-        items: [
-          {
-            menuItemId,
-            quantity: 1,
-          },
-        ],
-      }),
+    const badPromo = await client.post('/api/orders/preview', {
+      branchId: SEED_IDS.CLIFTON_BRANCH,
+      orderSource: 'DINE_IN',
+      promoCode: 'DOES_NOT_EXIST_99',
+      items: [
+        {
+          menuItemId: SEED_IDS.MARGHERITA_ITEM,
+          quantity: 1,
+        },
+      ],
     });
     expect(badPromo.status).toBe(404);
   });

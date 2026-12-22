@@ -32,9 +32,7 @@ export interface CartStorePort {
 }
 
 function lineSignature(line: CartLineInput): string {
-  const mods = [
-    ...(line.modifierIds ?? []),
-  ]
+  const mods = Array.from(line.modifierIds ?? [])
     .sort()
     .join(',');
   return `${line.menuItemId}::${mods}`;
@@ -99,9 +97,7 @@ export class RedisCartService implements CartStorePort {
       branchId: params.branchId,
       orderSource: params.orderSource,
       promoCode: params.promoCode ?? existing?.promoCode,
-      lines: [
-        ...mergedMap.values(),
-      ],
+      lines: Array.from(mergedMap.values()),
       updatedAt: new Date().toISOString(),
     };
     await this.saveCart(nextCart);

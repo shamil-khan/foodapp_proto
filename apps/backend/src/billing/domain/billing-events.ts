@@ -47,11 +47,17 @@ export interface BillingRefundRecordedPayload {
 export interface MerchantSettlementCreatedPayload {
   readonly settlementId: string;
   readonly brandId: string;
+  readonly periodStart: string;
+  readonly periodEnd: string;
   readonly grossOnlinePayable: string;
   readonly cashCommissionReceivable: string;
   readonly loyaltyFeeOffset: string;
   readonly commissionVat: string;
   readonly netPayout: string;
+  readonly status: 'PENDING_PAYOUT' | 'PAID' | 'HELD_FROZEN';
+  readonly payoutReference?: string;
+  readonly paidAt?: string;
+  readonly requestLoyaltyOffset: boolean;
 }
 
 export interface MerchantLoyaltyOffsetRequestedPayload {

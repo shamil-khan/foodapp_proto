@@ -93,6 +93,7 @@ const INITIAL_ORDER_STATE: OrderAggregateState = {
   allowLoyaltyRedeem: true,
 };
 
+// Computes authoritative line prices, proportional promo VAT allocation, and final order totals
 export function computeAuthoritativeLineSnapshots(params: {
   readonly lines: readonly HydratedCartLineInput[];
   readonly promoDiscount?: Decimal;
@@ -131,20 +132,23 @@ export function computeAuthoritativeLineSnapshots(params: {
   const discountedLines = preDiscountLines.map((entry, idx) => {
     if (promoDiscount.isZero() || grossFoodNet.isZero()) {
       return {
-        ...entry,
+        raw: entry.raw,
+        lineNet: entry.lineNet,
         netAfterPromo: entry.lineNet,
       };
     }
     if (idx === preDiscountLines.length - 1) {
       return {
-        ...entry,
+        raw: entry.raw,
+        lineNet: entry.lineNet,
         netAfterPromo: roundMoney(Decimal.max(0, entry.lineNet.minus(remainingDiscount))),
       };
     }
     const share = roundMoney(promoDiscount.mul(entry.lineNet).div(grossFoodNet));
     remainingDiscount = roundMoney(remainingDiscount.minus(share));
     return {
-      ...entry,
+      raw: entry.raw,
+      lineNet: entry.lineNet,
       netAfterPromo: roundMoney(Decimal.max(0, entry.lineNet.minus(share))),
     };
   });
@@ -179,9 +183,7 @@ export function computeAuthoritativeLineSnapshots(params: {
       unitPrice: formatMoney(entry.raw.unitPrice),
       vatRatePercent: entry.raw.vatRatePercent.toFixed(2),
       vatAmount: formatMoney(vatLine?.vatAmount ?? 0),
-      allergenFlags: [
-        ...entry.raw.allergenFlags,
-      ],
+      allergenFlags: Array.from(entry.raw.allergenFlags),
       kdsTarget: entry.raw.kdsTarget,
       modifiers,
     };
@@ -200,12 +202,13 @@ export function computeAuthoritativeLineSnapshots(params: {
     items,
     subtotal: vatAllocated.totalNet,
     vatTotal: vatAllocated.totalVat,
-    deliveryFee: deliveryFee,
-    loyaltyDiscount: loyaltyDiscount,
-    totalAmount: totalAmount,
+    deliveryFee,
+    loyaltyDiscount,
+    totalAmount,
   };
 }
 
+// Event-sourced Aggregate Root governing order lifecycle, KDS ticket routing, and bill settlement
 export class OrderAggregate
   extends AggregateRoot<OrderAggregateState>
   implements Visitable<OrderVisitor<unknown>, unknown>
@@ -217,6 +220,7 @@ export class OrderAggregate
     super(id, 'OrderAggregate', state);
   }
 
+  // Reconstitutes an empty aggregate shell before replaying mementos and historical events
   public static empty(id: string): OrderAggregate {
     return new OrderAggregate(id);
   }
@@ -231,6 +235,7 @@ export class OrderAggregate
     return agg;
   }
 
+  // Domain factory: validates order lines, computes authoritative VAT snapshots, and raises OrderPlaced
   public static createOrder(
     id: string,
     params: {
@@ -515,7 +520,6 @@ export class OrderAggregate
       },
       metadata,
     );
-
     return ok(undefined);
   }
 
@@ -564,9 +568,7 @@ export class OrderAggregate
         this.state.posReceiptNumber = p.posReceiptNumber;
         this.state.occurredAt = p.occurredAt;
         this.state.syncedAt = p.syncedAt;
-        this.state.items = [
-          ...p.items,
-        ];
+        this.state.items = Array.from(p.items);
         this.state.subtotal = p.subtotal;
         this.state.vatTotal = p.vatTotal;
         this.state.deliveryFee = p.deliveryFee;

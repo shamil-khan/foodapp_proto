@@ -1,48 +1,24 @@
 import { randomUUID } from 'node:crypto';
 import { redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '@/app';
+import { loginPosStaff } from '../helpers/api-client';
+import { SEED_IDS } from '../helpers/test-fixtures';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
-const app = createApp();
-
-function extractCookieHeader(res: Response): string {
-  const setCookies = res.headers.getSetCookie?.() ?? [];
-  return setCookies
-    .map((raw) => raw.split(';')[0]?.trim() ?? '')
-    .filter(Boolean)
-    .join('; ');
-}
+const client = createInProcessHttpClient();
 
 describe('iam.device-pairing-pin — Subdomain OTP Device Gate, PIN Login Lockout & Revocation', () => {
-  const cliftonBranchId = 'b0000000-0000-4000-8000-000000000006';
-  const tomStaffId = 'c0000000-0000-4000-8000-000000000007';
   const posHost = 'pos-pizza-hut.localhost:3001';
+  const hostHeaders = {
+    host: posHost,
+  };
 
   let ownerToken = '';
-  let deviceCookie = '';
   let pairedDeviceId = '';
 
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
-
-    const loginRes = await app.request('/api/pos/auth/login', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        brandHandle: 'pizza-hut',
-        identifier: 'tom',
-        password: 'Password123!',
-        branchId: cliftonBranchId,
-      }),
-    });
-    expect(loginRes.status).toBe(200);
-    ownerToken = (
-      (await loginRes.json()) as {
-        token: string;
-      }
-    ).token;
+    ownerToken = await loginPosStaff(client);
   });
 
   afterAll(async () => {
@@ -50,144 +26,129 @@ describe('iam.device-pairing-pin — Subdomain OTP Device Gate, PIN Login Lockou
   });
 
   it('rejects PIN login on unpaired device (403) and blocks cross-tenant subdomain mismatch (403)', async () => {
-    const unpairedCtx = await app.request('/api/pos/device/context', {
-      headers: {
-        host: posHost,
-      },
+    const unpairedCtx = await client.get('/api/pos/device/context', {
+      headers: hostHeaders,
     });
     expect(unpairedCtx.status).toBe(200);
-    expect(await unpairedCtx.json()).toMatchObject({
+    expect(unpairedCtx.body).toMatchObject({
       status: 'UNPAIRED',
       brandHandle: 'pizza-hut',
     });
 
-    const unauthPin = await app.request('/api/pos/auth/pin-login', {
-      method: 'POST',
-      headers: {
-        host: posHost,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
+    const unauthPin = await client.post(
+      '/api/pos/auth/pin-login',
+      {
         staffCode: '101',
         pin: '1234',
-      }),
-    });
+      },
+      {
+        headers: hostHeaders,
+      },
+    );
     expect(unauthPin.status).toBe(403);
 
-    const mismatchPair = await app.request('/api/pos/device/pair/request', {
-      method: 'POST',
-      headers: {
-        host: posHost,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
+    const mismatchPair = await client.post(
+      '/api/pos/device/pair/request',
+      {
         brandHandle: 'zaras-kitchen',
         staffIdentifier: 'tom',
         terminalLabel: 'Spoofed Till',
-      }),
-    });
+      },
+      {
+        headers: hostHeaders,
+      },
+    );
     expect(mismatchPair.status).toBe(403);
   });
 
   it('pairs terminal via manager OTP, sets staff PIN, authenticates via PIN, and enforces 5-attempt lockout', async () => {
-    const reqPair = await app.request('/api/pos/device/pair/request', {
-      method: 'POST',
-      headers: {
-        host: posHost,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        branchId: cliftonBranchId,
+    const reqPair = await client.post<{
+      pairingSessionId: string;
+      devOtpPreview: string;
+    }>(
+      '/api/pos/device/pair/request',
+      {
+        branchId: SEED_IDS.CLIFTON_BRANCH,
         staffIdentifier: 'tom',
         terminalLabel: `Till ${randomUUID().slice(0, 4)}`,
         terminalMode: 'POS',
-      }),
-    });
-    expect(reqPair.status).toBe(200);
-    const pairBody = (await reqPair.json()) as {
-      pairingSessionId: string;
-      devOtpPreview: string;
-    };
-    expect(pairBody.devOtpPreview).toMatch(/^[0-9]{6}$/);
-
-    const badOtp = await app.request('/api/pos/device/pair/verify', {
-      method: 'POST',
-      headers: {
-        host: posHost,
-        'content-type': 'application/json',
       },
-      body: JSON.stringify({
-        pairingSessionId: pairBody.pairingSessionId,
+      {
+        headers: hostHeaders,
+      },
+    );
+    expect(reqPair.status).toBe(200);
+    expect(reqPair.body.devOtpPreview).toMatch(/^[0-9]{6}$/);
+
+    const badOtp = await client.post(
+      '/api/pos/device/pair/verify',
+      {
+        pairingSessionId: reqPair.body.pairingSessionId,
         otpCode: '000000',
-      }),
-    });
+      },
+      {
+        headers: hostHeaders,
+      },
+    );
     expect(badOtp.status).toBe(401);
 
-    const verifyOk = await app.request('/api/pos/device/pair/verify', {
-      method: 'POST',
-      headers: {
-        host: posHost,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        pairingSessionId: pairBody.pairingSessionId,
-        otpCode: pairBody.devOtpPreview,
-      }),
-    });
-    expect(verifyOk.status).toBe(200);
-    deviceCookie = extractCookieHeader(verifyOk);
-    expect(deviceCookie).toContain('pos_device_token=');
-    const verifyData = (await verifyOk.json()) as {
+    const verifyOk = await client.post<{
       deviceId: string;
       branchId: string;
-    };
-    pairedDeviceId = verifyData.deviceId;
-    expect(verifyData.branchId).toBe(cliftonBranchId);
+    }>(
+      '/api/pos/device/pair/verify',
+      {
+        pairingSessionId: reqPair.body.pairingSessionId,
+        otpCode: reqPair.body.devOtpPreview,
+      },
+      {
+        headers: hostHeaders,
+        useCookies: true,
+      },
+    );
+    expect(verifyOk.status).toBe(200);
+    expect(client.getCookieHeader()).toContain('pos_device_token=');
+    pairedDeviceId = verifyOk.body.deviceId;
+    expect(verifyOk.body.branchId).toBe(SEED_IDS.CLIFTON_BRANCH);
 
-    // Verify Option C pairedTerminal gate via per-request header override
-    const gateBlocked = await app.request('/api/pos/orders', {
+    const gateBlocked = await client.get('/api/pos/orders', {
+      token: ownerToken,
       headers: {
-        host: posHost,
-        authorization: `Bearer ${ownerToken}`,
+        ...hostHeaders,
         'X-Enforce-Device-Gate': 'true',
       },
     });
     expect(gateBlocked.status).toBe(403);
-    expect(await gateBlocked.json()).toMatchObject({
+    expect(gateBlocked.body).toMatchObject({
       code: 'DEVICE_UNPAIRED',
     });
 
-    const gateAllowed = await app.request('/api/pos/orders', {
+    const gateAllowed = await client.get('/api/pos/orders', {
+      token: ownerToken,
+      useCookies: true,
       headers: {
-        host: posHost,
-        authorization: `Bearer ${ownerToken}`,
-        cookie: deviceCookie,
+        ...hostHeaders,
         'X-Enforce-Device-Gate': 'true',
       },
     });
     expect(gateAllowed.status).toBe(200);
 
-    // Verify Option C pairedTerminal gate when POS_ENFORCE_DEVICE_PAIRING=true globally
     const previousFlag = process.env.POS_ENFORCE_DEVICE_PAIRING;
     process.env.POS_ENFORCE_DEVICE_PAIRING = 'true';
     try {
-      const envBlocked = await app.request('/api/pos/orders', {
-        headers: {
-          host: posHost,
-          authorization: `Bearer ${ownerToken}`,
-        },
+      const envBlocked = await client.get('/api/pos/orders', {
+        token: ownerToken,
+        headers: hostHeaders,
       });
       expect(envBlocked.status).toBe(403);
-      expect(await envBlocked.json()).toMatchObject({
+      expect(envBlocked.body).toMatchObject({
         code: 'DEVICE_UNPAIRED',
       });
 
-      const envAllowed = await app.request('/api/pos/orders', {
-        headers: {
-          host: posHost,
-          authorization: `Bearer ${ownerToken}`,
-          cookie: deviceCookie,
-        },
+      const envAllowed = await client.get('/api/pos/orders', {
+        token: ownerToken,
+        useCookies: true,
+        headers: hostHeaders,
       });
       expect(envAllowed.status).toBe(200);
     } finally {
@@ -198,133 +159,117 @@ describe('iam.device-pairing-pin — Subdomain OTP Device Gate, PIN Login Lockou
       }
     }
 
-    const pairedCtx = await app.request('/api/pos/device/context', {
-      headers: {
-        host: posHost,
-        cookie: deviceCookie,
-      },
+    const pairedCtx = await client.get('/api/pos/device/context', {
+      useCookies: true,
+      headers: hostHeaders,
     });
     expect(pairedCtx.status).toBe(200);
-    expect(await pairedCtx.json()).toMatchObject({
+    expect(pairedCtx.body).toMatchObject({
       status: 'PAIRED',
       brandHandle: 'pizza-hut',
-      branchId: cliftonBranchId,
+      branchId: SEED_IDS.CLIFTON_BRANCH,
     });
 
     const staffCode = String(Math.floor(1000 + Math.random() * 8999));
-    const setPin = await app.request(`/api/pos/staff/${tomStaffId}/pin`, {
-      method: 'PATCH',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const setPin = await client.patch(
+      `/api/pos/staff/${SEED_IDS.TOM_STAFF}/pin`,
+      {
         staffCode,
         pin: '2468',
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(setPin.status).toBe(200);
 
-    const pinOk = await app.request('/api/pos/auth/pin-login', {
-      method: 'POST',
-      headers: {
-        host: posHost,
-        cookie: deviceCookie,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        staffCode,
-        pin: '2468',
-      }),
-    });
-    expect(pinOk.status).toBe(200);
-    const pinBody = (await pinOk.json()) as {
+    const pinOk = await client.post<{
       token: string;
       staff: {
         activeBranchId: string;
       };
-    };
-    expect(pinBody.token).toBeTruthy();
-    expect(pinBody.staff.activeBranchId).toBe(cliftonBranchId);
+    }>(
+      '/api/pos/auth/pin-login',
+      {
+        staffCode,
+        pin: '2468',
+      },
+      {
+        useCookies: true,
+        headers: hostHeaders,
+      },
+    );
+    expect(pinOk.status).toBe(200);
+    expect(pinOk.body.token).toBeTruthy();
+    expect(pinOk.body.staff.activeBranchId).toBe(SEED_IDS.CLIFTON_BRANCH);
 
     for (let i = 0; i < 5; i += 1) {
-      const failRes = await app.request('/api/pos/auth/pin-login', {
-        method: 'POST',
-        headers: {
-          host: posHost,
-          cookie: deviceCookie,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({
+      const failRes = await client.post(
+        '/api/pos/auth/pin-login',
+        {
           staffCode,
           pin: '9999',
-        }),
-      });
+        },
+        {
+          useCookies: true,
+          headers: hostHeaders,
+        },
+      );
       expect(failRes.status).toBe(i === 4 ? 403 : 401);
     }
   });
 
   it('lists paired branch terminals, supports dev-pair shortcut, and locks out revoked device (REVOKED)', async () => {
-    const devPairRes = await app.request('/api/pos/devices/dev-pair', {
-      method: 'POST',
-      headers: {
-        host: posHost,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        branchId: cliftonBranchId,
+    const devClient = createInProcessHttpClient();
+    const devPairRes = await devClient.post(
+      '/api/pos/devices/dev-pair',
+      {
+        branchId: SEED_IDS.CLIFTON_BRANCH,
         staffIdentifier: 'tom',
         terminalLabel: `Dev Till ${randomUUID().slice(0, 4)}`,
-      }),
-    });
-    expect(devPairRes.status).toBe(200);
-    expect(extractCookieHeader(devPairRes)).toContain('pos_device_token=');
-
-    const listRes = await app.request(`/api/pos/devices?branchId=${cliftonBranchId}`, {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
       },
-    });
-    expect(listRes.status).toBe(200);
-    const listBody = (await listRes.json()) as {
+      {
+        useCookies: true,
+        headers: hostHeaders,
+      },
+    );
+    expect(devPairRes.status).toBe(200);
+    expect(devClient.getCookieHeader()).toContain('pos_device_token=');
+
+    const listRes = await client.get<{
       devices: Array<{
         id: string;
         status: string;
       }>;
-    };
-    expect(listBody.devices.some((d) => d.id === pairedDeviceId && d.status === 'ACTIVE')).toBe(
+    }>(`/api/pos/devices?branchId=${SEED_IDS.CLIFTON_BRANCH}`, {
+      token: ownerToken,
+    });
+    expect(listRes.status).toBe(200);
+    expect(listRes.body.devices.some((d) => d.id === pairedDeviceId && d.status === 'ACTIVE')).toBe(
       true,
     );
 
-    const revokeRes = await app.request(`/api/pos/devices/${pairedDeviceId}/revoke`, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
+    const revokeRes = await client.post(`/api/pos/devices/${pairedDeviceId}/revoke`, undefined, {
+      token: ownerToken,
     });
     expect(revokeRes.status).toBe(200);
 
-    // Even when POS_ENFORCE_DEVICE_PAIRING=false in dev, a revoked device cookie is still rejected
-    const revokedOrderAttempt = await app.request('/api/pos/orders', {
-      headers: {
-        host: posHost,
-        authorization: `Bearer ${ownerToken}`,
-        cookie: deviceCookie,
-      },
+    const revokedOrderAttempt = await client.get('/api/pos/orders', {
+      token: ownerToken,
+      useCookies: true,
+      headers: hostHeaders,
     });
     expect(revokedOrderAttempt.status).toBe(403);
-    expect(await revokedOrderAttempt.json()).toMatchObject({
+    expect(revokedOrderAttempt.body).toMatchObject({
       code: 'DEVICE_REVOKED',
     });
 
-    const revokedCtx = await app.request('/api/pos/device/context', {
-      headers: {
-        host: posHost,
-        cookie: deviceCookie,
-      },
+    const revokedCtx = await client.get('/api/pos/device/context', {
+      useCookies: true,
+      headers: hostHeaders,
     });
     expect(revokedCtx.status).toBe(200);
-    expect(await revokedCtx.json()).toMatchObject({
+    expect(revokedCtx.body).toMatchObject({
       status: 'REVOKED',
     });
   });

@@ -1,21 +1,15 @@
-import {
-  BrandTable,
-  type DbExecutor,
-  type DbReader,
-  PgUnitOfWork,
-  type Pool,
-  type PoolClient,
-  type UnitOfWork,
-} from '@foodapp/db';
+import { BrandTable, type DbReader, PgUnitOfWork, type Pool, type PoolClient } from '@foodapp/db';
 import Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
 import type { EventBus } from '@/core/application/event-bus';
 import { InMemoryEventBus } from '@/core/application/event-bus';
 import type { DomainEvent } from '@/core/domain/domain-event';
+import { PgDomainEventCommitter } from '@/core/infrastructure/pg-domain-event-committer';
 import type { PgEventStore } from '@/core/infrastructure/pg-event-store';
 import { ReadRepository } from '@/core/infrastructure/read-repository';
 import { OrderAggregate } from '@/orders/domain/order-aggregate';
-import { OrderRepository } from '@/orders/infrastructure/order-repository';
+import { createFakeUnitOfWork } from '../helpers/fake-uow';
+import { buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
 
 function createFakePool() {
   const executedSql: string[] = [];
@@ -104,38 +98,29 @@ describe('shared.unit-of-work-read-repo — UnitOfWork, ReadRepository & Post-Co
     };
 
     const readRepo = new ReadRepository(fakeReader);
-    await readRepo.findById(BrandTable, 'a0000000-0000-4000-8000-000000000001');
+    await readRepo.findById(BrandTable, SEED_IDS.ZARAS_BRAND);
 
     expect(capturedSql).toContain('"deletedAt" IS NULL');
     expect(capturedSql).toContain('"id" = $1');
   });
 
-  it('publishes domain events in OrderRepository.save strictly AFTER UnitOfWork transaction commits', async () => {
+  it('publishes domain events in PgDomainEventCommitter.commit strictly AFTER UnitOfWork transaction commits', async () => {
     const timeline: string[] = [];
 
-    const uow: UnitOfWork = {
-      queryOne: async () => null,
-      queryMany: async () => [],
-      exists: async () => false,
-      execute: async () => 1,
-      executeRaw: async () => 1,
-      transaction: async <T>(work: (tx: DbExecutor) => Promise<T>): Promise<T> => {
+    const baseUow = createFakeUnitOfWork({
+      execute: async () => {
+        timeline.push('TX_PROJECTION_WRITE');
+        return 1;
+      },
+    });
+    const uow = Object.assign({}, baseUow, {
+      transaction: async <T>(work: Parameters<typeof baseUow.transaction<T>>[0]): Promise<T> => {
         timeline.push('TX_BEGIN');
-        const tx: DbExecutor = {
-          queryOne: async () => null,
-          queryMany: async () => [],
-          exists: async () => false,
-          execute: async () => {
-            timeline.push('TX_PROJECTION_WRITE');
-            return 1;
-          },
-          executeRaw: async () => 1,
-        };
-        const out = await work(tx);
+        const out = await baseUow.transaction(work);
         timeline.push('TX_COMMIT');
         return out;
       },
-    };
+    });
 
     const eventStore = {
       appendEvents: async () => {
@@ -154,23 +139,18 @@ describe('shared.unit-of-work-read-repo — UnitOfWork, ReadRepository & Post-Co
       unsubscribe: () => {},
     };
 
-    const staffActorId = 'c0000000-0000-4000-8000-000000000007';
-    const repo = new OrderRepository(uow, eventStore, eventBus, {
-      requestId: 'req-uow-1',
-      actorId: staffActorId,
-      actorSource: 'POS_STAFF',
-      brandId: 'brand-1',
-      branchId: 'branch-1',
+    const staffCtx = buildPosStaffContext({
       permissions: [
         'orders:place',
       ],
     });
+    const committer = new PgDomainEventCommitter(uow, eventStore, eventBus);
 
     const aggRes = OrderAggregate.createOrder(
       'ord-uow-1',
       {
-        branchId: 'branch-1',
-        brandId: 'brand-1',
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
         currencyCode: 'GBP',
         orderSource: 'DINE_IN',
         stateMachineCode: 'STANDARD_BRANCH',
@@ -179,7 +159,7 @@ describe('shared.unit-of-work-read-repo — UnitOfWork, ReadRepository & Post-Co
         lines: [
           {
             lineId: 'line-1',
-            menuItemId: 'item-1',
+            menuItemId: SEED_IDS.MARGHERITA_ITEM,
             itemName: 'Margherita',
             quantity: 1,
             unitPrice: new Decimal('10.00'),
@@ -191,16 +171,16 @@ describe('shared.unit-of-work-read-repo — UnitOfWork, ReadRepository & Post-Co
         ],
       },
       {
-        requestId: 'req-uow-1',
-        actorId: staffActorId,
-        brandId: 'brand-1',
+        requestId: staffCtx.requestId,
+        actorId: staffCtx.actorId,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
       },
     );
 
     expect(aggRes.ok).toBe(true);
     if (!aggRes.ok) return;
 
-    await repo.save(aggRes.value);
+    await committer.commit(aggRes.value);
 
     const commitIdx = timeline.indexOf('TX_COMMIT');
     const publishIdx = timeline.findIndex((entry) => entry.startsWith('POST_COMMIT_PUBLISH:'));

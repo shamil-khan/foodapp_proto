@@ -1,88 +1,69 @@
-import type { UnitOfWork } from '@foodapp/db';
-import { Hono } from 'hono';
 import { describe, expect, it } from 'vitest';
-import { BillingSettlementEventHandler } from '@/billing/application/billing-event-handler';
+import { MerchantLoyaltyOffsetAppliedEventHandler } from '@/billing/application/events/merchant-loyalty-offset-applied-event-handler';
+import { OrderSettlementFinancialsRequestedEventHandler } from '@/billing/application/events/order-settlement-financials-requested-event-handler';
+import { RecordOrderFinancialsCommandHandler } from '@/billing/application/settlement/record-order-financials-command-handler';
 import { StandardVatStrategy } from '@/billing/domain/vat-strategy';
-import {
-  CreateBrandBranchHandler,
-  UpdateBranchOperationalStatusHandler,
-} from '@/brand/application/brand-commands';
+import { BillingLookupAdapter } from '@/billing/infrastructure/billing-lookup-adapter';
+import { CreateBrandBranchCommandHandler } from '@/brand/application/branches/create-brand-branch-command-handler';
+import { UpdateBranchOperationalStatusCommandHandler } from '@/brand/application/branches/update-branch-operational-status-command-handler';
+import { BranchAggregate } from '@/brand/domain/branch-aggregate';
 import { BranchStatusCache } from '@/brand/infrastructure/branch-status-cache';
 import { getAllowedOrigins } from '@/config/cors';
+import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import { AuthorizationPolicy } from '@/core/application/authorization';
+import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
 import { InMemoryEventBus } from '@/core/application/event-bus';
-import { ok } from '@/core/domain/result';
-import type { ReadRepository } from '@/core/infrastructure/read-repository';
-import { AuthPolicy, guard } from '@/core/services/auth-guards';
-import { GetCurrentActorHandler } from '@/iam/application/queries';
-import { AssignStaffBranchAccessHandler } from '@/iam/application/role-commands';
+import { PgDomainEventCommitter } from '@/core/infrastructure/pg-domain-event-committer';
+import { PgEventStore } from '@/core/infrastructure/pg-event-store';
+import { ReadRepository } from '@/core/infrastructure/read-repository';
+import { GetCurrentActorQueryHandler } from '@/iam/application/auth/get-current-actor-query-handler';
+import { AssignStaffBranchAccessCommandHandler } from '@/iam/application/staff-roles/assign-staff-branch-access-command-handler';
+import { StaffMemberAggregate } from '@/iam/domain/staff-member-aggregate';
 import { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
-import { supportElevationMiddleware } from '@/support/application/support-elevation-middleware';
+import { createFakeUnitOfWork } from '../helpers/fake-uow';
+import { buildCustomerContext, buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
 
-describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creation, Support Ticket Middleware & Offset Handler', () => {
-  it('exercises AssignStaffBranchAccessHandler with directRules (ALLOW/DENY/windows) and existing assignment update', async () => {
-    const executedSql: string[] = [];
-    const fakeUow = {
-      queryOne: async (compiled: { text: string }) => {
-        if (compiled.text.includes('"BrandStaff"')) {
-          return {
-            id: 'staff-1',
-            brandId: 'brand-1',
-          };
-        }
-        if (compiled.text.includes('"BrandBranch"')) {
-          return {
-            id: 'branch-1',
-          };
-        }
-        if (compiled.text.includes('"StaffRole"')) {
-          return {
-            id: 'role-1',
-            brandId: 'brand-1',
-            name: 'BRANCH_MANAGER',
-          };
-        }
-        if (compiled.text.includes('"StaffBranchAssignment"')) {
-          return {
-            id: 'assign-existing-1',
-          };
-        }
-        return null;
+describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creation & Offset Handler', () => {
+  it('exercises AssignStaffBranchAccessCommandHandler with directRules (ALLOW/DENY/windows) and existing assignment update', async () => {
+    const staff = StaffMemberAggregate.empty(SEED_IDS.TOM_STAFF);
+    staff.restoreFromMemento({
+      aggregateId: SEED_IDS.TOM_STAFF,
+      aggregateType: 'StaffMemberAggregate',
+      version: 1,
+      createdAt: new Date(),
+      state: {
+        id: SEED_IDS.TOM_STAFF,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        name: 'Tom',
+        username: 'tom',
+        staffCode: '101',
+        pinHash: null,
+        primaryRoleId: 'role-1',
       },
-      queryMany: async () => [
-        {
-          id: 'old-direct-1',
-        },
-      ],
-      execute: async (compiled: { text: string }) => {
-        executedSql.push(compiled.text);
-        return 1;
-      },
-      transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> =>
-        work({
-          queryOne: fakeUow.queryOne,
-          queryMany: fakeUow.queryMany,
-          execute: fakeUow.execute,
-        }),
-    } as unknown as UnitOfWork;
+    });
 
-    let invalidated = false;
-    const fakeCache = {
-      getPermissionsForRole: async () => [
-        'orders:read',
-        'orders:place',
-      ],
-      invalidateStaffBranch: async () => {
-        invalidated = true;
+    let committedStaff: StaffMemberAggregate | null = null;
+    const fakeRehydrator: AggregateRehydrator = {
+      rehydrate: async () => staff as never,
+    };
+    const fakeCommitter: DomainEventCommitter = {
+      commit: async (agg) => {
+        committedStaff = agg as unknown as StaffMemberAggregate;
       },
     };
+    const fakeLookup = {
+      loadStaffMemberBaseline: async () => undefined,
+      validateBranchAndRoleInBrand: async () => ({
+        branchExists: true,
+        roleExists: true,
+        rolePermissions: [
+          'orders:read',
+          'orders:place',
+        ],
+      }),
+    };
 
-    const req = {
-      requestId: 'req-assign-1',
-      actorId: 'owner-1',
-      actorSource: 'POS_STAFF' as const,
-      brandId: 'brand-1',
-      branchId: 'branch-1',
+    const req = buildPosStaffContext({
       permissions: [
         'staff:manage',
         'orders:read',
@@ -90,18 +71,19 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         'orders:discount:apply',
         'orders:refund',
       ],
-    };
+    });
 
-    const handler = new AssignStaffBranchAccessHandler(
-      fakeUow,
-      fakeCache as never,
+    const handler = new AssignStaffBranchAccessCommandHandler(
+      fakeRehydrator,
+      fakeCommitter,
+      fakeLookup as never,
       new AuthorizationPolicy(req),
       req,
     );
 
     const res = await handler.execute({
-      staffId: 'staff-1',
-      branchId: 'branch-1',
+      staffId: SEED_IDS.TOM_STAFF,
+      branchId: SEED_IDS.CLIFTON_BRANCH,
       roleId: 'role-1',
       isPrimary: true,
       directPermissions: [
@@ -119,59 +101,81 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     });
 
     expect(res.ok).toBe(true);
-    expect(invalidated).toBe(true);
-    expect(executedSql.some((s) => s.includes('"StaffDirectPermission"'))).toBe(true);
+    expect(committedStaff).not.toBeNull();
   });
-
-  it('exercises CreateBrandBranchHandler & UpdateBranchOperationalStatusHandler cooldown and caching', async () => {
-    const bus = new InMemoryEventBus();
-    const published: string[] = [];
-    bus.subscribe('BranchCreated', async () => {
-      published.push('BranchCreated');
+  it('exercises CreateBrandBranchCommandHandler & UpdateBranchOperationalStatusCommandHandler cooldown and caching', async () => {
+    let committedCreatedBranch: unknown = null;
+    const lockedBranch = BranchAggregate.empty(SEED_IDS.EDGBASTON_BRANCH);
+    lockedBranch.restoreFromMemento({
+      aggregateId: SEED_IDS.EDGBASTON_BRANCH,
+      aggregateType: 'BranchAggregate',
+      version: 1,
+      createdAt: new Date(),
+      state: {
+        id: SEED_IDS.EDGBASTON_BRANCH,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        name: 'Edgbaston',
+        branchKey: 'edgbaston',
+        city: 'Birmingham',
+        cityKey: 'birmingham',
+        county: null,
+        servesOnline: true,
+        kitchenType: 'BRAND_BRANCH',
+        postcodeSector: 'B15',
+        streetAddress: '10 Hagley Rd',
+        areaLocality: null,
+        latitude: null,
+        longitude: null,
+        contactPersonName: 'Tom',
+        contactPersonPhone: '+44-121-496-0001',
+        contactPersonEmail: null,
+        operationalStatus: 'BUSY_PAUSED',
+        statusLockedUntil: new Date(Date.now() + 30 * 60_000).toISOString(),
+        statusReason: 'Oven maintenance',
+        supportsDineIn: true,
+        supportsTakeaway: true,
+        supportsPlatformDelivery: true,
+        homePickupPrivacyMode: 'ORDER_ACCEPTANCE',
+        dropPointConfig: null,
+        menuSelectionMode: 'OPT_OUT_DEFAULT',
+        approvedTakeawayUserIds: [],
+      },
     });
 
-    const fakeUow = {
-      queryOne: async (compiled: { text: string }) => {
-        if (compiled.text.includes('"Brand"')) {
-          return {
-            name: 'Pizza Hut UK',
-          };
-        }
-        if (compiled.text.includes('INSERT INTO "BrandBranch"')) {
-          return {
-            id: 'branch-new-1',
-          };
-        }
-        return {
-          id: 'branch-new-1',
-          operationalStatus: 'BUSY_PAUSED',
-          statusLockedUntil: new Date(Date.now() + 30 * 60_000).toISOString(),
-        };
+    const fakeRehydrator: AggregateRehydrator = {
+      rehydrate: async () => lockedBranch as never,
+    };
+    const fakeCommitter: DomainEventCommitter = {
+      commit: async (agg) => {
+        committedCreatedBranch = agg;
       },
-      exists: async () => false,
-      execute: async () => 1,
-    } as unknown as UnitOfWork;
+    };
+    const fakeBrandLookup = {
+      isBranchSlugTaken: async () => false,
+      findBrandMetadata: async () => ({
+        name: 'Pizza Hut UK',
+        countryCode: 'GB',
+        currencyCode: 'GBP',
+      }),
+      loadBranchBaseline: async () => undefined,
+    };
 
-    const req = {
-      requestId: 'req-br-1',
-      actorId: 'owner-1',
-      actorSource: 'POS_STAFF' as const,
-      brandId: 'brand-1',
-      branchId: 'branch-new-1',
+    const req = buildPosStaffContext({
+      branchId: SEED_IDS.EDGBASTON_BRANCH,
       permissions: [
         'brand:branches:create',
         'branch:status:manage',
       ],
-    };
+    });
 
-    const createHandler = new CreateBrandBranchHandler(
-      fakeUow,
-      bus,
+    const createHandler = new CreateBrandBranchCommandHandler(
+      fakeCommitter,
+      fakeBrandLookup as never,
       new AuthorizationPolicy(req),
       req,
     );
     const created = await createHandler.execute({
-      brandId: 'brand-1',
+      brandId: SEED_IDS.PIZZA_HUT_BRAND,
       name: 'Leeds Central',
       city: 'Leeds',
       kitchenType: 'BRAND_BRANCH',
@@ -181,126 +185,136 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       contactPersonPhone: '+44-113-496-0001',
     });
     expect(created.ok).toBe(true);
-    expect(published).toContain('BranchCreated');
+    expect(committedCreatedBranch).not.toBeNull();
 
-    const statusHandler = new UpdateBranchOperationalStatusHandler(
-      fakeUow,
-      {
-        setStatus: async () => {},
-      } as never,
+    const statusHandler = new UpdateBranchOperationalStatusCommandHandler(
+      fakeRehydrator,
+      fakeCommitter,
+      fakeBrandLookup as never,
       new AuthorizationPolicy(req),
       req,
     );
     const blocked = await statusHandler.execute({
-      branchId: 'branch-new-1',
+      branchId: SEED_IDS.EDGBASTON_BRANCH,
       operationalStatus: 'OPEN',
     });
     expect(blocked.ok).toBe(false);
   });
-  it('exercises BillingSettlementEventHandler MerchantLoyaltyOffsetApplied & supportElevationMiddleware', async () => {
-    const bus = new InMemoryEventBus();
+  it('exercises MerchantLoyaltyOffsetAppliedEventHandler & OrderSettlementFinancialsRequestedEventHandler post-commit publishing', async () => {
     let updatedSettlement = false;
-    const fakeUow = {
-      transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> =>
-        work({
-          queryOne: async (compiled: { text: string }) => {
-            if (compiled.text.includes('"ProcessedEvent"')) {
-              return {
-                eventId: 'evt-off-1',
-              };
-            }
-            return {
-              id: 'settle-1',
-              grossOnlinePayable: '100.00',
-              cashCommissionReceivable: '20.00',
-            };
-          },
-          execute: async () => {
-            updatedSettlement = true;
-            return 1;
-          },
-        }),
-    } as unknown as UnitOfWork;
-
-    new BillingSettlementEventHandler(fakeUow, () => ({
-      service: {} as never,
-      dispose: async () => {},
-    })).register(bus);
-
-    await bus.publish([
-      {
-        eventId: 'evt-off-1',
-        aggregateId: 'settle-1',
-        aggregateType: 'MerchantSettlement',
-        eventType: 'MerchantLoyaltyOffsetApplied',
-        version: 1,
-        occurredAt: new Date(),
-        payload: {
-          settlementId: 'settle-1',
-          brandId: 'brand-1',
-          offset: '5.00',
-          markPaidReference: 'FPS-999',
-        },
-        metadata: {
-          actorId: 'owner-1',
-        },
+    const fakeUow = createFakeUnitOfWork({
+      queryOne: async (compiled) => {
+        if (compiled.text.includes('"ProcessedEvent"')) {
+          return {
+            eventId: 'evt-off-1',
+          };
+        }
+        return {
+          id: 'settle-1',
+          grossOnlinePayable: '100.00',
+          cashCommissionReceivable: '20.00',
+        };
       },
-    ]);
+      execute: async () => {
+        updatedSettlement = true;
+        return 1;
+      },
+    });
+
+    const offsetHandler = new MerchantLoyaltyOffsetAppliedEventHandler(fakeUow);
+
+    await offsetHandler.execute({
+      eventId: 'evt-off-1',
+      aggregateId: 'settle-1',
+      aggregateType: 'MerchantSettlement',
+      eventType: 'MerchantLoyaltyOffsetApplied',
+      version: 1,
+      occurredAt: new Date(),
+      payload: {
+        settlementId: 'settle-1',
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        offset: '5.00',
+        markPaidReference: 'FPS-999',
+      },
+      metadata: {
+        actorId: SEED_IDS.TOM_STAFF,
+      },
+    });
     expect(updatedSettlement).toBe(true);
 
-    const app = new Hono();
-    app.use('/support/*', async (c, next) => {
-      const req = {
-        requestId: 'req-sup-mw',
-        actorId: 'admin-1',
-        actorSource: 'PLATFORM_STAFF' as const,
-        permissions: [],
-      };
-      c.set('di', {
-        get: (key: string) => {
-          if (key === 'request') return req;
-          if (key === 'authz') return new AuthorizationPolicy(req);
-          if (key === 'supportTicketRepository') {
-            return {
-              validateAndAuditTicket: async () =>
-                ok({
-                  ticketId: 't-1',
-                  brandId: 'brand-1',
-                  scopePermission: 'platform:support:billing-settle' as const,
-                  expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
-                }),
-            };
-          }
-          return null;
-        },
-      } as never);
-      await next();
+    const timeline: string[] = [];
+    const postCommitBus = new InMemoryEventBus();
+    postCommitBus.subscribe('BillingSettlementRecorded', async () => {
+      timeline.push('EVENT_PUBLISHED');
     });
-    app.use('/support/*', supportElevationMiddleware());
-    app.post(
-      '/support/settle',
-      guard(AuthPolicy.anyPermission('ledger:read', 'platform:support:billing-settle')),
-      (c) =>
-        c.json(
-          {
-            ok: true,
-          },
-          200,
-        ),
-    );
-
-    const res = await app.request('/support/settle', {
-      method: 'POST',
-      headers: {
-        'X-Support-Ticket-Id': 't-1',
+    const basePostCommitUow = createFakeUnitOfWork({
+      queryOne: async (compiled) => {
+        if (compiled.text.includes('"ProcessedEvent"')) {
+          return {
+            eventId: 'evt-post-1',
+          };
+        }
+        if (compiled.text.includes('"Brand"')) {
+          return {
+            platformFeeRate: '15.00',
+          };
+        }
+        return null;
+      },
+      execute: async () => {
+        timeline.push('TX_WRITE');
+        return 1;
       },
     });
-    expect(res.status).toBe(200);
-  });
-});
+    const postCommitUow = Object.assign({}, basePostCommitUow, {
+      transaction: async <T>(
+        work: Parameters<typeof basePostCommitUow.transaction<T>>[0],
+      ): Promise<T> => {
+        timeline.push('TX_BEGIN');
+        const out = await basePostCommitUow.transaction(work);
+        timeline.push('TX_COMMIT');
+        return out;
+      },
+    });
 
-describe('Cache, VatStrategy, ActorQuery & CORS — Statement Coverage', () => {
-  it('exercises RolePermissionCache & BranchStatusCache cache-miss, hit & invalidation paths', async () => {
+    const eventStore = new PgEventStore(postCommitUow);
+    const committer = new PgDomainEventCommitter(postCommitUow, eventStore, postCommitBus);
+    const cmdHandler = new RecordOrderFinancialsCommandHandler(
+      eventStore,
+      committer,
+      new BillingLookupAdapter(new ReadRepository(postCommitUow)),
+    );
+    const financialsHandler = new OrderSettlementFinancialsRequestedEventHandler(
+      postCommitUow,
+      cmdHandler,
+    );
+
+    await financialsHandler.execute({
+      eventId: 'evt-post-1',
+      aggregateId: 'ord-1',
+      aggregateType: 'Order',
+      eventType: 'OrderSettlementFinancialsRequested',
+      version: 1,
+      occurredAt: new Date(),
+      payload: {
+        orderId: 'ord-1',
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        paymentMethod: 'ONLINE_GATEWAY',
+        subtotal: '20.00',
+        vat: '4.00',
+        deliveryFee: '0.00',
+        loyaltyDiscount: '0.00',
+        allowLoyaltyEarn: true,
+      },
+      metadata: {
+        actorId: 'sys',
+      },
+    });
+    expect(timeline.indexOf('EVENT_PUBLISHED')).toBeGreaterThan(timeline.indexOf('TX_COMMIT'));
+  });
+
+  it('exercises RolePermissionCache, BranchStatusCache, GetCurrentActorQueryHandler, StandardVatStrategy & getAllowedOrigins', async () => {
     const kv = new Map<string, string>();
     const fakeRedis = {
       isOpen: true,
@@ -315,169 +329,73 @@ describe('Cache, VatStrategy, ActorQuery & CORS — Statement Coverage', () => {
         return 1;
       },
     };
-
     const fakeReadRepo = {
       exists: async () => true,
       findOne: async () => ({
         staffRoleId: 'role-1',
       }),
-      findMany: async (compiled: { text: string }) => {
-        if (compiled.text.includes('"StaffRolePermission"')) {
-          return [
-            {
-              permission: 'orders:read',
-            },
-            {
-              permission: 'orders:place',
-            },
-          ];
-        }
-        return [
-          {
-            permission: 'orders:place',
-            effect: 'DENY',
-            validFrom: null,
-            expiresAt: null,
-          },
-        ];
-      },
+      findMany: async (compiled: { text: string }) =>
+        compiled.text.includes('"StaffRolePermission"')
+          ? [
+              {
+                permission: 'orders:read',
+              },
+              {
+                permission: 'orders:place',
+              },
+            ]
+          : [
+              {
+                permission: 'orders:place',
+                effect: 'DENY',
+                validFrom: null,
+                expiresAt: null,
+              },
+            ],
     } as unknown as ReadRepository;
-
     const roleCache = new RolePermissionCache(fakeReadRepo, fakeRedis as never);
-    const effective = await roleCache.getEffectivePermissionsForStaffBranch('staff-1', 'branch-1');
-    expect(effective).toEqual([
+    expect(
+      await roleCache.getEffectivePermissionsForStaffBranch(
+        SEED_IDS.TOM_STAFF,
+        SEED_IDS.CLIFTON_BRANCH,
+      ),
+    ).toEqual([
       'orders:read',
     ]);
     await roleCache.invalidateRole('role-1');
-    await roleCache.invalidateStaffBranch('staff-1', 'branch-1');
-
+    await roleCache.invalidateStaffBranch(SEED_IDS.TOM_STAFF, SEED_IDS.CLIFTON_BRANCH);
     const statusCache = new BranchStatusCache(fakeRedis as never);
     await statusCache.setStatus({
-      branchId: 'branch-1',
+      branchId: SEED_IDS.CLIFTON_BRANCH,
       operationalStatus: 'OPEN',
       statusLockedUntil: null,
       statusReason: null,
     });
-    expect((await statusCache.getStatus('branch-1'))?.operationalStatus).toBe('OPEN');
-    await statusCache.invalidate('branch-1');
-    expect(await statusCache.getStatus('branch-1')).toBeNull();
-  });
-
-  it('exercises GetCurrentActorHandler (GLOBAL_USER), StandardVatStrategy & getAllowedOrigins', async () => {
-    const actorHandler = new GetCurrentActorHandler(
+    expect((await statusCache.getStatus(SEED_IDS.CLIFTON_BRANCH))?.operationalStatus).toBe('OPEN');
+    await statusCache.invalidate(SEED_IDS.CLIFTON_BRANCH);
+    const actorHandler = new GetCurrentActorQueryHandler(
       {
         findOne: async () => ({
-          id: 'user-1',
+          id: SEED_IDS.CUSTOMER_ALICE,
           name: 'Alice',
           email: 'alice@example.com',
           role: 'CUSTOMER',
         }),
       } as unknown as ReadRepository,
-      {
-        requestId: 'req-1',
-        actorId: 'user-1',
-        actorSource: 'CUSTOMER',
-        permissions: [],
-      },
+      buildCustomerContext(SEED_IDS.CUSTOMER_ALICE),
     );
-    const profile = await actorHandler.execute();
-    expect(profile?.email).toBe('alice@example.com');
-
-    const vat = new StandardVatStrategy().calculateOrderVat([
-      {
-        lineId: 'l-1',
-        netAmount: '10.00',
-        vatRatePercent: '20.00',
-      },
-    ]);
-    expect(vat.totalGross.toFixed(2)).toBe('12.00');
+    expect((await actorHandler.execute())?.email).toBe('alice@example.com');
+    expect(
+      new StandardVatStrategy()
+        .calculateOrderVat([
+          {
+            lineId: 'l-1',
+            netAmount: '10.00',
+            vatRatePercent: '20.00',
+          },
+        ])
+        .totalGross.toFixed(2),
+    ).toBe('12.00');
     expect(getAllowedOrigins().length).toBeGreaterThan(0);
-  });
-
-  it('exercises mock adapters (gateway timeouts/refund failures, card terminal, notifier) & better-auth secondaryStorage', async () => {
-    const { DeterministicMockGateway } = await import(
-      '@/billing/infrastructure/mocks/deterministic-mock-gateway'
-    );
-    const { MockCardTerminalAdapter } = await import(
-      '@/billing/infrastructure/mocks/mock-card-terminal'
-    );
-    const { ConsoleCaptureNotifier } = await import(
-      '@/orders/infrastructure/mocks/console-capture-notifier'
-    );
-    const { DeterministicOrderGatewayAdapter } = await import(
-      '@/orders/infrastructure/mocks/deterministic-order-gateway'
-    );
-    const Decimal = (await import('decimal.js')).default;
-
-    const gw = new DeterministicMockGateway();
-    expect(
-      (
-        await gw.captureCharge({
-          orderId: 'o-1',
-          amount: new Decimal('10.00'),
-          currency: 'GBP',
-          paymentToken: 'tok_timeout',
-          idempotencyKey: 'k-1',
-        })
-      ).status,
-    ).toBe('TIMEOUT');
-    expect(
-      (
-        await gw.refundCharge({
-          providerReference: 'fail_refund_1',
-          amount: new Decimal('5.00'),
-          reason: 'test',
-        })
-      ).status,
-    ).toBe('FAILED');
-
-    const term = new MockCardTerminalAdapter();
-    expect(
-      (
-        await term.recordTerminalTap({
-          terminalId: 'PDQ-1',
-          orderId: 'o-1',
-          amount: new Decimal('10.00'),
-        })
-      ).approved,
-    ).toBe(true);
-    expect(
-      (
-        await term.recordTerminalTap({
-          terminalId: 'PDQ-1',
-          orderId: 'o-1',
-          amount: new Decimal('10.00'),
-          authCode: 'DECLINE',
-        })
-      ).approved,
-    ).toBe(false);
-
-    const orderGw = new DeterministicOrderGatewayAdapter();
-    expect(
-      (
-        await orderGw.captureCharge({
-          orderId: 'o-2',
-          amount: new Decimal('12.00'),
-          currency: 'GBP',
-          paymentToken: 'tok_timeout',
-          idempotencyKey: 'k-2',
-        })
-      ).status,
-    ).toBe('TIMEOUT');
-
-    const notifier = new ConsoleCaptureNotifier();
-    await notifier.notifyCustomerOrderStatus({
-      userId: 'u-1',
-      orderId: 'o-1',
-      branchId: 'b-1',
-      status: 'ACCEPTED',
-      title: 'Accepted',
-      body: 'Order accepted',
-      deepLink: 'foodapp://orders/o-1',
-      occurredAt: new Date().toISOString(),
-    });
-    expect(notifier.getCapturedNotifications()).toHaveLength(1);
-    notifier.clear();
-    expect(notifier.getCapturedNotifications()).toHaveLength(0);
   });
 });

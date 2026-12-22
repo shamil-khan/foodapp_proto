@@ -1,12 +1,12 @@
 import { redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '@/app';
+import { loginPlatformAdmin, loginPosStaff } from '../helpers/api-client';
+import { SEED_IDS } from '../helpers/test-fixtures';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
-const app = createApp();
+const client = createInProcessHttpClient();
 
 describe('POS Device Provisioning Request & Platform Admin Fulfillment Smoke Flow', () => {
-  const cliftonBranchId = 'b0000000-0000-4000-8000-000000000006';
-
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
   });
@@ -16,85 +16,47 @@ describe('POS Device Provisioning Request & Platform Admin Fulfillment Smoke Flo
   });
 
   it('submits a branch hardware provisioning request (201) and fulfills it as PLATFORM_ADMIN (200)', async () => {
-    const ownerLogin = await app.request('/api/pos/auth/login', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        brandHandle: 'pizza-hut',
-        identifier: 'tom',
-        password: 'Password123!',
-        branchId: cliftonBranchId,
-      }),
-    });
-    expect(ownerLogin.status).toBe(200);
-    const ownerToken = (
-      (await ownerLogin.json()) as {
-        token: string;
-      }
-    ).token;
+    const ownerToken = await loginPosStaff(client);
 
-    const createReq = await app.request('/api/pos/device-provisioning-requests', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
-        branchId: cliftonBranchId,
+    const createReq = await client.post<{
+      requestId: string;
+    }>(
+      '/api/pos/device-provisioning-requests',
+      {
+        branchId: SEED_IDS.CLIFTON_BRANCH,
         quantity: 2,
         terminalMode: 'KDS',
         hardwareNotes: 'Wall-mounted kitchen screen',
         shippingAddress: '42 Whiteladies Rd, Clifton, Bristol BS8 2LG',
-      }),
-    });
-    expect(createReq.status).toBe(201);
-    const { requestId } = (await createReq.json()) as {
-      requestId: string;
-    };
-    expect(requestId).toBeTruthy();
-
-    const adminLogin = await app.request('/api/admin/auth/login', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
       },
-      body: JSON.stringify({
-        email: 'john@example.com',
-        password: 'Password123!',
-      }),
-    });
-    expect(adminLogin.status).toBe(200);
-    const adminToken = (
-      (await adminLogin.json()) as {
-        token: string;
-      }
-    ).token;
-
-    const fulfillRes = await app.request(
-      `/api/admin/device-provisioning-requests/${requestId}/fulfill`,
       {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify({
-          labelPrefix: 'Clifton KDS',
-        }),
+        token: ownerToken,
       },
     );
-    expect(fulfillRes.status).toBe(200);
-    const fulfillBody = (await fulfillRes.json()) as {
+    expect(createReq.status).toBe(201);
+    const { requestId } = createReq.body;
+    expect(requestId).toBeTruthy();
+
+    const adminToken = await loginPlatformAdmin(client);
+
+    const fulfillRes = await client.post<{
       devices: Array<{
         deviceCode: string;
         rawDeviceToken: string;
         terminalMode: string;
       }>;
-    };
-    expect(fulfillBody.devices).toHaveLength(2);
-    expect(fulfillBody.devices[0]?.terminalMode).toBe('KDS');
-    expect(fulfillBody.devices[0]?.rawDeviceToken).toHaveLength(64);
+    }>(
+      `/api/admin/device-provisioning-requests/${requestId}/fulfill`,
+      {
+        labelPrefix: 'Clifton KDS',
+      },
+      {
+        token: adminToken,
+      },
+    );
+    expect(fulfillRes.status).toBe(200);
+    expect(fulfillRes.body.devices).toHaveLength(2);
+    expect(fulfillRes.body.devices[0]?.terminalMode).toBe('KDS');
+    expect(fulfillRes.body.devices[0]?.rawDeviceToken).toHaveLength(64);
   });
 });

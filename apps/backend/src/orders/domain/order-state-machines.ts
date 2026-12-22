@@ -157,9 +157,7 @@ class NamedOrderStateMachine implements OrderStateMachine {
 
   getAllowedNextStatuses(current: OrderStatus): readonly OrderStatus[] {
     if (TERMINAL_STATUSES.has(current)) return [];
-    const next: OrderStatus[] = [
-      ...(MACHINE_TRANSITIONS[this.code][current] ?? []),
-    ];
+    const next: OrderStatus[] = Array.from(MACHINE_TRANSITIONS[this.code][current] ?? []);
     if (CANCEL_ALLOWED_FROM.has(current)) next.push('CANCELLED');
     if (REJECT_ALLOWED_FROM.has(current)) next.push('REJECTED');
     return next;

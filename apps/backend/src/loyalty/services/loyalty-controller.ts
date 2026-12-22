@@ -1,20 +1,12 @@
 import type { Context } from 'hono';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
-import { DomainError, type Result } from '@/core/domain/result';
-import type { CustomerLoyaltySummaryDto } from '@/loyalty/application/queries';
+import { DomainError } from '@/core/domain/result';
+import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
+import type { CustomerLoyaltySummaryDto } from '@/loyalty/application/wallet/get-customer-loyalty-query-handler';
+import type { LoyaltyIssuerScope, LoyaltyProgramStatus } from '@/loyalty/domain/loyalty-events';
 
-function mapLoyaltyError(c: Context<AppEnv>, error: DomainError) {
-  const payload = {
-    code: error.code,
-    error: error.message,
-  };
-  if (error.statusCode === 401) return c.json(payload, 401);
-  if (error.statusCode === 403) return c.json(payload, 403);
-  if (error.statusCode === 404) return c.json(payload, 404);
-  return c.json(payload, 400);
-}
-
+// HTTP adapter for customer loyalty wallet queries and platform/merchant governance commands
 export class LoyaltyController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
@@ -29,33 +21,42 @@ export class LoyaltyController {
   async getMyWallet(
     c: Context<AppEnv>,
     query: {
-      scope?: 'PLATFORM' | 'MERCHANT';
+      scope?: LoyaltyIssuerScope;
       brandId?: string;
     },
   ) {
     try {
-      const summary = await this.queryBus.ask<CustomerLoyaltySummaryDto>('GetCustomerLoyalty', {
+      const summary: CustomerLoyaltySummaryDto = await this.queryBus.ask('GetCustomerLoyalty', {
         userId: this.request.actorId,
         issuerScope: query.scope,
         brandId: query.brandId,
       });
-      return c.json(summary as unknown as Record<string, unknown>, 200);
+      return c.json(summary, 200);
     } catch (error) {
-      if (error instanceof DomainError) return mapLoyaltyError(c, error);
+      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
       throw error;
     }
   }
 
-  async updateGovernance(c: Context<AppEnv>, body: Record<string, unknown>) {
-    const brandId = (body.brandId as string | undefined) ?? this.request.brandId;
-    const res = await this.commandBus.dispatch<Result<void, DomainError>>(
-      'UpdateLoyaltyGovernance',
-      {
-        ...body,
-        brandId,
-      },
-    );
-    if (!res.ok) return mapLoyaltyError(c, res.error);
+  async updateGovernance(
+    c: Context<AppEnv>,
+    body: {
+      issuerScope: LoyaltyIssuerScope;
+      brandId?: string | null;
+      status: LoyaltyProgramStatus;
+      freezeExpiry?: boolean;
+      statusReason: string;
+    },
+  ) {
+    const brandId = body.brandId ?? this.request.brandId;
+    const res = await this.commandBus.dispatch('UpdateLoyaltyGovernance', {
+      issuerScope: body.issuerScope,
+      brandId,
+      status: body.status,
+      freezeExpiry: body.freezeExpiry,
+      statusReason: body.statusReason,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(
       {
         success: true as const,
@@ -69,13 +70,17 @@ export class LoyaltyController {
     params: {
       entryId: string;
     },
-    body: Record<string, unknown>,
+    body: {
+      action: 'HOLD' | 'APPROVE' | 'REVOKE';
+      reason: string;
+    },
   ) {
-    const res = await this.commandBus.dispatch<Result<void, DomainError>>('AuditLoyaltyEntry', {
+    const res = await this.commandBus.dispatch('AuditLoyaltyEntry', {
       entryId: params.entryId,
-      ...body,
+      action: body.action,
+      reason: body.reason,
     });
-    if (!res.ok) return mapLoyaltyError(c, res.error);
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(
       {
         success: true as const,

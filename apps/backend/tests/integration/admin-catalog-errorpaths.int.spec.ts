@@ -1,27 +1,19 @@
 import { randomUUID } from 'node:crypto';
-import {
-  CUSTOMER_PERMISSIONS,
-  PLATFORM_ADMIN_PERMISSIONS,
-  pgPool,
-  redisClient,
-  SYSTEM_ROLE_DEFINITIONS,
-} from '@foodapp/db';
+import { pgPool, redisClient } from '@foodapp/db';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rootContainer } from '@/container';
 import { globalErrorHandler } from '@/errorHandler';
 import { BadRequestError, NotFoundError } from '@/errors';
-import { AppLogger } from '@/logger';
 import { LoyaltyController } from '@/loyalty/services/loyalty-controller';
+import {
+  buildCustomerContext,
+  buildPlatformAdminContext,
+  buildPosStaffContext,
+  SEED_IDS,
+} from '../helpers/test-fixtures';
+import { withScopedServices } from '../helpers/test-harness';
 
 describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price Sync, RedisIdempotencyStore & ErrorHandler', () => {
-  const brandId = 'a0000000-0000-4000-8000-000000000005';
-  const cliftonBranchId = 'b0000000-0000-4000-8000-000000000006';
-  const menuItemId = 'e0000000-0000-4000-8000-000000000006';
-  const platformAdminId = '00000000-0000-4000-8000-000000000001';
-  const customerId = '11111111-1111-4111-8111-111111111111';
-  const tomStaffId = 'c0000000-0000-4000-8000-000000000007';
-
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
   });
@@ -31,25 +23,9 @@ describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price S
   });
 
   it('exercises CreateBrandByAdminHandler & UpdateBrandStatusByAdminHandler with PLATFORM_ADMIN_PERMISSIONS', async () => {
-    const scope = rootContainer.createScope({
-      request: {
-        requestId: randomUUID(),
-        actorId: platformAdminId,
-        actorSource: 'PLATFORM_STAFF',
-        permissions: PLATFORM_ADMIN_PERMISSIONS,
-      },
-      log: new AppLogger('int-admin-brand'),
-    });
-
-    try {
+    await withScopedServices(buildPlatformAdminContext(), async (scope) => {
       const handle = `admin-prov-${Date.now()}`;
-      const created = await scope.get('commandBus').dispatch<{
-        ok: boolean;
-        value?: {
-          brandId: string;
-          brandHandle: string;
-        };
-      }>('CreateBrandByAdmin', {
+      const created = await scope.get('commandBus').dispatch('CreateBrandByAdmin', {
         brandName: 'Admin Provisioned Grill',
         handle,
         countryCode: 'GB',
@@ -65,121 +41,86 @@ describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price S
         ownerPassword: 'Password123!',
       });
       expect(created.ok).toBe(true);
-      if (!created.ok || !created.value) return;
+      if (!created.ok) return;
 
-      const suspend = await scope.get('commandBus').dispatch<{
-        ok: boolean;
-      }>('UpdateBrandStatusByAdmin', {
+      const suspend = await scope.get('commandBus').dispatch('UpdateBrandStatusByAdmin', {
         brandId: created.value.brandId,
         isActive: false,
       });
       expect(suspend.ok).toBe(true);
 
-      const reactivate = await scope.get('commandBus').dispatch<{
-        ok: boolean;
-      }>('UpdateBrandStatusByAdmin', {
+      const reactivate = await scope.get('commandBus').dispatch('UpdateBrandStatusByAdmin', {
         brandId: created.value.brandId,
         isActive: true,
       });
       expect(reactivate.ok).toBe(true);
 
-      const missing = await scope.get('commandBus').dispatch<{
-        ok: boolean;
-      }>('UpdateBrandStatusByAdmin', {
-        brandId: '00000000-0000-4000-8000-999999999999',
+      const missing = await scope.get('commandBus').dispatch('UpdateBrandStatusByAdmin', {
+        brandId: SEED_IDS.NON_EXISTENT,
         isActive: false,
       });
       expect(missing.ok).toBe(false);
-    } finally {
-      await scope.dispose();
-    }
+    });
   });
 
   it('exercises UpdateMenuItemPriceHandler optimistic locking & BranchCatalogSyncSaga snapshot rebuild', async () => {
-    const scope = rootContainer.createScope({
-      request: {
-        requestId: randomUUID(),
-        actorId: tomStaffId,
-        actorSource: 'POS_STAFF',
-        brandId,
-        branchId: cliftonBranchId,
-        permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
-      },
-      log: new AppLogger('int-catalog-price'),
-    });
-
-    try {
+    await withScopedServices(buildPosStaffContext(), async (scope) => {
       const verRes = await pgPool.query<{
         rowVersion: number;
         basePrice: string;
       }>(`SELECT "rowVersion", "basePrice"::text FROM "MenuItem" WHERE "id" = $1`, [
-        menuItemId,
+        SEED_IDS.MARGHERITA_ITEM,
       ]);
       const currentVersion = Number(verRes.rows[0]?.rowVersion ?? 1);
       const originalPrice = Number(verRes.rows[0]?.basePrice ?? 15.99);
 
-      const negRes = await scope.get('commandBus').dispatch<{
-        ok: boolean;
-      }>('UpdateMenuItemPrice', {
-        branchId: cliftonBranchId,
-        menuItemId,
+      const negRes = await scope.get('commandBus').dispatch('UpdateMenuItemPrice', {
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        menuItemId: SEED_IDS.MARGHERITA_ITEM,
         newBasePrice: -5,
         expectedRowVersion: currentVersion,
       });
       expect(negRes.ok).toBe(false);
 
-      const okRes = await scope.get('commandBus').dispatch<{
-        ok: boolean;
-      }>('UpdateMenuItemPrice', {
-        branchId: cliftonBranchId,
-        menuItemId,
+      const okRes = await scope.get('commandBus').dispatch('UpdateMenuItemPrice', {
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        menuItemId: SEED_IDS.MARGHERITA_ITEM,
         newBasePrice: originalPrice + 1,
         expectedRowVersion: currentVersion,
       });
       expect(okRes.ok).toBe(true);
 
-      const staleRes = await scope.get('commandBus').dispatch<{
-        ok: boolean;
-      }>('UpdateMenuItemPrice', {
-        branchId: cliftonBranchId,
-        menuItemId,
+      const staleRes = await scope.get('commandBus').dispatch('UpdateMenuItemPrice', {
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        menuItemId: SEED_IDS.MARGHERITA_ITEM,
         newBasePrice: originalPrice,
         expectedRowVersion: currentVersion,
       });
       expect(staleRes.ok).toBe(false);
 
-      const restoreRes = await scope.get('commandBus').dispatch<{
-        ok: boolean;
-      }>('UpdateMenuItemPrice', {
-        branchId: cliftonBranchId,
-        menuItemId,
+      const restoreRes = await scope.get('commandBus').dispatch('UpdateMenuItemPrice', {
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        menuItemId: SEED_IDS.MARGHERITA_ITEM,
         newBasePrice: originalPrice,
         expectedRowVersion: currentVersion + 1,
       });
       expect(restoreRes.ok).toBe(true);
 
-      const foreignItemId = 'e0000000-0000-4000-8000-000000000004';
-      const crossTenantPriceRes = await scope.get('commandBus').dispatch<{
-        ok: boolean;
-        error?: {
-          code: string;
-        };
-      }>('UpdateMenuItemPrice', {
-        branchId: cliftonBranchId,
-        menuItemId: foreignItemId,
+      const crossTenantPriceRes = await scope.get('commandBus').dispatch('UpdateMenuItemPrice', {
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        menuItemId: SEED_IDS.PIZZAIN_ITEM,
         newBasePrice: 99.99,
         expectedRowVersion: 1,
       });
       expect(crossTenantPriceRes.ok).toBe(false);
       if (!crossTenantPriceRes.ok) {
-        expect(crossTenantPriceRes.error?.code).toBe('TENANT_FORBIDDEN');
+        expect(crossTenantPriceRes.error.code).toBe('TENANT_FORBIDDEN');
       }
 
-      const foreignBranchId = 'b0000000-0000-4000-8000-000000000004';
       await expect(
         scope.get('queryBus').ask('GetPricingPolicy', {
-          brandId,
-          branchId: foreignBranchId,
+          brandId: SEED_IDS.PIZZA_HUT_BRAND,
+          branchId: SEED_IDS.PIZZAIN_BRANCH,
         }),
       ).rejects.toMatchObject({
         code: 'BRANCH_NOT_FOUND',
@@ -202,23 +143,11 @@ describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price S
       );
       expect((await idempStore.getRecord(testKey))?.status).toBe(201);
       await idempStore.releaseLock(testKey);
-    } finally {
-      await scope.dispose();
-    }
+    });
   });
 
   it('exercises LoyaltyController.getMyWallet with CUSTOMER_PERMISSIONS and globalErrorHandler', async () => {
-    const customerScope = rootContainer.createScope({
-      request: {
-        requestId: randomUUID(),
-        actorId: customerId,
-        actorSource: 'CUSTOMER',
-        permissions: CUSTOMER_PERMISSIONS,
-      },
-      log: new AppLogger('int-customer-loyalty'),
-    });
-
-    try {
+    await withScopedServices(buildCustomerContext(), async (customerScope) => {
       const controller = new LoyaltyController(
         customerScope.get('commandBus'),
         customerScope.get('queryBus'),
@@ -236,9 +165,7 @@ describe('admin-catalog-errorpaths — Admin Brand Provisioning, Catalog Price S
         status: number;
       };
       expect(res.status).toBe(200);
-    } finally {
-      await customerScope.dispose();
-    }
+    });
 
     const errApp = new Hono();
     errApp.onError(globalErrorHandler as never);

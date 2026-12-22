@@ -22,7 +22,7 @@ export function getAllowedOrigins(): string[] {
     .filter((origin) => origin.length > 0);
 }
 
-export function isAllowedOrigin(origin: string): boolean {
+function isAllowedOrigin(origin: string): boolean {
   const allowed = getAllowedOrigins();
   if (allowed.includes(origin)) return true;
   if (POS_LOCALHOST_ORIGIN_REGEX.test(origin)) return true;

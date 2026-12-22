@@ -1,4 +1,4 @@
-import type { KdsRoutingTarget, MenuSelectionMode } from '@foodapp/db';
+import type { KdsRoutingTarget, MenuSelectionMode } from '@/catalog/domain/catalog-events';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 
 export function normalizeIngredientTags(tags?: readonly string[]): string[] {
@@ -187,9 +187,10 @@ export function validateAndNormalizeModifiers(
   return ok(normalized);
 }
 
+// Evaluates whether a menu item is visible in a branch menu under OPT_OUT_DEFAULT or OPT_IN_ONLY mode
 export function isItemVisibleInBranchMenu(params: {
   readonly branchId: string;
-  readonly menuSelectionMode: MenuSelectionMode | string;
+  readonly menuSelectionMode: MenuSelectionMode;
   readonly itemBranchId: string | null;
   readonly isItemActive?: boolean;
   readonly override?: {
@@ -201,7 +202,7 @@ export function isItemVisibleInBranchMenu(params: {
   if (params.itemBranchId !== null && params.itemBranchId !== params.branchId) return false;
   if (params.override && !params.override.isAvailable) return false;
 
-  if (params.menuSelectionMode === 'SELECTED_ITEMS_ONLY') {
+  if (params.menuSelectionMode === 'OPT_IN_ONLY') {
     return params.itemBranchId === params.branchId || Boolean(params.override?.isIncluded);
   }
   return params.override ? params.override.isIncluded : true;

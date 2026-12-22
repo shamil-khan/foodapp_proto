@@ -1,12 +1,14 @@
 import {
   BranchMenuOverrideTable,
+  BrandBranchTable,
+  BrandTable,
   CatalogBranchProjectionTable,
   CategoryTable,
   type DbExecutor,
+  type MenuSelectionMode as DbMenuSelectionMode,
   ItemModifierTable,
   type KdsRoutingTarget,
   MenuItemTable,
-  type MenuSelectionMode,
   MenuSnapshotTable,
   sqlInsert,
   sqlSelect,
@@ -17,12 +19,22 @@ import {
   computeEffectiveItemPrice,
   isItemVisibleInBranchMenu,
 } from '@/catalog/domain/catalog-entities';
-import type { BranchCreatedCatalogPayload } from '@/catalog/domain/catalog-events';
+import type { MenuSelectionMode } from '@/catalog/domain/catalog-events';
 import {
   type CompiledMenuSnapshot,
   MenuSnapshotBuilder,
   type SnapshotModifierDto,
 } from '@/catalog/domain/menu-snapshot-builder';
+
+// Maps domain MenuSelectionMode ('OPT_IN_ONLY') to DB enum ('OPT_IN_ONLY')
+function toDbSelectionMode(mode: MenuSelectionMode): DbMenuSelectionMode {
+  return mode === 'OPT_IN_ONLY' ? 'OPT_IN_ONLY' : 'OPT_OUT_DEFAULT';
+}
+
+// Maps DB MenuSelectionMode ('OPT_IN_ONLY') to domain enum ('OPT_IN_ONLY')
+function toDomainSelectionMode(mode: string): MenuSelectionMode {
+  return mode === 'OPT_IN_ONLY' ? 'OPT_IN_ONLY' : 'OPT_OUT_DEFAULT';
+}
 
 export class CatalogSnapshotRepository {
   private readonly uow: UnitOfWork;
@@ -52,7 +64,7 @@ export class CatalogSnapshotRepository {
     return {
       branchId: row.branchId,
       brandId: row.brandId,
-      menuSelectionMode: row.menuSelectionMode as MenuSelectionMode,
+      menuSelectionMode: toDomainSelectionMode(row.menuSelectionMode),
     };
   }
 
@@ -71,8 +83,12 @@ export class CatalogSnapshotRepository {
   }
 
   async ensureBranchProjection(
-    payload: BranchCreatedCatalogPayload,
-    actorId: string,
+    params: {
+      readonly branchId: string;
+      readonly brandId: string;
+      readonly menuSelectionMode: MenuSelectionMode;
+      readonly actorId: string;
+    },
     tx: DbExecutor = this.uow,
   ): Promise<void> {
     const cCols = CatalogBranchProjectionTable.cols;
@@ -80,43 +96,71 @@ export class CatalogSnapshotRepository {
       .select([
         cCols.id,
       ])
-      .whereEq(cCols.branchId, payload.branchId)
+      .whereEq(cCols.branchId, params.branchId)
       .compile();
 
-    if (!(await tx.exists(existing))) {
-      await tx.execute(
-        sqlInsert(CatalogBranchProjectionTable)
-          .values({
-            branchId: payload.branchId,
-            brandId: payload.brandId,
-            brandName: payload.brandName,
-            countryCode: payload.countryCode,
-            currencyCode: payload.currencyCode,
-            branchName: payload.branchName,
-            postcodeSector: payload.postcodeSector,
-            menuSelectionMode: payload.menuSelectionMode,
-            createdBy: actorId,
-            updatedBy: actorId,
-          })
-          .compile(),
-      );
-    }
+    if (await tx.exists(existing)) return;
+
+    const bCols = BrandBranchTable.cols;
+    const rCols = BrandTable.cols;
+    const branchRow = await tx.queryOne(
+      sqlSelect(BrandBranchTable)
+        .select([
+          bCols.name,
+          bCols.postcodeSector,
+          bCols.menuSelectionMode,
+        ])
+        .whereEq(bCols.id, params.branchId)
+        .activeOnly()
+        .compile(),
+    );
+    if (!branchRow) return;
+    const brandRow = await tx.queryOne(
+      sqlSelect(BrandTable)
+        .select([
+          rCols.name,
+          rCols.countryCode,
+          rCols.currencyCode,
+        ])
+        .whereEq(rCols.id, params.brandId)
+        .compile(),
+    );
+
+    await tx.execute(
+      sqlInsert(CatalogBranchProjectionTable)
+        .values({
+          branchId: params.branchId,
+          brandId: params.brandId,
+          brandName: brandRow?.name ?? 'Brand',
+          countryCode: brandRow?.countryCode ?? 'GB',
+          currencyCode: brandRow?.currencyCode ?? 'GBP',
+          branchName: branchRow?.name ?? 'Main Branch',
+          postcodeSector: branchRow?.postcodeSector ?? 'SW1A',
+          menuSelectionMode:
+            branchRow.menuSelectionMode ?? toDbSelectionMode(params.menuSelectionMode),
+          createdBy: params.actorId,
+          updatedBy: params.actorId,
+        })
+        .compile(),
+    );
   }
 
   async updateBranchProjectionSelectionMode(
-    branchId: string,
-    menuSelectionMode: MenuSelectionMode,
-    actorId: string,
+    params: {
+      readonly branchId: string;
+      readonly menuSelectionMode: MenuSelectionMode;
+      readonly actorId: string;
+    },
     tx: DbExecutor = this.uow,
   ): Promise<void> {
     const cCols = CatalogBranchProjectionTable.cols;
     await tx.execute(
       sqlUpdate(CatalogBranchProjectionTable)
         .set({
-          menuSelectionMode,
+          menuSelectionMode: toDbSelectionMode(params.menuSelectionMode),
         })
-        .withAuditBump(actorId)
-        .whereEq(cCols.branchId, branchId)
+        .withAuditBump(params.actorId)
+        .whereEq(cCols.branchId, params.branchId)
         .whereNull(cCols.deletedAt)
         .compile(),
     );
@@ -325,8 +369,33 @@ export class CatalogSnapshotRepository {
       .whereEq(pCols.branchId, branchId)
       .activeOnly()
       .compile();
-    const branch = await tx.queryOne(projQuery);
-    if (!branch) return null;
+    let branch = await tx.queryOne(projQuery);
+    if (!branch) {
+      const bCols = BrandBranchTable.cols;
+      const bRow = await tx.queryOne(
+        sqlSelect(BrandBranchTable)
+          .select([
+            bCols.id,
+            bCols.brandId,
+            bCols.menuSelectionMode,
+          ])
+          .whereEq(bCols.id, branchId)
+          .activeOnly()
+          .compile(),
+      );
+      if (!bRow) return null;
+      await this.ensureBranchProjection(
+        {
+          branchId: bRow.id,
+          brandId: bRow.brandId,
+          menuSelectionMode: toDomainSelectionMode(bRow.menuSelectionMode),
+          actorId,
+        },
+        tx,
+      );
+      branch = await tx.queryOne(projQuery);
+      if (!branch) return null;
+    }
     const builder = new MenuSnapshotBuilder().setBranchContext({
       brandId: branch.brandId,
       branchId: branch.branchId,
@@ -340,7 +409,7 @@ export class CatalogSnapshotRepository {
       builder,
       brandId: branch.brandId,
       branchId: branch.branchId,
-      menuSelectionMode: branch.menuSelectionMode as MenuSelectionMode,
+      menuSelectionMode: toDomainSelectionMode(branch.menuSelectionMode),
       tx,
     });
     const compiled = builder.build();
@@ -348,7 +417,7 @@ export class CatalogSnapshotRepository {
     return compiled;
   }
 
-  async getPersistedSnapshot(branchId: string): Promise<CompiledMenuSnapshot | null> {
+  async findCompiledSnapshot(branchId: string): Promise<CompiledMenuSnapshot | null> {
     const sCols = MenuSnapshotTable.cols;
     const q = sqlSelect(MenuSnapshotTable)
       .select([

@@ -64,7 +64,7 @@ export class RedisIdempotencyStore implements IdempotencyStorePort {
   }
 }
 
-export function hashRequestPayload(rawBody: string): string {
+function hashRequestPayload(rawBody: string): string {
   try {
     const parsed = JSON.parse(rawBody) as unknown;
     const canonical = JSON.stringify(parsed, Object.keys(parsed as Record<string, unknown>).sort());

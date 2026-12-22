@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 
-export const POS_DEVICE_COOKIE_NAME = 'pos_device_token';
+const POS_DEVICE_COOKIE_NAME = 'pos_device_token';
 const DEVICE_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 
 function isLocalhostHost(rawHost?: string | null): boolean {

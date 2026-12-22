@@ -3,7 +3,7 @@ import type { Context } from 'hono';
 import { describe, expect, it } from 'vitest';
 import type { AppEnv } from '@/container';
 import type { OrderChannel, OrderPaymentMode } from '@/orders/domain/order-events';
-import { OrderController } from '@/orders/services/order-controller';
+import { OrderPosController } from '@/orders/services/order-pos-controller';
 
 function isChannelPaymentAllowed(
   capabilities: Record<string, string[]>,
@@ -50,10 +50,10 @@ describe('orders.branch-capabilities — Channel Payment Capability & Cash Credi
   });
 });
 
-describe('OrderController.listOrders — Active Branch Resolution', () => {
+describe('OrderPosController.listOrders — Active Branch Resolution', () => {
   it('defaults to request.branchId (not brandId) when no query param is supplied', async () => {
     let askedQueryPayload: Record<string, unknown> | undefined;
-    const controller = new OrderController(
+    const controller = new OrderPosController(
       {} as never,
       {
         ask: async (_name: string, payload: Record<string, unknown>) => {
@@ -61,8 +61,6 @@ describe('OrderController.listOrders — Active Branch Resolution', () => {
           return [];
         },
       } as never,
-      {} as never,
-      {} as never,
       {
         requestId: 'req-list-1',
         actorId: 'staff-1',

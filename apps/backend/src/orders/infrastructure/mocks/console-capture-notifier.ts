@@ -15,9 +15,7 @@ export class ConsoleCaptureNotifier implements NotificationPort {
   }
 
   public getCapturedNotifications(): readonly MobileOrderNotification[] {
-    return [
-      ...this.sent,
-    ];
+    return Array.from(this.sent);
   }
 
   public clear(): void {

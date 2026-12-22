@@ -1,23 +1,27 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import {
-  createBrandBranchRoute,
   createBrandByAdminRoute,
   listAdminBrandsRoute,
+  updateBrandStatusByAdminRoute,
+} from '@/brand/services/brand-admin-schemas';
+import {
+  createBrandBranchRoute,
   listBrandBranchesRoute,
+  reviewWhitelistRoute,
+  updateBranchSettingsRoute,
+  updateBranchStatusRoute,
+} from '@/brand/services/brand-pos-schemas';
+import {
   listBrandsRoute,
   registerBrandRoute,
   resolveBranchBySlugRoute,
   resolveBrandByHandleRoute,
-  reviewWhitelistRoute,
-  updateBranchSettingsRoute,
-  updateBranchStatusRoute,
-  updateBrandStatusByAdminRoute,
-} from '@/brand/services/brand-schemas';
+} from '@/brand/services/brand-storefront-schemas';
 import type { AppEnv } from '@/container';
 import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
 
-// Public storefront brand discovery & self-service registration (`/api/brands`)
+// Public storefront discovery and self-service seller registration routes
 export const brandRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
@@ -35,7 +39,7 @@ brandRoutes.openapi(resolveBranchBySlugRoute, (c) =>
   c.var.di.get('brandController').resolveBranchBySlug(c, c.req.valid('param')),
 );
 
-// Authenticated POS / Merchant back-office branch management (`/api/pos/brands`)
+// Tenant-scoped POS branch management routes
 export const posBrandRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
@@ -78,7 +82,7 @@ posBrandRoutes.openapi(reviewWhitelistRoute, (c) =>
   c.var.di.get('brandController').reviewWhitelist(c, c.req.valid('param'), c.req.valid('json')),
 );
 
-// Platform admin brand governance (`/api/admin/brands`)
+// Platform admin brand provisioning and suspension oversight routes
 export const adminBrandRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });

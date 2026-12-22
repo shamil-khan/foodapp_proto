@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { pgPool, redisClient, SYSTEM_ROLE_DEFINITIONS } from '@foodapp/db';
+import { pgPool, redisClient } from '@foodapp/db';
 import Decimal from 'decimal.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rootContainer } from '@/container';
-import { AppLogger } from '@/logger';
+import { buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
+import { withScopedServices } from '../helpers/test-harness';
 
 async function insertStubOrder(
   orderId: string,
@@ -26,11 +26,6 @@ async function insertStubOrder(
 }
 
 describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting & Payout', () => {
-  const brandId = 'a0000000-0000-4000-8000-000000000005';
-  const branchId = 'b0000000-0000-4000-8000-000000000006';
-  const tomStaffId = 'c0000000-0000-4000-8000-000000000007';
-  const biteInOwnerId = 'c0000000-0000-4000-8000-000000000002';
-
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
   });
@@ -40,105 +35,92 @@ describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting &
   });
 
   it('nets online gateway merchant payables against cash commission receivables in GBP', async () => {
-    const scope = rootContainer.createScope({
-      request: {
-        requestId: randomUUID(),
-        actorId: tomStaffId,
-        actorSource: 'POS_STAFF',
-        brandId,
-        branchId,
-        permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
-      },
-      log: new AppLogger('int-b2b-settle'),
-    });
-
-    try {
-      const billingService = scope.get('billingSettlementService');
+    await withScopedServices(buildPosStaffContext(), async (scope) => {
       const onlineOrderId = randomUUID();
       const cashOrderId = randomUUID();
-      await insertStubOrder(onlineOrderId, branchId, '40.00', '48.00', tomStaffId);
-      await insertStubOrder(cashOrderId, branchId, '20.00', '24.00', tomStaffId);
+      await insertStubOrder(
+        onlineOrderId,
+        SEED_IDS.CLIFTON_BRANCH,
+        '40.00',
+        '48.00',
+        SEED_IDS.TOM_STAFF,
+      );
+      await insertStubOrder(
+        cashOrderId,
+        SEED_IDS.CLIFTON_BRANCH,
+        '20.00',
+        '24.00',
+        SEED_IDS.TOM_STAFF,
+      );
 
-      const onlineRec = await billingService.recordOrderFinancials({
+      const onlineRec = await scope.get('commandBus').dispatch('RecordOrderFinancials', {
         orderId: onlineOrderId,
-        branchId,
-        brandId,
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
         paymentMethod: 'ONLINE_GATEWAY',
         subtotal: new Decimal('40.00'),
         vat: new Decimal('8.00'),
         deliveryFee: new Decimal('0.00'),
         loyaltyDiscount: new Decimal('0.00'),
         allowLoyaltyEarn: true,
-        actorId: tomStaffId,
+        actorId: SEED_IDS.TOM_STAFF,
       });
       expect(onlineRec.ok).toBe(true);
 
-      const cashRec = await billingService.recordOrderFinancials({
+      const cashRec = await scope.get('commandBus').dispatch('RecordOrderFinancials', {
         orderId: cashOrderId,
-        branchId,
-        brandId,
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
         paymentMethod: 'CASH',
         subtotal: new Decimal('20.00'),
         vat: new Decimal('4.00'),
         deliveryFee: new Decimal('0.00'),
         loyaltyDiscount: new Decimal('0.00'),
         allowLoyaltyEarn: false,
-        actorId: tomStaffId,
+        actorId: SEED_IDS.TOM_STAFF,
       });
       expect(cashRec.ok).toBe(true);
 
-      const settle = await scope.get('commandBus').dispatch<{
-        ok: boolean;
-        value?: {
-          settlementId: string;
-          netPayout: string;
-        };
-      }>('SettleMerchant', {
-        brandId,
+      const settle = await scope.get('commandBus').dispatch('SettleMerchant', {
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
         markPaidReference: `FPS-${randomUUID().slice(0, 8)}`,
       });
       expect(settle.ok).toBe(true);
-      if (settle.ok && settle.value) {
+      if (settle.ok) {
         expect(settle.value.settlementId).toBeTruthy();
         expect(Number(settle.value.netPayout)).toBeGreaterThan(0);
       }
-    } finally {
-      await scope.dispose();
-    }
+    });
   });
 
   it('handles cash-heavy periods where commission receivable exceeds online payable without negative payout', async () => {
-    const cashOnlyBrandId = 'a0000000-0000-4000-8000-000000000002';
-    const cashOnlyBranchId = 'b0000000-0000-4000-8000-000000000002';
-
-    const scope = rootContainer.createScope({
-      request: {
-        requestId: randomUUID(),
-        actorId: biteInOwnerId,
-        actorSource: 'POS_STAFF',
-        brandId: cashOnlyBrandId,
-        branchId: cashOnlyBranchId,
-        permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
-      },
-      log: new AppLogger('int-b2b-cash-only'),
+    const biteInCtx = buildPosStaffContext({
+      actorId: SEED_IDS.BITEIN_OWNER,
+      brandId: SEED_IDS.BITEIN_BRAND,
+      branchId: SEED_IDS.BITEIN_BRANCH,
     });
 
-    try {
-      const billingService = scope.get('billingSettlementService');
+    await withScopedServices(biteInCtx, async (scope) => {
       const cashOrderId = randomUUID();
-      await insertStubOrder(cashOrderId, cashOnlyBranchId, '50.00', '60.00', biteInOwnerId);
+      await insertStubOrder(
+        cashOrderId,
+        SEED_IDS.BITEIN_BRANCH,
+        '50.00',
+        '60.00',
+        SEED_IDS.BITEIN_OWNER,
+      );
 
-      const cashRec = await billingService.recordOrderFinancials({
+      const cashRec = await scope.get('commandBus').dispatch('RecordOrderFinancials', {
         orderId: cashOrderId,
-        branchId: cashOnlyBranchId,
-        brandId: cashOnlyBrandId,
+        branchId: SEED_IDS.BITEIN_BRANCH,
+        brandId: SEED_IDS.BITEIN_BRAND,
         paymentMethod: 'CASH',
         subtotal: new Decimal('50.00'),
         vat: new Decimal('10.00'),
         deliveryFee: new Decimal('0.00'),
         loyaltyDiscount: new Decimal('0.00'),
         allowLoyaltyEarn: false,
-        actorId: biteInOwnerId,
+        actorId: SEED_IDS.BITEIN_OWNER,
       });
       expect(cashRec.ok).toBe(true);
 
@@ -152,8 +134,6 @@ describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting &
         ],
       );
       expect(ledgerRows.rows.length).toBeGreaterThanOrEqual(2);
-    } finally {
-      await scope.dispose();
-    }
+    });
   });
 });

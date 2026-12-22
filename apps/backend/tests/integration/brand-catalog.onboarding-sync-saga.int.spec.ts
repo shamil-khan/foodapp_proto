@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { ANONYMOUS_ACTOR_ID, pgPool, redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rootContainer } from '@/container';
-import { AppLogger } from '@/logger';
+import { buildRequestContext } from '../helpers/test-fixtures';
+import { withScopedServices } from '../helpers/test-harness';
 
 describe('brand-catalog.onboarding-sync-saga — All-or-Nothing Onboarding Rollback & BranchCatalogSyncSaga', () => {
   beforeAll(async () => {
@@ -14,26 +14,9 @@ describe('brand-catalog.onboarding-sync-saga — All-or-Nothing Onboarding Rollb
   });
 
   it('rolls back all brand, iam, and catalog rows when BrandOnboardingStepFailed fires so handle can be retried', async () => {
-    const scope = rootContainer.createScope({
-      request: {
-        requestId: randomUUID(),
-        actorId: ANONYMOUS_ACTOR_ID,
-        actorSource: 'ANONYMOUS',
-        permissions: [],
-      },
-      log: new AppLogger('int-brand-onboarding-rollback'),
-    });
-
-    try {
+    await withScopedServices(buildRequestContext(), async (scope) => {
       const handle = `rollback-brand-${Date.now()}`;
-      const reg = await scope.get('commandBus').dispatch<{
-        ok: boolean;
-        value?: {
-          brandId: string;
-          branchId: string;
-          ownerStaffId: string;
-        };
-      }>('RegisterBrand', {
+      const reg = await scope.get('commandBus').dispatch('RegisterBrand', {
         brandName: 'Rollback Test Kitchen',
         handle,
         countryCode: 'GB',
@@ -50,11 +33,10 @@ describe('brand-catalog.onboarding-sync-saga — All-or-Nothing Onboarding Rollb
         ownerPassword: 'Password123!',
       });
       expect(reg.ok).toBe(true);
-      if (!reg.ok || !reg.value) return;
+      if (!reg.ok) return;
 
       const { brandId, branchId, ownerStaffId } = reg.value;
 
-      // Simulate downstream failure and verify all-or-nothing hard-delete compensation
       await scope.get('eventBus').publish([
         {
           eventId: randomUUID(),
@@ -96,8 +78,6 @@ describe('brand-catalog.onboarding-sync-saga — All-or-Nothing Onboarding Rollb
       expect(Number(brandCount.rows[0]?.count)).toBe(0);
       expect(Number(staffCount.rows[0]?.count)).toBe(0);
       expect(Number(policyCount.rows[0]?.count)).toBe(0);
-    } finally {
-      await scope.dispose();
-    }
+    });
   });
 });

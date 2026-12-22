@@ -1,10 +1,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ANONYMOUS_ACTOR_ID } from '@foodapp/db';
 import { describe, expect, it } from 'vitest';
-import { BOUNDED_CONTEXTS, rootContainer } from '@/container';
-import { AppLogger } from '@/logger';
+import { BOUNDED_CONTEXTS } from '@/container';
+import { buildRequestContext } from '../helpers/test-fixtures';
+import { withScopedServices } from '../helpers/test-harness';
 
 const srcDir = fileURLToPath(new URL('../../src', import.meta.url));
 const CONTEXT_NAMES = [
@@ -51,9 +51,9 @@ function findForbiddenImports(dir: string, forbiddenContexts: readonly string[])
 
 describe('architecture.context-isolation — Zero Cross-Bounded-Context Imports & Modular DI', () => {
   it('enforces zero cross-context imports inside every bounded context and core/', () => {
-    const violations: string[] = [
-      ...findForbiddenImports(path.join(srcDir, 'core'), CONTEXT_NAMES),
-    ];
+    const violations: string[] = Array.from(
+      findForbiddenImports(path.join(srcDir, 'core'), CONTEXT_NAMES),
+    );
 
     for (const ctx of CONTEXT_NAMES) {
       const forbidden = CONTEXT_NAMES.filter((other) => other !== ctx);
@@ -66,17 +66,7 @@ describe('architecture.context-isolation — Zero Cross-Bounded-Context Imports 
   it('resolves all bounded context controllers and buses from rootContainer', async () => {
     expect(BOUNDED_CONTEXTS).toHaveLength(7);
 
-    const scope = rootContainer.createScope({
-      request: {
-        requestId: 'arch-test-1',
-        actorId: ANONYMOUS_ACTOR_ID,
-        actorSource: 'ANONYMOUS',
-        permissions: [],
-      },
-      log: new AppLogger('arch-test-1'),
-    });
-
-    try {
+    await withScopedServices(buildRequestContext(), async (scope) => {
       expect(scope.get('commandBus')).toBeDefined();
       expect(scope.get('queryBus')).toBeDefined();
       expect(scope.get('iamAuthController')).toBeDefined();
@@ -88,9 +78,8 @@ describe('architecture.context-isolation — Zero Cross-Bounded-Context Imports 
       expect(scope.get('catalogController')).toBeDefined();
       expect(scope.get('loyaltyController')).toBeDefined();
       expect(scope.get('billingController')).toBeDefined();
-      expect(scope.get('orderController')).toBeDefined();
-    } finally {
-      await scope.dispose();
-    }
+      expect(scope.get('orderStorefrontController')).toBeDefined();
+      expect(scope.get('orderPosController')).toBeDefined();
+    });
   });
 });

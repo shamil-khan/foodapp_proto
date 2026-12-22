@@ -1,8 +1,11 @@
-import type { MenuPricingPolicyMode, PriceApprovalStatus } from '@foodapp/db';
+import type { MenuPricingMode } from '@/catalog/domain/catalog-events';
+
+export type PriceApprovalStatus = 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 
 export interface PricingPolicyConfig {
-  readonly menuPricingMode: MenuPricingPolicyMode;
+  readonly menuPricingMode: MenuPricingMode;
   readonly maxDirectPriceDeltaPercent: number;
   readonly allowBranchLocalItems: boolean;
   readonly maxDirectOrderDiscountPercent: number;
@@ -128,9 +131,7 @@ class ThresholdHybridPricingStrategy implements MenuPricingWorkflowStrategy {
   }
 }
 
-export function resolveMenuPricingStrategy(
-  mode: MenuPricingPolicyMode,
-): MenuPricingWorkflowStrategy {
+export function resolveMenuPricingStrategy(mode: MenuPricingMode): MenuPricingWorkflowStrategy {
   switch (mode) {
     case 'CENTRAL_LOCKED':
       return new CentralLockedPricingStrategy();

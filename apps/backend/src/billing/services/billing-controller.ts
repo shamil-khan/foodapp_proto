@@ -1,21 +1,21 @@
 import type { Context } from 'hono';
-import type { BrandBillingSummaryDto } from '@/billing/application/queries';
+import type { RefundOrderCommand } from '@/billing/application/refunds/refund-order-command-handler';
+import type { BrandBillingSummaryDto } from '@/billing/application/settlement/get-brand-billing-query-handler';
+import type { SettleMerchantCommand } from '@/billing/application/settlement/settle-merchant-command-handler';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
-import { DomainError, type Result } from '@/core/domain/result';
+import { DomainError } from '@/core/domain/result';
+import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 
-function mapBillingError(c: Context<AppEnv>, error: DomainError) {
-  const payload = {
-    code: error.code,
-    error: error.message,
-  };
-  if (error.statusCode === 401) return c.json(payload, 401);
-  if (error.statusCode === 403) return c.json(payload, 403);
-  if (error.statusCode === 404) return c.json(payload, 404);
-  if (error.statusCode === 409) return c.json(payload, 409);
-  return c.json(payload, 400);
+export interface GetMerchantBillingHttpQuery {
+  readonly brandId?: string;
 }
 
+export interface SettleMerchantRouteParams {
+  readonly brandId: string;
+}
+
+// Thin HTTP controller for double-entry ledger summaries, refunds, and B2B merchant settlements
 export class BillingController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
@@ -27,67 +27,36 @@ export class BillingController {
     this.request = request;
   }
 
-  async getMerchantBilling(
-    c: Context<AppEnv>,
-    query: {
-      brandId?: string;
-    },
-  ) {
+  async getMerchantBilling(c: Context<AppEnv>, query: GetMerchantBillingHttpQuery) {
     const brandId = query.brandId ?? this.request.brandId ?? '';
     try {
-      const summary = await this.queryBus.ask<BrandBillingSummaryDto>('GetBrandBilling', {
+      const summary: BrandBillingSummaryDto = await this.queryBus.ask('GetBrandBilling', {
         brandId,
       });
-      return c.json(summary as unknown as Record<string, unknown>, 200);
+      return c.json(summary, 200);
     } catch (error) {
-      if (error instanceof DomainError) return mapBillingError(c, error);
+      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
       throw error;
     }
   }
 
-  async refundOrder(
-    c: Context<AppEnv>,
-    body: {
-      orderId: string;
-      amount: string;
-      reason: string;
-    },
-  ) {
-    const res = await this.commandBus.dispatch<
-      Result<
-        {
-          refundReference: string;
-        },
-        DomainError
-      >
-    >('RefundOrder', body);
-    if (!res.ok) return mapBillingError(c, res.error);
+  async refundOrder(c: Context<AppEnv>, body: Omit<RefundOrderCommand, '_resultType'>) {
+    const res = await this.commandBus.dispatch('RefundOrder', body);
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(res.value, 200);
   }
 
   async settleMerchant(
     c: Context<AppEnv>,
-    params: {
-      brandId: string;
-    },
-    body: {
-      applyLoyaltyOffset?: boolean;
-      markPaidReference?: string;
-    },
+    params: SettleMerchantRouteParams,
+    body: Omit<SettleMerchantCommand, '_resultType' | 'brandId'>,
   ) {
-    const res = await this.commandBus.dispatch<
-      Result<
-        {
-          settlementId: string;
-          netPayout: string;
-        },
-        DomainError
-      >
-    >('SettleMerchant', {
+    const res = await this.commandBus.dispatch('SettleMerchant', {
       brandId: params.brandId,
-      ...body,
+      applyLoyaltyOffset: body.applyLoyaltyOffset,
+      markPaidReference: body.markPaidReference,
     });
-    if (!res.ok) return mapBillingError(c, res.error);
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
     return c.json(res.value, 201);
   }
 }

@@ -1,16 +1,9 @@
-import { randomUUID } from 'node:crypto';
-import { CUSTOMER_PERMISSIONS, redisClient, SYSTEM_ROLE_DEFINITIONS } from '@foodapp/db';
+import { redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rootContainer } from '@/container';
-import { AppLogger } from '@/logger';
+import { buildCustomerContext, buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
+import { withScopedServices } from '../helpers/test-harness';
 
 describe('mobile.sse-reconnect — Mobile SSE Stream & Last-Event-ID Replay', () => {
-  const brandId = 'a0000000-0000-4000-8000-000000000005';
-  const branchId = 'b0000000-0000-4000-8000-000000000007';
-  const menuItemId = 'e0000000-0000-4000-8000-000000000006';
-  const customerId = '11111111-1111-4111-8111-111111111111';
-  const tomStaffId = 'c0000000-0000-4000-8000-000000000007';
-
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
   });
@@ -20,50 +13,30 @@ describe('mobile.sse-reconnect — Mobile SSE Stream & Last-Event-ID Replay', ()
   });
 
   it('replays missed status events in strict sequence order when reconnecting with Last-Event-ID', async () => {
-    const customerScope = rootContainer.createScope({
-      request: {
-        requestId: randomUUID(),
-        actorId: customerId,
-        actorSource: 'CUSTOMER',
-        permissions: CUSTOMER_PERMISSIONS,
-      },
-      log: new AppLogger('int-sse-customer'),
-    });
-
-    const branchScope = rootContainer.createScope({
-      request: {
-        requestId: randomUUID(),
-        actorId: tomStaffId,
-        actorSource: 'POS_STAFF',
-        brandId,
-        branchId,
-        permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
-      },
-      log: new AppLogger('int-sse-branch'),
-    });
-
-    try {
-      const checkout = await customerScope.get('commandBus').dispatch<{
-        ok: boolean;
-        value?: {
-          orderId: string;
-        };
-      }>('CheckoutOrder', {
-        branchId,
+    const orderId = await withScopedServices(buildCustomerContext(), async (customerScope) => {
+      const checkout = await customerScope.get('commandBus').dispatch('CheckoutOrder', {
+        branchId: SEED_IDS.EDGBASTON_BRANCH,
         orderSource: 'ONLINE_DELIVERY',
         paymentMethod: 'ONLINE_GATEWAY',
         paymentToken: 'tok_visa_approved',
         items: [
           {
-            menuItemId,
+            menuItemId: SEED_IDS.MARGHERITA_ITEM,
             quantity: 1,
           },
         ],
       });
       expect(checkout.ok).toBe(true);
-      if (!checkout.ok || !checkout.value) return;
+      return checkout.ok ? checkout.value.orderId : '';
+    });
 
-      const orderId = checkout.value.orderId;
+    if (!orderId) return;
+
+    const edgbastonCtx = buildPosStaffContext({
+      branchId: SEED_IDS.EDGBASTON_BRANCH,
+    });
+
+    await withScopedServices(edgbastonCtx, async (branchScope) => {
       const branchBus = branchScope.get('commandBus');
       for (const toStatus of [
         'ACCEPTED',
@@ -71,9 +44,7 @@ describe('mobile.sse-reconnect — Mobile SSE Stream & Last-Event-ID Replay', ()
         'READY_FOR_PICKUP',
         'OUT_FOR_DELIVERY',
       ] as const) {
-        const tr = await branchBus.dispatch<{
-          ok: boolean;
-        }>('TransitionOrderStatus', {
+        const tr = await branchBus.dispatch('TransitionOrderStatus', {
           orderId,
           toStatus,
         });
@@ -81,25 +52,13 @@ describe('mobile.sse-reconnect — Mobile SSE Stream & Last-Event-ID Replay', ()
       }
 
       const queryBus = branchScope.get('queryBus');
-      const allEvents = await queryBus.ask<
-        Array<{
-          eventId: string;
-          version: number;
-          eventType: string;
-        }>
-      >('GetOrderEventsSince', {
+      const allEvents = await queryBus.ask('GetOrderEventsSince', {
         orderId,
         afterVersion: 0,
       });
       expect(allEvents.length).toBeGreaterThanOrEqual(8);
 
-      const missed = await queryBus.ask<
-        Array<{
-          eventId: string;
-          version: number;
-          eventType: string;
-        }>
-      >('GetOrderEventsSince', {
+      const missed = await queryBus.ask('GetOrderEventsSince', {
         orderId,
         afterVersion: 5,
       });
@@ -107,14 +66,11 @@ describe('mobile.sse-reconnect — Mobile SSE Stream & Last-Event-ID Replay', ()
       expect(missed[0]?.version).toBe(6);
 
       const latestVersion = allEvents[allEvents.length - 1]?.version ?? 99;
-      const emptyReplay = await queryBus.ask<unknown[]>('GetOrderEventsSince', {
+      const emptyReplay = await queryBus.ask('GetOrderEventsSince', {
         orderId,
         afterVersion: latestVersion,
       });
       expect(emptyReplay).toHaveLength(0);
-    } finally {
-      await customerScope.dispose();
-      await branchScope.dispose();
-    }
+    });
   });
 });

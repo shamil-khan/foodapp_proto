@@ -38,6 +38,7 @@ export default defineConfig({
         'src/**/*-port.ts',
         // have to removed them
         'src/**/*-schemas.ts',
+        'src/**/*-tokens.ts',
         'src/core/application/scoped-factory.ts',
         'src/core/domain/domain-event.ts',
         'src/core/domain/memento.ts',

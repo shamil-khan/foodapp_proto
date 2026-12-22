@@ -1,15 +1,23 @@
-import type { UnitOfWork } from '@foodapp/db';
 import Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
-import { BillingSettlementEventHandler } from '@/billing/application/billing-event-handler';
-import { BillingSettlementService, RefundOrderHandler } from '@/billing/application/commands';
-import { FinancialLedgerAggregate } from '@/billing/domain/billing-aggregate';
+import { OrderSettlementFinancialsRequestedEventHandler } from '@/billing/application/events/order-settlement-financials-requested-event-handler';
+import { RefundOrderCommandHandler } from '@/billing/application/refunds/refund-order-command-handler';
+import { RecordOrderFinancialsCommandHandler } from '@/billing/application/settlement/record-order-financials-command-handler';
+import { SettleMerchantCommandHandler } from '@/billing/application/settlement/settle-merchant-command-handler';
 import type { BillingSettlementRecordedPayload } from '@/billing/domain/billing-events';
-import { BillingRepository } from '@/billing/infrastructure/billing-repository';
+import { FinancialLedgerAggregate } from '@/billing/domain/financial-ledger-aggregate';
+import { BillingLookupAdapter } from '@/billing/infrastructure/billing-lookup-adapter';
 import { DeterministicMockGateway } from '@/billing/infrastructure/mocks/deterministic-mock-gateway';
+import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import { AuthorizationPolicy } from '@/core/application/authorization';
+import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
 import { InMemoryEventBus } from '@/core/application/event-bus';
 import { money } from '@/core/domain/money';
+import { PgDomainEventCommitter } from '@/core/infrastructure/pg-domain-event-committer';
+import { PgEventStore } from '@/core/infrastructure/pg-event-store';
+import { ReadRepository } from '@/core/infrastructure/read-repository';
+import { createFakeRedis } from '../fakes/fake-redis';
+import { createFakeUnitOfWork } from '../helpers/fake-uow';
 
 describe('billing.double-entry — Balanced Debits/Credits & UK Commission VAT', () => {
   it('maintains SUM(debit) === SUM(credit) for ONLINE_GATEWAY with loyalty discount subsidy', () => {
@@ -88,11 +96,11 @@ describe('billing.double-entry — Balanced Debits/Credits & UK Commission VAT',
   });
 });
 
-describe('RefundOrderHandler — Brand Scope Resolution', () => {
+describe('RefundOrderCommandHandler & SettleMerchantCommandHandler — Brand Scope, Replay & Cumulative Refund Guards', () => {
   it('resolves brandId from BrandBranch when request.brandId is absent', async () => {
-    let recordedBrandId = '';
-    const fakeUow = {
-      queryOne: async (compiled: { text: string }) => {
+    let committedLedgerId = '';
+    const fakeUow = createFakeUnitOfWork({
+      queryOne: async (compiled) => {
         if (compiled.text.includes('"Order"')) {
           return {
             id: 'order-1',
@@ -109,16 +117,14 @@ describe('RefundOrderHandler — Brand Scope Resolution', () => {
         return null;
       },
       queryMany: async () => [],
-      transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> =>
-        work({
-          executeRaw: async () => 1,
-          queryMany: fakeUow.queryMany,
-        }),
-    } as unknown as UnitOfWork;
+    });
 
-    const fakeRepo = {
-      appendJournalLines: async (params: { brandId: string }) => {
-        recordedBrandId = params.brandId;
+    const fakeRehydrator: AggregateRehydrator = {
+      rehydrate: async () => null,
+    };
+    const fakeCommitter: DomainEventCommitter = {
+      commit: async (agg) => {
+        committedLedgerId = agg.id;
       },
     };
 
@@ -132,165 +138,29 @@ describe('RefundOrderHandler — Brand Scope Resolution', () => {
       ],
     };
 
-    const handler = new RefundOrderHandler(
-      fakeUow,
-      fakeRepo as never,
+    const handler = new RefundOrderCommandHandler(
+      fakeRehydrator,
+      fakeCommitter,
+      new BillingLookupAdapter(new ReadRepository(fakeUow)),
       new DeterministicMockGateway(),
+      createFakeRedis() as never,
       new AuthorizationPolicy(req),
       req,
     );
 
     const res = await handler.execute({
-      orderId: 'ord-1',
+      orderId: 'order-1',
       amount: '10.00',
       reason: 'Customer cold food refund',
     });
 
     expect(res.ok).toBe(true);
-    expect(recordedBrandId).toBe('brand-resolved-999');
-  });
-});
-describe('BillingSettlementEventHandler — Atomic ProcessedEvent Claim', () => {
-  it('claims ProcessedEvent inside uow.transaction so a handler failure does not permanently drop retries', async () => {
-    let claimedOutsideTx = false;
-    const bus = new InMemoryEventBus();
-
-    const fakeUow = {
-      queryOne: async () => {
-        claimedOutsideTx = true;
-        return {
-          eventId: 'evt-1',
-        };
-      },
-      transaction: async (work: (tx: unknown) => Promise<unknown>) =>
-        work({
-          queryOne: async () => ({
-            eventId: 'evt-1',
-          }),
-          execute: async () => 1,
-        }),
-    } as unknown as UnitOfWork;
-
-    const fakeService = {
-      recordOrderFinancials: async () => ({
-        ok: true as const,
-        value: [],
-      }),
-    };
-
-    new BillingSettlementEventHandler(fakeUow, () => ({
-      service: fakeService as never,
-      dispose: async () => {},
-    })).register(bus);
-
-    await bus.publish([
-      {
-        eventId: 'evt-1',
-        aggregateId: 'ord-1',
-        aggregateType: 'Order',
-        eventType: 'OrderSettlementFinancialsRequested',
-        version: 1,
-        occurredAt: new Date(),
-        payload: {
-          orderId: 'ord-1',
-          branchId: 'b-1',
-          brandId: 'r-1',
-          paymentMethod: 'CASH',
-          subtotal: '10.00',
-          vat: '2.00',
-          deliveryFee: '0.00',
-          loyaltyDiscount: '0.00',
-          allowLoyaltyEarn: true,
-        },
-        metadata: {
-          actorId: 'sys',
-        },
-      },
-    ]);
-
-    expect(claimedOutsideTx).toBe(false);
-  });
-});
-
-describe('BillingSettlementEventHandler & RefundOrderHandler — Post-Commit & Cumulative Refund Guards', () => {
-  it('publishes BillingSettlementRecorded strictly AFTER outer uow.transaction commits', async () => {
-    const timeline: string[] = [];
-    const bus = new InMemoryEventBus();
-    bus.subscribe('BillingSettlementRecorded', async () => {
-      timeline.push('EVENT_PUBLISHED');
-    });
-
-    const fakeUow = {
-      queryOne: async () => ({
-        platformFeeRate: '15.00',
-      }),
-      queryMany: async () => [],
-      transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> => {
-        timeline.push('TX_BEGIN');
-        const tx = {
-          queryOne: async () => ({
-            eventId: 'evt-post-1',
-          }),
-          queryMany: async () => [],
-          execute: async () => {
-            timeline.push('TX_WRITE');
-            return 1;
-          },
-        };
-        const out = await work(tx);
-        timeline.push('TX_COMMIT');
-        return out;
-      },
-    } as unknown as UnitOfWork;
-
-    const req = {
-      requestId: 'req-1',
-      actorId: 'staff-1',
-      actorSource: 'POS_STAFF' as const,
-      brandId: 'r-1',
-      branchId: 'b-1',
-      permissions: [
-        'ledger:read' as const,
-      ],
-    };
-    const repo = new BillingRepository(fakeUow, req);
-    const service = new BillingSettlementService(fakeUow, repo, bus);
-    new BillingSettlementEventHandler(fakeUow, () => ({
-      service,
-      dispose: async () => {},
-    })).register(bus);
-
-    await bus.publish([
-      {
-        eventId: 'evt-post-1',
-        aggregateId: 'ord-1',
-        aggregateType: 'Order',
-        eventType: 'OrderSettlementFinancialsRequested',
-        version: 1,
-        occurredAt: new Date(),
-        payload: {
-          orderId: 'ord-1',
-          branchId: 'b-1',
-          brandId: 'r-1',
-          paymentMethod: 'ONLINE_GATEWAY',
-          subtotal: '20.00',
-          vat: '4.00',
-          deliveryFee: '0.00',
-          loyaltyDiscount: '0.00',
-          allowLoyaltyEarn: true,
-        },
-        metadata: {
-          actorId: 'sys',
-        },
-      },
-    ]);
-
-    expect(timeline.indexOf('EVENT_PUBLISHED')).toBeGreaterThan(timeline.indexOf('TX_COMMIT'));
+    expect(committedLedgerId).toBe('brand-resolved-999');
   });
 
   it('rejects partial refunds when cumulative refunded amount exceeds order totalAmount', async () => {
-    const fakeUow = {
-      queryOne: async (compiled: { text: string }) => {
+    const fakeUow = createFakeUnitOfWork({
+      queryOne: async (compiled) => {
         if (compiled.text.includes('"Order"')) {
           return {
             id: 'ord-2',
@@ -303,15 +173,20 @@ describe('BillingSettlementEventHandler & RefundOrderHandler — Post-Commit & C
       },
       queryMany: async () => [
         {
+          orderId: 'ord-2',
+          accountCode: 'MERCHANT_PAYABLE',
+          creditAmount: '0.00',
           debitAmount: '15.00',
         },
       ],
-      transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> =>
-        work({
-          executeRaw: async () => 1,
-          queryMany: fakeUow.queryMany,
-        }),
-    } as unknown as UnitOfWork;
+    });
+
+    const fakeRehydrator: AggregateRehydrator = {
+      rehydrate: async () => null,
+    };
+    const fakeCommitter: DomainEventCommitter = {
+      commit: async () => {},
+    };
 
     const req = {
       requestId: 'req-ref-2',
@@ -323,12 +198,13 @@ describe('BillingSettlementEventHandler & RefundOrderHandler — Post-Commit & C
         'orders:settle' as const,
       ],
     };
-    const handler = new RefundOrderHandler(
-      fakeUow,
-      {
-        appendJournalLines: async () => {},
-      } as never,
+
+    const handler = new RefundOrderCommandHandler(
+      fakeRehydrator,
+      fakeCommitter,
+      new BillingLookupAdapter(new ReadRepository(fakeUow)),
       new DeterministicMockGateway(),
+      createFakeRedis() as never,
       new AuthorizationPolicy(req),
       req,
     );
@@ -341,5 +217,149 @@ describe('BillingSettlementEventHandler & RefundOrderHandler — Post-Commit & C
 
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error.code).toBe('INVALID_REFUND');
+  });
+
+  it('does not double-count rehydrated event-store balances with FinancialLedger read-model rows on SettleMerchant', async () => {
+    const fakeUow = createFakeUnitOfWork({
+      queryOne: async (compiled) => {
+        if (compiled.text.includes('"Brand"')) {
+          return {
+            id: 'brand-1',
+            isActiveOverride: true,
+          };
+        }
+        if (compiled.text.includes('"AggregateMemento"')) {
+          return {
+            aggregateId: 'brand-1',
+            aggregateType: 'FinancialLedgerAggregate',
+            version: 1,
+            snapshot: {
+              brandId: 'brand-1',
+              merchantPayable: '20.40',
+              cashCommissionReceivable: '0.00',
+              settledOrderIds: [
+                'ord-1',
+              ],
+              refundedByOrderId: {},
+            },
+            createdAt: new Date(),
+          };
+        }
+        return null;
+      },
+      queryMany: async (compiled) => {
+        if (compiled.text.includes('"FinancialLedger"')) {
+          return [
+            {
+              orderId: 'ord-1',
+              accountCode: 'MERCHANT_PAYABLE',
+              creditAmount: '20.40',
+              debitAmount: '0.00',
+            },
+          ];
+        }
+        return [];
+      },
+    });
+
+    const eventStore = new PgEventStore(fakeUow);
+    const committer: DomainEventCommitter = {
+      commit: async () => {},
+    };
+    const req = {
+      requestId: 'req-settle-1',
+      actorId: 'staff-1',
+      actorSource: 'POS_STAFF' as const,
+      brandId: 'brand-1',
+      branchId: 'branch-1',
+      permissions: [
+        'ledger:read' as const,
+      ],
+    };
+
+    const handler = new SettleMerchantCommandHandler(
+      eventStore,
+      committer,
+      new BillingLookupAdapter(new ReadRepository(fakeUow)),
+      new AuthorizationPolicy(req),
+      req,
+    );
+
+    const res = await handler.execute({
+      brandId: 'brand-1',
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.netPayout).toBe('20.40');
+    }
+  });
+});
+
+describe('OrderSettlementFinancialsRequestedEventHandler — Atomic Claim & Post-Commit Publishing', () => {
+  it('claims consumerScopedEventId idempotently and publishes BillingSettlementRecorded strictly AFTER transaction commits', async () => {
+    const timeline: string[] = [];
+    const bus = new InMemoryEventBus();
+    bus.subscribe('BillingSettlementRecorded', async () => {
+      timeline.push('EVENT_PUBLISHED');
+    });
+    const baseUow = createFakeUnitOfWork({
+      queryOne: async (compiled) => {
+        if (compiled.text.includes('"ProcessedEvent"')) {
+          return {
+            eventId: 'claimed-1',
+          };
+        }
+        if (compiled.text.includes('"Brand"')) {
+          return {
+            platformFeeRate: '15.00',
+          };
+        }
+        return null;
+      },
+      queryMany: async () => [],
+      execute: async () => {
+        timeline.push('TX_WRITE');
+        return 1;
+      },
+    });
+    const uow = Object.assign({}, baseUow, {
+      transaction: async <T>(work: Parameters<typeof baseUow.transaction<T>>[0]): Promise<T> => {
+        timeline.push('TX_BEGIN');
+        const out = await baseUow.transaction(work);
+        timeline.push('TX_COMMIT');
+        return out;
+      },
+    });
+    const eventStore = new PgEventStore(uow);
+    const committer = new PgDomainEventCommitter(uow, eventStore, bus);
+    const cmdHandler = new RecordOrderFinancialsCommandHandler(
+      eventStore,
+      committer,
+      new BillingLookupAdapter(new ReadRepository(uow)),
+    );
+    const handler = new OrderSettlementFinancialsRequestedEventHandler(uow, cmdHandler);
+    await handler.execute({
+      eventId: 'evt-post-1',
+      aggregateId: 'ord-1',
+      aggregateType: 'Order',
+      eventType: 'OrderSettlementFinancialsRequested',
+      version: 1,
+      occurredAt: new Date(),
+      payload: {
+        orderId: 'ord-1',
+        branchId: 'b-1',
+        brandId: 'r-1',
+        paymentMethod: 'ONLINE_GATEWAY',
+        subtotal: '20.00',
+        vat: '4.00',
+        deliveryFee: '0.00',
+        loyaltyDiscount: '0.00',
+        allowLoyaltyEarn: true,
+      },
+      metadata: {
+        actorId: 'sys',
+      },
+    });
+    expect(timeline.indexOf('EVENT_PUBLISHED')).toBeGreaterThan(timeline.indexOf('TX_COMMIT'));
   });
 });

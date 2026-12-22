@@ -39,6 +39,31 @@ export const GetCustomerLoyaltyQuerySchema = z.object({
     }),
 });
 
+export const LoyaltyLedgerEntrySummarySchema = z
+  .object({
+    id: z.string(),
+    orderId: z.string().nullable(),
+    txType: z.string(),
+    sourceType: z.string(),
+    status: z.string(),
+    pointsDelta: z.number(),
+    maturesAt: z.string().nullable(),
+    expiresAt: z.string().nullable(),
+    createdAt: z.string(),
+  })
+  .openapi('LoyaltyLedgerEntrySummary');
+
+export const CustomerLoyaltySummaryResponseSchema = z
+  .object({
+    userId: z.string(),
+    issuerScope: LoyaltyScopeSchema,
+    availablePoints: z.number(),
+    heldPoints: z.number(),
+    pendingMaturationPoints: z.number(),
+    recentEntries: z.array(LoyaltyLedgerEntrySummarySchema),
+  })
+  .openapi('CustomerLoyaltySummaryResponse');
+
 export const UpdateLoyaltyGovernanceBodySchema = z.object({
   issuerScope: LoyaltyScopeSchema,
   brandId: z.uuid().nullable().optional(),
@@ -76,7 +101,7 @@ export const getMyLoyaltyWalletRoute = createRoute({
       description: 'Customer loyalty wallet summary',
       content: {
         'application/json': {
-          schema: z.record(z.string(), z.unknown()),
+          schema: CustomerLoyaltySummaryResponseSchema,
         },
       },
     },
@@ -106,6 +131,14 @@ export const getMyLoyaltyWalletRoute = createRoute({
     },
     404: {
       description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
       content: {
         'application/json': {
           schema: DomainErrorResponseSchema,
@@ -172,6 +205,14 @@ export const updateLoyaltyGovernanceRoute = createRoute({
     },
     404: {
       description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
       content: {
         'application/json': {
           schema: DomainErrorResponseSchema,
@@ -246,6 +287,14 @@ export const auditLoyaltyEntryRoute = createRoute({
     },
     404: {
       description: 'Entry not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
       content: {
         'application/json': {
           schema: DomainErrorResponseSchema,

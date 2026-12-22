@@ -45,9 +45,7 @@ export class KdsTicketVisitor implements OrderVisitor<KdsTicketOutput> {
         itemName: item.itemName,
         qty: item.quantity,
         mods: item.modifiers.map((m) => m.name),
-        allergens: [
-          ...item.allergenFlags,
-        ],
+        allergens: Array.from(item.allergenFlags),
       });
     }
 

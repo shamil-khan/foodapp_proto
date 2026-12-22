@@ -1,16 +1,26 @@
-import type { UnitOfWork } from '@foodapp/db';
 import { describe, expect, it } from 'vitest';
+import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import { AuthorizationPolicy } from '@/core/application/authorization';
+import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
-import { UpdateLoyaltyGovernanceHandler } from '@/loyalty/application/commands';
-import { GetCustomerLoyaltyHandler } from '@/loyalty/application/queries';
+import { AuditLoyaltyEntryCommandHandler } from '@/loyalty/application/governance/audit-loyalty-entry-command-handler';
+import { UpdateLoyaltyGovernanceCommandHandler } from '@/loyalty/application/governance/update-loyalty-governance-command-handler';
+import { GetCustomerLoyaltyQueryHandler } from '@/loyalty/application/wallet/get-customer-loyalty-query-handler';
 import { LoyaltyWalletAggregate } from '@/loyalty/domain/loyalty-aggregate';
+import type { LoyaltyProgramAggregate } from '@/loyalty/domain/loyalty-program-aggregate';
+import { resolveWalletStreamId } from '@/loyalty/infrastructure/loyalty-lookup-adapter';
+import {
+  buildCustomerContext,
+  buildPlatformAdminContext,
+  buildPosStaffContext,
+  SEED_IDS,
+} from '../helpers/test-fixtures';
 
 describe('loyalty.maturation-governance — Maturation Window, Holds & Clawback Governance', () => {
   it('enforces pending maturation, checkout holds/releases, and post-spend clawback negative balances', () => {
     const wallet = LoyaltyWalletAggregate.fromSnapshot('wallet-gov-1', {
       holderType: 'CUSTOMER',
-      holderId: 'cust-1',
+      holderId: SEED_IDS.CUSTOMER_ALICE,
       issuerScope: 'PLATFORM',
       issuerBrandId: null,
       availablePoints: 200,
@@ -42,7 +52,7 @@ describe('loyalty.maturation-governance — Maturation Window, Holds & Clawback 
         allowLoyaltyRedeem: true,
       },
       {
-        actorId: 'cust-1',
+        actorId: SEED_IDS.CUSTOMER_ALICE,
       },
     );
     expect(hold.ok).toBe(true);
@@ -70,66 +80,71 @@ describe('loyalty.maturation-governance — Maturation Window, Holds & Clawback 
         allowLoyaltyRedeem: true,
       },
       {
-        actorId: 'cust-1',
+        actorId: SEED_IDS.CUSTOMER_ALICE,
       },
     );
     expect(blockedHold.ok).toBe(false);
   });
 });
 
-describe('UpdateLoyaltyGovernanceHandler — Merchant Tenant Isolation', () => {
-  it('scopes MERCHANT governance updates strictly to the target brandId', async () => {
-    const executedQueries: Array<{
-      text: string;
-      params: unknown[];
-    }> = [];
-    const fakeUow = {
-      execute: async (compiled: { text: string; params: unknown[] }) => {
-        executedQueries.push({
-          text: compiled.text,
-          params: compiled.params,
-        });
-        return 1;
+describe('UpdateLoyaltyGovernanceCommandHandler — Merchant Tenant Isolation', () => {
+  it('instantiates LoyaltyProgramAggregate via domain factory and commits via DomainEventCommitter', async () => {
+    let savedProgram: LoyaltyProgramAggregate | null = null;
+    const fakeRehydrator: AggregateRehydrator = {
+      rehydrate: async () => null,
+    };
+    const fakeCommitter: DomainEventCommitter = {
+      commit: async (agg) => {
+        savedProgram = agg as unknown as LoyaltyProgramAggregate;
       },
-    } as unknown as UnitOfWork;
+    };
+    const fakeLookup = {
+      getProgramPolicy: async () => ({
+        id: 'default-policy',
+        issuerScope: 'MERCHANT' as const,
+        brandId: SEED_IDS.ZARAS_BRAND,
+        status: 'ACTIVE' as const,
+        maturationDays: 14,
+        expiryDays: 365,
+        freezeExpiry: false,
+      }),
+    };
 
-    const targetBrandId = 'a0000000-0000-4000-8000-000000000001';
-    const authz = new AuthorizationPolicy({
-      requestId: 'req-gov-1',
-      actorId: 'staff-1',
-      actorSource: 'POS_STAFF',
-      brandId: targetBrandId,
-      branchId: 'b0000000-0000-4000-8000-000000000001',
+    const req = buildPosStaffContext({
+      brandId: SEED_IDS.ZARAS_BRAND,
+      branchId: SEED_IDS.ZARAS_BRANCH,
       permissions: [
         'pricing:policy:manage',
       ],
     });
-
-    const handler = new UpdateLoyaltyGovernanceHandler(fakeUow, authz, {
-      requestId: 'req-gov-1',
-      actorId: 'staff-1',
-      actorSource: 'POS_STAFF',
-      brandId: targetBrandId,
-      branchId: 'b0000000-0000-4000-8000-000000000001',
-      permissions: [
-        'pricing:policy:manage',
-      ],
-    });
+    const authz = new AuthorizationPolicy(req);
+    const handler = new UpdateLoyaltyGovernanceCommandHandler(
+      fakeRehydrator,
+      fakeCommitter,
+      fakeLookup as never,
+      authz,
+      req,
+    );
 
     const res = await handler.execute({
       issuerScope: 'MERCHANT',
-      brandId: targetBrandId,
+      brandId: SEED_IDS.ZARAS_BRAND,
       status: 'PAUSED_REDEEM',
       statusReason: 'Seasonal maintenance',
     });
 
     expect(res.ok).toBe(true);
-    expect(executedQueries[0]?.text).toContain('"brandId" =');
-    expect(executedQueries[0]?.params).toContain(targetBrandId);
+    expect(savedProgram).not.toBeNull();
+    expect((savedProgram as unknown as LoyaltyProgramAggregate).snapshot.brandId).toBe(
+      SEED_IDS.ZARAS_BRAND,
+    );
+    expect((savedProgram as unknown as LoyaltyProgramAggregate).snapshot.status).toBe(
+      'PAUSED_REDEEM',
+    );
   });
 });
 
-describe('GetCustomerLoyaltyHandler — Merchant Scope Isolation', () => {
+describe('GetCustomerLoyaltyQueryHandler — Merchant Scope Isolation', () => {
   it('filters recentEntries by issuerBrandId when querying MERCHANT scope', async () => {
     let capturedSql = '';
     const fakeReadRepo = {
@@ -139,34 +154,95 @@ describe('GetCustomerLoyaltyHandler — Merchant Scope Isolation', () => {
       },
     } as unknown as ReadRepository;
 
-    const fakeRepo = {
+    const fakeLookup = {
       loadWalletState: async () => ({
         holderType: 'CUSTOMER' as const,
-        holderId: 'cust-1',
+        holderId: SEED_IDS.CUSTOMER_ALICE,
         issuerScope: 'MERCHANT' as const,
-        issuerBrandId: 'brand-A',
+        issuerBrandId: SEED_IDS.ZARAS_BRAND,
         availablePoints: 50,
         heldPoints: 0,
         pendingMaturationPoints: 0,
       }),
     };
 
-    const authz = new AuthorizationPolicy({
-      requestId: 'req-loy-1',
-      actorId: 'cust-1',
-      actorSource: 'CUSTOMER',
-      permissions: [
-        'loyalty:read',
-      ],
-    });
+    const authz = new AuthorizationPolicy(buildCustomerContext());
 
-    const handler = new GetCustomerLoyaltyHandler(fakeReadRepo, fakeRepo as never, authz);
+    const handler = new GetCustomerLoyaltyQueryHandler(fakeReadRepo, fakeLookup as never, authz);
     await handler.execute({
-      userId: 'cust-1',
+      userId: SEED_IDS.CUSTOMER_ALICE,
       issuerScope: 'MERCHANT',
-      brandId: 'brand-A',
+      brandId: SEED_IDS.ZARAS_BRAND,
     });
 
     expect(capturedSql).toContain('"issuerBrandId" =');
+  });
+});
+
+describe('AuditLoyaltyEntryCommandHandler — Stream ID Parity on Revocation', () => {
+  it('rehydrates and commits PointsRevoked on the canonical wallet stream ID', async () => {
+    let rehydratedStreamId = '';
+    let committedStreamId = '';
+
+    const fakeRehydrator: AggregateRehydrator = {
+      rehydrate: async (streamId) => {
+        rehydratedStreamId = streamId;
+        return null;
+      },
+    };
+    const fakeCommitter: DomainEventCommitter = {
+      commit: async (agg) => {
+        committedStreamId = agg.id;
+      },
+    };
+    const fakeLookup = {
+      findAuditEntryWithWalletState: async () => ({
+        entry: {
+          id: 'entry-revoke-1',
+          userId: SEED_IDS.CUSTOMER_ALICE,
+          holderType: 'CUSTOMER' as const,
+          holderId: SEED_IDS.CUSTOMER_ALICE,
+          orderId: 'ord-1',
+          issuerScope: 'PLATFORM' as const,
+          issuerBrandId: null,
+          pointsDelta: 100,
+        },
+        walletState: {
+          holderType: 'CUSTOMER' as const,
+          holderId: SEED_IDS.CUSTOMER_ALICE,
+          issuerScope: 'PLATFORM' as const,
+          issuerBrandId: null,
+          availablePoints: 100,
+          heldPoints: 0,
+          pendingMaturationPoints: 0,
+        },
+      }),
+    };
+
+    const req = buildPlatformAdminContext();
+    const handler = new AuditLoyaltyEntryCommandHandler(
+      fakeRehydrator,
+      fakeCommitter,
+      fakeLookup as never,
+      new AuthorizationPolicy(req),
+      req,
+    );
+
+    const res = await handler.execute({
+      entryId: 'entry-revoke-1',
+      action: 'REVOKE',
+      reason: 'Confirmed chargeback fraud',
+    });
+
+    const expectedStreamId = resolveWalletStreamId({
+      holderType: 'CUSTOMER',
+      holderId: SEED_IDS.CUSTOMER_ALICE,
+      issuerScope: 'PLATFORM',
+      issuerBrandId: null,
+    });
+
+    expect(res.ok).toBe(true);
+    expect(rehydratedStreamId).toBe(expectedStreamId);
+    expect(committedStreamId).toBe(expectedStreamId);
   });
 });

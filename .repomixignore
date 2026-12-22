@@ -1,0 +1,42 @@
+# Add patterns to ignore here, one per line
+# Example:
+# *.log
+# tmp/
+# Directories
+node_modules/**
+dist/**
+build/**
+.next/**
+coverage/**
+ios/**
+android/**
+generated/**
+logs/**
+.vscode/**
+.turbo/**
+.git/**
+.wrangler/**
+ai-dist/**
+
+# Lockfiles, build caches & docs
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+bun.lock
+bun.lockb
+tsconfig.tsbuildinfo
+ai-context.txt
+**/README.md
+**/readme.md
+
+# Generated & minified files
+**/*.d.ts
+**/*.map
+**/*.min.js
+**/*.generated.ts
+**/routeTree.gen.ts
+
+# Secrets
+.env
+.env.*
+!.env.example

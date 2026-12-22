@@ -1,44 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '@/app';
+import { loginPosStaff } from '../helpers/api-client';
+import { SEED_IDS } from '../helpers/test-fixtures';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
-const app = createApp();
-
-async function loginPos(credentials: {
-  brandHandle: string;
-  email: string;
-  password: string;
-  branchId?: string;
-}): Promise<string> {
-  const res = await app.request('/api/pos/auth/login', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(credentials),
-  });
-  const body = (await res.json()) as {
-    token?: string;
-  };
-  return body.token ?? '';
-}
+const client = createInProcessHttpClient();
 
 describe('http.controllers-routes — In-Process Controller, Middleware & Catalog/IAM/Billing/Loyalty Coverage', () => {
-  const cliftonBranchId = 'b0000000-0000-4000-8000-000000000006';
-  const edgbastonBranchId = 'b0000000-0000-4000-8000-000000000007';
-  const menuItemId = 'e0000000-0000-4000-8000-000000000006';
-  const tomStaffId = 'c0000000-0000-4000-8000-000000000007';
   let ownerToken = '';
 
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
-    ownerToken = await loginPos({
-      brandHandle: 'pizza-hut',
-      email: 'tom@pizza-hut.com',
-      password: 'Password123!',
-      branchId: cliftonBranchId,
-    });
+    ownerToken = await loginPosStaff(client);
   });
 
   afterAll(async () => {
@@ -46,67 +20,45 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
   });
 
   it('exercises BrandController, CatalogController & PreviewOrderController in-process', async () => {
-    const health = await app.request('/api/health');
-    expect(health.status).toBe(200);
-
-    const brands = await app.request('/api/brands?search=Pizza');
-    expect(brands.status).toBe(200);
-
-    const pizzaHut = await app.request('/api/brands/pizza-hut');
-    expect(pizzaHut.status).toBe(200);
-
-    const cliftonSlug = await app.request('/api/brands/pizza-hut/bristol/clifton');
-    expect(cliftonSlug.status).toBe(200);
-
-    const missingSlug = await app.request('/api/brands/pizza-hut/bristol/missing-slug');
-    expect(missingSlug.status).toBe(404);
-
-    const menu = await app.request(`/api/catalog/branches/${cliftonBranchId}/menu`);
-    expect(menu.status).toBe(200);
-
-    const taggedMenu = await app.request(
-      `/api/catalog/branches/${cliftonBranchId}/menu?tag=cheese`,
+    expect((await client.get('/api/health')).status).toBe(200);
+    expect((await client.get('/api/brands?search=Pizza')).status).toBe(200);
+    expect((await client.get('/api/brands/pizza-hut')).status).toBe(200);
+    expect((await client.get('/api/brands/pizza-hut/bristol/clifton')).status).toBe(200);
+    expect((await client.get('/api/brands/pizza-hut/bristol/missing-slug')).status).toBe(404);
+    expect((await client.get(`/api/catalog/branches/${SEED_IDS.CLIFTON_BRANCH}/menu`)).status).toBe(
+      200,
     );
-    expect(taggedMenu.status).toBe(200);
+    expect(
+      (await client.get(`/api/catalog/branches/${SEED_IDS.CLIFTON_BRANCH}/menu?tag=cheese`)).status,
+    ).toBe(200);
 
-    const preview = await app.request('/api/orders/preview', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        branchId: cliftonBranchId,
-        orderSource: 'ONLINE_DELIVERY',
-        items: [
-          {
-            menuItemId,
-            quantity: 1,
-          },
-        ],
-      }),
+    const preview = await client.post('/api/orders/preview', {
+      branchId: SEED_IDS.CLIFTON_BRANCH,
+      orderSource: 'ONLINE_DELIVERY',
+      items: [
+        {
+          menuItemId: SEED_IDS.MARGHERITA_ITEM,
+          quantity: 1,
+        },
+      ],
     });
     expect(preview.status).toBe(200);
 
-    const settings = await app.request(`/api/pos/brands/branches/${cliftonBranchId}/settings`, {
-      method: 'PATCH',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const settings = await client.patch(
+      `/api/pos/brands/branches/${SEED_IDS.CLIFTON_BRANCH}/settings`,
+      {
         supportsTakeaway: true,
-        menuSelectionMode: 'ALL_BRAND_ITEMS',
-      }),
-    });
+        menuSelectionMode: 'OPT_OUT_DEFAULT',
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(settings.status).toBe(200);
 
-    const policy = await app.request('/api/pos/catalog/pricing-policy', {
-      method: 'PUT',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const policy = await client.put(
+      '/api/pos/catalog/pricing-policy',
+      {
         menuPricingMode: 'THRESHOLD_HYBRID',
         maxDirectPriceDeltaPercent: 10,
         allowBranchLocalItems: true,
@@ -114,231 +66,228 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
         allowFullCompWaiveOff: false,
         requireReasonForCompOrDiscount: true,
         maxDirectRefundAmount: 25,
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(policy.status).toBe(200);
 
-    const override = await app.request(
-      `/api/pos/catalog/branches/${cliftonBranchId}/menu/${menuItemId}`,
+    const override = await client.put(
+      `/api/pos/catalog/branches/${SEED_IDS.CLIFTON_BRANCH}/menu/${SEED_IDS.MARGHERITA_ITEM}`,
       {
-        method: 'PUT',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${ownerToken}`,
-        },
-        body: JSON.stringify({
-          isIncluded: true,
-          isAvailable: true,
-          proposedPrice: 16.49,
-        }),
+        isIncluded: true,
+        isAvailable: true,
+        proposedPrice: 16.49,
+      },
+      {
+        token: ownerToken,
       },
     );
     expect(override.status).toBe(200);
   });
 
   it('exercises IamController, SupportController, OrderController, BillingController & LoyaltyController in-process', async () => {
-    const me = await app.request('/api/me', {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    expect(me.status).toBe(200);
+    expect(
+      (
+        await client.get('/api/me', {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await client.get('/api/pos/roles/rights', {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await client.get('/api/pos/roles', {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
 
-    const rights = await app.request('/api/pos/roles/rights', {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
+    const switched = await client.post(
+      '/api/pos/auth/switch-branch',
+      {
+        targetBranchId: SEED_IDS.EDGBASTON_BRANCH,
       },
-    });
-    expect(rights.status).toBe(200);
-
-    const roles = await app.request('/api/pos/roles', {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
+      {
+        token: ownerToken,
       },
-    });
-    expect(roles.status).toBe(200);
-
-    const switched = await app.request('/api/pos/auth/switch-branch', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
-        targetBranchId: edgbastonBranchId,
-      }),
-    });
+    );
     expect(switched.status).toBe(200);
 
-    const createdRole = await app.request('/api/pos/roles', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const createdRole = await client.post<{
+      roleId: string;
+    }>(
+      '/api/pos/roles',
+      {
         name: `COV_ROLE_${randomUUID().slice(0, 6)}`,
         permissions: [
           'orders:read',
           'orders:place',
         ],
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(createdRole.status).toBe(201);
-    const roleBody = (await createdRole.json()) as {
-      roleId: string;
-    };
+    const { roleId } = createdRole.body;
 
-    const updatedRole = await app.request(`/api/pos/roles/${roleBody.roleId}`, {
-      method: 'PATCH',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
-        permissions: [
-          'orders:read',
-        ],
-      }),
-    });
-    expect(updatedRole.status).toBe(200);
+    expect(
+      (
+        await client.patch(
+          `/api/pos/roles/${roleId}`,
+          {
+            permissions: [
+              'orders:read',
+            ],
+          },
+          {
+            token: ownerToken,
+          },
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await client.delete(`/api/pos/roles/${roleId}`, {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
 
-    const deletedRole = await app.request(`/api/pos/roles/${roleBody.roleId}`, {
-      method: 'DELETE',
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    expect(deletedRole.status).toBe(200);
-
-    const ticketsList = await app.request('/api/pos/support-tickets', {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    expect(ticketsList.status).toBe(200);
-
-    const createdTicket = await app.request('/api/pos/support-tickets', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    expect(
+      (
+        await client.get('/api/pos/support-tickets', {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
+    const createdTicket = await client.post<{
+      ticketId: string;
+    }>(
+      '/api/pos/support-tickets',
+      {
         scopePermission: 'platform:support:catalog-override',
         reason: 'In-process controller coverage test ticket',
         expiresInHours: 2,
-      }),
-    });
-    expect(createdTicket.status).toBe(201);
-    const ticketBody = (await createdTicket.json()) as {
-      ticketId: string;
-    };
-    const revokedTicket = await app.request(
-      `/api/pos/support-tickets/${ticketBody.ticketId}/revoke`,
+      },
       {
-        method: 'PATCH',
-        headers: {
-          authorization: `Bearer ${ownerToken}`,
-        },
+        token: ownerToken,
       },
     );
-    expect(revokedTicket.status).toBe(200);
+    expect(createdTicket.status).toBe(201);
+    expect(
+      (
+        await client.patch(
+          `/api/pos/support-tickets/${createdTicket.body.ticketId}/revoke`,
+          undefined,
+          {
+            token: ownerToken,
+          },
+        )
+      ).status,
+    ).toBe(200);
 
-    const placed = await app.request('/api/pos/orders', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const placed = await client.post<{
+      orderId: string;
+    }>(
+      '/api/pos/orders',
+      {
         orderSource: 'DINE_IN',
         items: [
           {
-            menuItemId,
+            menuItemId: SEED_IDS.MARGHERITA_ITEM,
             quantity: 1,
           },
         ],
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(placed.status).toBe(201);
-    const orderBody = (await placed.json()) as {
-      orderId: string;
-    };
+    const { orderId } = placed.body;
 
-    const orderList = await app.request('/api/pos/orders', {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    expect(orderList.status).toBe(200);
+    expect(
+      (
+        await client.get('/api/pos/orders', {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await client.get(`/api/orders/${orderId}`, {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await client.post(
+          `/api/pos/orders/${orderId}/settle`,
+          {
+            paymentMethod: 'CARD_TERMINAL',
+            tipAmount: 1.0,
+          },
+          {
+            token: ownerToken,
+          },
+        )
+      ).status,
+    ).toBe(200);
 
-    const orderDetail = await app.request(`/api/orders/${orderBody.orderId}`, {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    expect(orderDetail.status).toBe(200);
+    expect(
+      (
+        await client.get('/api/billing/merchant', {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await client.post(
+          '/api/billing/refunds',
+          {
+            orderId,
+            amount: '5.00',
+            reason: 'Partial goodwill refund',
+          },
+          {
+            token: ownerToken,
+          },
+        )
+      ).status,
+    ).toBe(200);
 
-    const settled = await app.request(`/api/pos/orders/${orderBody.orderId}/settle`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
-        paymentMethod: 'CARD_TERMINAL',
-        tipAmount: 1.0,
-      }),
-    });
-    expect(settled.status).toBe(200);
-
-    const billing = await app.request('/api/billing/merchant', {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    expect(billing.status).toBe(200);
-
-    const refund = await app.request('/api/billing/refunds', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
-        orderId: orderBody.orderId,
-        amount: '5.00',
-        reason: 'Partial goodwill refund',
-      }),
-    });
-    expect(refund.status).toBe(200);
-
-    const gov = await app.request('/api/loyalty/governance', {
-      method: 'PATCH',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
-        issuerScope: 'MERCHANT',
-        status: 'ACTIVE',
-        statusReason: 'In-process controller coverage verification',
-      }),
-    });
-    expect(gov.status).toBe(200);
-
-    expect(tomStaffId).toBeTruthy();
+    expect(
+      (
+        await client.patch(
+          '/api/loyalty/governance',
+          {
+            issuerScope: 'MERCHANT',
+            status: 'ACTIVE',
+            statusReason: 'In-process controller coverage verification',
+          },
+          {
+            token: ownerToken,
+          },
+        )
+      ).status,
+    ).toBe(200);
   });
 
   it('exercises POS offline sync, staff branch-access, merchant settle & logout routes in-process', async () => {
-    const syncRes = await app.request('/api/pos/orders/sync', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
+    const syncRes = await client.post(
+      '/api/pos/orders/sync',
+      {
         orders: [
           {
             clientOrderId: `pos-cov-${randomUUID()}`,
@@ -349,53 +298,48 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
             paymentMethod: 'CASH',
             items: [
               {
-                menuItemId,
+                menuItemId: SEED_IDS.MARGHERITA_ITEM,
                 quantity: 1,
               },
             ],
           },
         ],
-      }),
-    });
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(syncRes.status).toBe(200);
 
-    const rolesRes = await app.request('/api/pos/roles', {
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    const rolesData = (await rolesRes.json()) as {
+    const rolesRes = await client.get<{
       roles: Array<{
         id: string;
         name: string;
       }>;
-    };
-    const ownerRoleId = rolesData.roles.find((r) => r.name === 'BRAND_OWNER')?.id ?? '';
-
-    const assign = await app.request(`/api/pos/staff/${tomStaffId}/branch-access`, {
-      method: 'PATCH',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${ownerToken}`,
-      },
-      body: JSON.stringify({
-        branchId: cliftonBranchId,
-        roleId: ownerRoleId,
-      }),
+    }>('/api/pos/roles', {
+      token: ownerToken,
     });
+    const ownerRoleId = rolesRes.body.roles.find((r) => r.name === 'BRAND_OWNER')?.id ?? '';
+
+    const assign = await client.patch(
+      `/api/pos/staff/${SEED_IDS.TOM_STAFF}/branch-access`,
+      {
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        roleId: ownerRoleId,
+      },
+      {
+        token: ownerToken,
+      },
+    );
     expect(assign.status).toBe(200);
 
-    const settleB2b = await app.request(
-      '/api/billing/merchants/a0000000-0000-4000-8000-000000000005/settle',
+    const settleB2b = await client.post(
+      `/api/billing/merchants/${SEED_IDS.PIZZA_HUT_BRAND}/settle`,
       {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${ownerToken}`,
-        },
-        body: JSON.stringify({
-          markPaidReference: `FPS-COV-${randomUUID().slice(0, 6)}`,
-        }),
+        markPaidReference: `FPS-COV-${randomUUID().slice(0, 6)}`,
+      },
+      {
+        token: ownerToken,
       },
     );
     expect([
@@ -403,12 +347,12 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
       409,
     ]).toContain(settleB2b.status);
 
-    const logout = await app.request('/api/pos/auth/logout', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${ownerToken}`,
-      },
-    });
-    expect(logout.status).toBe(200);
+    expect(
+      (
+        await client.post('/api/pos/auth/logout', undefined, {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
   });
 });

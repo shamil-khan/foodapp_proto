@@ -1,9 +1,11 @@
+// UI & RBAC grouping categories for tenant-scoped permissions
 export type PermissionDomainGroup =
   | 'BRAND_BRANCH'
   | 'CATALOG_PRICING'
   | 'POS_ORDERS'
   | 'LEDGER_TEAM';
 
+// Metadata describing a single assignable tenant permission
 export interface PermissionDefinition {
   readonly group: PermissionDomainGroup;
   readonly label: string;
@@ -15,6 +17,7 @@ export interface PermissionDefinition {
  * Add or update any system right here—TypeScript union types, TENANT_PERMISSIONS,
  * TENANT_PERMISSION_CATALOG, and Zod enums derive automatically from this object.
  */
+// Canonical registry of all 19 tenant-scoped permissions for restaurant brands and branches
 export const TENANT_PERMISSION_REGISTRY = {
   'brand:branches:create': {
     group: 'BRAND_BRANCH',
@@ -41,9 +44,9 @@ export const TENANT_PERMISSION_REGISTRY = {
     label: 'Manage Takeaway Whitelist',
     description: 'Approve or revoke customer walk-in takeaway requests for home kitchens',
   },
-  'catalog:items:manage': {
+  'catalog:menu:manage': {
     group: 'CATALOG_PRICING',
-    label: 'Manage Catalog Items',
+    label: 'Manage Menu & Items',
     description:
       'Create/edit brand or branch-local items, ingredient tags, and branch availability',
   },
@@ -126,13 +129,20 @@ export interface TenantPermissionCatalogEntry extends PermissionDefinition {
   readonly key: TenantPermission;
 }
 
+// Ordered list of tenant permission definitions with explicit property mapping
 export const TENANT_PERMISSION_CATALOG: readonly TenantPermissionCatalogEntry[] = (
   Object.keys(TENANT_PERMISSION_REGISTRY) as TenantPermission[]
-).map((key) => ({
-  key,
-  ...TENANT_PERMISSION_REGISTRY[key],
-}));
+).map((key) => {
+  const def = TENANT_PERMISSION_REGISTRY[key];
+  return {
+    key,
+    group: def.group,
+    label: def.label,
+    description: def.description,
+  };
+});
 
+// Permissions granted exclusively to authenticated storefront CUSTOMER actors
 export const CUSTOMER_PERMISSIONS = [
   'storefront:orders:place',
   'storefront:orders:read',
@@ -140,6 +150,7 @@ export const CUSTOMER_PERMISSIONS = [
   'loyalty:redeem',
 ] as const;
 
+// Time-bound JIT support elevation scopes granted via brand-approved SupportTickets
 export const PLATFORM_SUPPORT_SCOPES = [
   'platform:support:branch-override',
   'platform:support:catalog-override',
@@ -147,11 +158,15 @@ export const PLATFORM_SUPPORT_SCOPES = [
   'platform:support:loyalty-governance',
 ] as const;
 
+// Permissions granted exclusively to PLATFORM_ADMIN staff
 export const PLATFORM_ADMIN_PERMISSIONS = [
   'platform:brands:manage',
   'platform:loyalty:audit',
   'platform:devices:provision',
-  ...PLATFORM_SUPPORT_SCOPES,
+  'platform:support:branch-override',
+  'platform:support:catalog-override',
+  'platform:support:billing-settle',
+  'platform:support:loyalty-governance',
 ] as const;
 
 export type CustomerPermission = (typeof CUSTOMER_PERMISSIONS)[number];
@@ -160,6 +175,7 @@ export type PlatformSupportScope = (typeof PLATFORM_SUPPORT_SCOPES)[number];
 
 export type PlatformAdminPermission = (typeof PLATFORM_ADMIN_PERMISSIONS)[number];
 
+// Union of all actor-isolated permissions across tenant, customer, and platform domains
 export type Permission = TenantPermission | CustomerPermission | PlatformAdminPermission;
 
 export interface SystemRoleDefinition {
@@ -172,18 +188,15 @@ export interface SystemRoleDefinition {
  * All roles defined here are seeded with `isSystemRole = true` (immutable via API).
  * Add or adjust predefined roles here without touching bootstrap or PBAC handlers.
  */
+// Predefined system roles seeded for simple single-site and multi-branch enterprise brands
 export const SYSTEM_ROLE_DEFINITIONS = {
   OWNER: {
     description: 'Full brand and single-location ownership with all rights',
-    permissions: [
-      ...TENANT_PERMISSIONS,
-    ],
+    permissions: Array.from(TENANT_PERMISSIONS),
   },
   BRAND_OWNER: {
     description: 'Multi-branch brand owner with unrestricted brand & branch governance',
-    permissions: [
-      ...TENANT_PERMISSIONS,
-    ],
+    permissions: Array.from(TENANT_PERMISSIONS),
   },
   OPERATIONAL_MANAGER: {
     description: 'Regional/multi-branch operational manager across assigned branches',
@@ -193,7 +206,7 @@ export const SYSTEM_ROLE_DEFINITIONS = {
       'branch:settings:manage',
       'branch:status:manage',
       'branch:whitelist:manage',
-      'catalog:items:manage',
+      'catalog:menu:manage',
       'catalog:price:update',
       'catalog:price:approve',
       'orders:read',
@@ -214,7 +227,7 @@ export const SYSTEM_ROLE_DEFINITIONS = {
       'branch:settings:manage',
       'branch:status:manage',
       'branch:whitelist:manage',
-      'catalog:items:manage',
+      'catalog:menu:manage',
       'catalog:price:update',
       'orders:read',
       'orders:place',
@@ -264,6 +277,7 @@ export const SYSTEM_ROLE_DEFINITIONS = {
 
 export type SystemRoleName = keyof typeof SYSTEM_ROLE_DEFINITIONS;
 
+// Flat lookup map of role name to allowed TenantPermission array
 export const SYSTEM_ROLE_PERMISSIONS: Record<SystemRoleName, readonly TenantPermission[]> =
   Object.fromEntries(
     (Object.keys(SYSTEM_ROLE_DEFINITIONS) as SystemRoleName[]).map((roleName) => [

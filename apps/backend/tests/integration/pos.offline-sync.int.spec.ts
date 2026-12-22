@@ -1,34 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { pgPool, redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApp } from '@/app';
+import { loginPosStaff } from '../helpers/api-client';
+import { SEED_IDS } from '../helpers/test-fixtures';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
-const app = createApp();
-
-async function getTomCliftonToken(): Promise<string> {
-  const res = await app.request('/api/pos/auth/login', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      brandHandle: 'pizza-hut',
-      email: 'tom@pizza-hut.com',
-      password: 'Password123!',
-      branchId: 'b0000000-0000-4000-8000-000000000006',
-    }),
-  });
-  const body = (await res.json()) as {
-    token?: string;
-  };
-  return body.token ?? '';
-}
+const client = createInProcessHttpClient();
 
 describe('pos.offline-sync — Offline POS Terminal Batch Sync & Deduplication', () => {
-  const menuItemId = 'e0000000-0000-4000-8000-000000000006';
+  let token = '';
 
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
+    token = await loginPosStaff(client);
   });
 
   afterAll(async () => {
@@ -36,7 +20,6 @@ describe('pos.offline-sync — Offline POS Terminal Batch Sync & Deduplication',
   });
 
   it('inserts offline POS receipts once and deduplicates retries by clientOrderId', async () => {
-    const token = await getTomCliftonToken();
     const clientOrderId = `POS01-${randomUUID().slice(0, 8)}`;
     const payload = {
       orders: [
@@ -49,7 +32,7 @@ describe('pos.offline-sync — Offline POS Terminal Batch Sync & Deduplication',
           paymentMethod: 'CARD_TERMINAL',
           items: [
             {
-              menuItemId,
+              menuItemId: SEED_IDS.MARGHERITA_ITEM,
               quantity: 1,
             },
           ],
@@ -57,43 +40,31 @@ describe('pos.offline-sync — Offline POS Terminal Batch Sync & Deduplication',
       ],
     };
 
-    const firstRes = await app.request('/api/pos/orders/sync', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
+    const firstRes = await client.post<{
+      syncedCount: number;
+      results: Array<{
+        orderId: string;
+        status: string;
+      }>;
+    }>('/api/pos/orders/sync', payload, {
+      token,
     });
     expect(firstRes.status).toBe(200);
-    const firstBody = (await firstRes.json()) as {
+    expect(firstRes.body.syncedCount).toBe(1);
+
+    const secondRes = await client.post<{
       syncedCount: number;
       results: Array<{
         orderId: string;
         status: string;
       }>;
-    };
-    expect(firstBody.syncedCount).toBe(1);
-
-    const secondRes = await app.request('/api/pos/orders/sync', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(payload),
+    }>('/api/pos/orders/sync', payload, {
+      token,
     });
     expect(secondRes.status).toBe(200);
-    const secondBody = (await secondRes.json()) as {
-      syncedCount: number;
-      results: Array<{
-        orderId: string;
-        status: string;
-      }>;
-    };
-    expect(secondBody.syncedCount).toBe(0);
-    expect(secondBody.results[0]?.orderId).toBe(firstBody.results[0]?.orderId);
-    expect(secondBody.results[0]?.status).toBe('DUPLICATE_SKIPPED');
+    expect(secondRes.body.syncedCount).toBe(0);
+    expect(secondRes.body.results[0]?.orderId).toBe(firstRes.body.results[0]?.orderId);
+    expect(secondRes.body.results[0]?.status).toBe('DUPLICATE_SKIPPED');
 
     const dbRows = await pgPool.query<{
       count: string;
@@ -104,16 +75,9 @@ describe('pos.offline-sync — Offline POS Terminal Batch Sync & Deduplication',
   });
 
   it('rejects offline sync batch containing menu items from another brand', async () => {
-    const token = await getTomCliftonToken();
-    const foreignMenuItemId = 'e0000000-0000-4000-8000-000000000004';
-
-    const res = await app.request('/api/pos/orders/sync', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({
+    const res = await client.post(
+      '/api/pos/orders/sync',
+      {
         orders: [
           {
             clientOrderId: `POS01-FOREIGN-${randomUUID().slice(0, 8)}`,
@@ -124,14 +88,17 @@ describe('pos.offline-sync — Offline POS Terminal Batch Sync & Deduplication',
             paymentMethod: 'CASH',
             items: [
               {
-                menuItemId: foreignMenuItemId,
+                menuItemId: SEED_IDS.PIZZAIN_ITEM,
                 quantity: 1,
               },
             ],
           },
         ],
-      }),
-    });
+      },
+      {
+        token,
+      },
+    );
     expect(res.status).toBe(403);
   });
 });

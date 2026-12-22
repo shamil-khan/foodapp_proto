@@ -16,7 +16,7 @@ const COURIER_EVENT_MAP: Record<string, OrderStatus> = {
 
 const DEFAULT_WEBHOOK_SECRET = 'dev_delivery_webhook_secret_change_in_prod';
 
-export function getDeliveryWebhookSecret(): string {
+function getDeliveryWebhookSecret(): string {
   return process.env.DELIVERY_WEBHOOK_SECRET?.trim() || DEFAULT_WEBHOOK_SECRET;
 }
 

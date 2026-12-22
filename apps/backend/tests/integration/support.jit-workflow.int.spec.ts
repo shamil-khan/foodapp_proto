@@ -1,15 +1,9 @@
-import { randomUUID } from 'node:crypto';
-import { pgPool, redisClient, SYSTEM_ROLE_DEFINITIONS } from '@foodapp/db';
+import { pgPool, redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { rootContainer } from '@/container';
-import { AppLogger } from '@/logger';
+import { buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
+import { withScopedServices } from '../helpers/test-harness';
 
 describe('support.jit-workflow — Brand-Authorized JIT Support Ticket & Audit Trail', () => {
-  const brandId = 'a0000000-0000-4000-8000-000000000001';
-  const branchId = 'b0000000-0000-4000-8000-000000000001';
-  const ownerStaffId = 'c0000000-0000-4000-8000-000000000001';
-  const platformAdminId = '00000000-0000-4000-8000-000000000001';
-
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
   });
@@ -19,32 +13,20 @@ describe('support.jit-workflow — Brand-Authorized JIT Support Ticket & Audit T
   });
 
   it('creates approved ticket with catalog menu attachment, audits platform usage, and blocks post-revocation', async () => {
-    const ownerScope = rootContainer.createScope({
-      request: {
-        requestId: randomUUID(),
-        actorId: ownerStaffId,
-        actorSource: 'POS_STAFF',
-        brandId,
-        branchId,
-        permissions: SYSTEM_ROLE_DEFINITIONS.BRAND_OWNER.permissions,
-      },
-      log: new AppLogger('int-support-owner'),
+    const zarasOwnerCtx = buildPosStaffContext({
+      actorId: SEED_IDS.ZARAS_OWNER,
+      brandId: SEED_IDS.ZARAS_BRAND,
+      branchId: SEED_IDS.ZARAS_BRANCH,
     });
 
-    const supportRepo = ownerScope.get('supportTicketRepository');
-    let ticketId = '';
+    await withScopedServices(zarasOwnerCtx, async (ownerScope) => {
+      const supportAccess = ownerScope.get('supportAccessPort');
 
-    try {
-      const created = await ownerScope.get('commandBus').dispatch<{
-        ok: boolean;
-        value?: {
-          ticketId: string;
-          status: string;
-        };
-      }>('CreateApprovedSupportTicket', {
-        brandId,
-        branchId,
-        assignedPlatformUserId: platformAdminId,
+      // 1. Dispatch CreateApprovedSupportTicket command (persists SupportTicketApproved v1 & projects read row)
+      const created = await ownerScope.get('commandBus').dispatch('CreateApprovedSupportTicket', {
+        brandId: SEED_IDS.ZARAS_BRAND,
+        branchId: SEED_IDS.ZARAS_BRANCH,
+        assignedPlatformUserId: SEED_IDS.PLATFORM_ADMIN,
         scopePermission: 'platform:support:catalog-override',
         reason: 'Add-on catalog service: update weekend menu items from photo',
         attachmentUrl: 'https://foodapp.co.uk',
@@ -53,15 +35,16 @@ describe('support.jit-workflow — Brand-Authorized JIT Support Ticket & Audit T
       });
 
       expect(created.ok).toBe(true);
-      if (!created.ok || !created.value) return;
-      ticketId = created.value.ticketId;
+      if (!created.ok) return;
+      const ticketId = created.value.ticketId;
 
-      const grantRes = await supportRepo.validateAndAuditTicket({
+      // 2. Validate ticket grant via SupportAccessPort and record audit trail
+      const grantRes = await supportAccess.validateAndAuditTicket({
         ticketId,
-        platformUserId: platformAdminId,
+        platformUserId: SEED_IDS.PLATFORM_ADMIN,
         requiredScope: 'platform:support:catalog-override',
-        expectedBrandId: brandId,
-        expectedBranchId: branchId,
+        expectedBrandId: SEED_IDS.ZARAS_BRAND,
+        expectedBranchId: SEED_IDS.ZARAS_BRANCH,
         httpMethod: 'POST',
         httpPath: '/api/pos/catalog/items',
         targetResourceId: 'item-new-1',
@@ -75,25 +58,38 @@ describe('support.jit-workflow — Brand-Authorized JIT Support Ticket & Audit T
       ]);
       expect(Number(auditRows.rows[0]?.count)).toBe(1);
 
-      const revoked = await ownerScope.get('commandBus').dispatch<{
-        ok: boolean;
-      }>('RevokeSupportTicket', {
+      // 3. Revoke ticket (rehydrates v1 -> raises SupportTicketRevoked v2 -> updates SupportTicketTable)
+      const revoked = await ownerScope.get('commandBus').dispatch('RevokeSupportTicket', {
         ticketId,
       });
       expect(revoked.ok).toBe(true);
 
-      const afterRevoke = await supportRepo.validateAndAuditTicket({
+      // 4. Confirm DomainEventStore recorded both v1 and v2 events
+      const eventRows = await pgPool.query<{
+        eventType: string;
+        version: number;
+      }>(
+        `SELECT "eventType", "version" FROM "DomainEventStore" WHERE "aggregateId" = $1 ORDER BY "version" ASC`,
+        [
+          ticketId,
+        ],
+      );
+      expect(eventRows.rows.map((r) => `${r.eventType}:v${r.version}`)).toEqual([
+        'SupportTicketApproved:v1',
+        'SupportTicketRevoked:v2',
+      ]);
+
+      // 5. Subsequent platform access attempts must be rejected
+      const afterRevoke = await supportAccess.validateAndAuditTicket({
         ticketId,
-        platformUserId: platformAdminId,
+        platformUserId: SEED_IDS.PLATFORM_ADMIN,
         requiredScope: 'platform:support:catalog-override',
-        expectedBrandId: brandId,
-        expectedBranchId: branchId,
+        expectedBrandId: SEED_IDS.ZARAS_BRAND,
+        expectedBranchId: SEED_IDS.ZARAS_BRANCH,
         httpMethod: 'POST',
         httpPath: '/api/pos/catalog/items',
       });
       expect(afterRevoke.ok).toBe(false);
-    } finally {
-      await ownerScope.dispose();
-    }
+    });
   });
 });

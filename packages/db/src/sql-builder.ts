@@ -1,9 +1,11 @@
+// Parameterized SQL output produced by query builders for PgUnitOfWork and PgDbReader
 export interface CompiledQuery<TResult = Record<string, unknown>> {
   readonly text: string;
   readonly params: unknown[];
   readonly _result: TResult;
 }
 
+// Structural contract satisfied by every generated table metadata object in schema.generated.ts
 export interface AnyTable {
   readonly table: string;
   readonly cols: Record<string, string>;
@@ -26,6 +28,7 @@ type KeyFromColRef<T extends AnyTable, TRef extends ColRef<T>> = {
   [K in ColKey<T>]: T['cols'][K] extends TRef ? K : never;
 }[ColKey<T>];
 
+// Type-safe parameterized SELECT query builder supporting projection, filtering, sorting, and pagination
 class SelectBuilder<T extends AnyTable, TSelected extends ColKey<T> = ColKey<T>> {
   private readonly meta: T;
   private selectedCols: ColRef<T>[] = [];
@@ -39,34 +42,37 @@ class SelectBuilder<T extends AnyTable, TSelected extends ColKey<T> = ColKey<T>>
     this.meta = meta;
   }
 
+  // Narrows projected columns and updates the compiled result type via Pick<RowOf<T>, ...>
   select<TRef extends ColRef<T>>(
     columns: readonly TRef[],
   ): SelectBuilder<T, KeyFromColRef<T, TRef>> {
     const next = this as unknown as SelectBuilder<T, KeyFromColRef<T, TRef>>;
-    next.selectedCols = [
-      ...columns,
-    ];
+    next.selectedCols = Array.from(columns);
     return next;
   }
 
+  // Appends an equality predicate (`"col" = $n`) with compile-time value type checking
   whereEq<TRef extends ColRef<T>>(colRef: TRef, value: RowOf<T>[KeyFromColRef<T, TRef>]): this {
     this.params.push(value);
     this.conditions.push(`${colRef} = $${this.params.length}`);
     return this;
   }
 
+  // Appends an inequality predicate (`"col" <> $n`)
   whereNeq<TRef extends ColRef<T>>(colRef: TRef, value: RowOf<T>[KeyFromColRef<T, TRef>]): this {
     this.params.push(value);
     this.conditions.push(`${colRef} <> $${this.params.length}`);
     return this;
   }
 
+  // Appends a strict greater-than predicate (`"col" > $n`) for cursor/version replay
   whereGt<TRef extends ColRef<T>>(colRef: TRef, value: RowOf<T>[KeyFromColRef<T, TRef>]): this {
     this.params.push(value);
     this.conditions.push(`${colRef} > $${this.params.length}`);
     return this;
   }
 
+  // Appends a PostgreSQL array membership filter (`"col" = ANY($n)`), short-circuiting empty arrays safely
   whereIn<TRef extends ColRef<T>>(
     colRef: TRef,
     values: readonly RowOf<T>[KeyFromColRef<T, TRef>][],
@@ -80,22 +86,26 @@ class SelectBuilder<T extends AnyTable, TSelected extends ColKey<T> = ColKey<T>>
     return this;
   }
 
+  // Appends an `IS NULL` predicate
   whereNull(colRef: ColRef<T>): this {
     this.conditions.push(`${colRef} IS NULL`);
     return this;
   }
 
+  // Appends an `IS NOT NULL` predicate
   whereNotNull(colRef: ColRef<T>): this {
     this.conditions.push(`${colRef} IS NOT NULL`);
     return this;
   }
 
+  // Appends a case-insensitive pattern match (`"col" ILIKE $n`)
   whereILike(colRef: ColRef<T>, pattern: string): this {
     this.params.push(pattern);
     this.conditions.push(`${colRef} ILIKE $${this.params.length}`);
     return this;
   }
 
+  // Filters out soft-deleted rows automatically when the table defines a `deletedAt` column
   activeOnly(): this {
     if ('deletedAt' in this.meta.cols) {
       this.conditions.push(`${this.meta.cols.deletedAt} IS NULL`);
@@ -103,27 +113,32 @@ class SelectBuilder<T extends AnyTable, TSelected extends ColKey<T> = ColKey<T>>
     return this;
   }
 
+  // Appends an ORDER BY clause for deterministic result ordering
   orderBy(colRef: ColRef<T>, direction: 'ASC' | 'DESC' = 'ASC'): this {
     this.orderClauses.push(`${colRef} ${direction}`);
     return this;
   }
 
+  // Sets a non-negative SQL OFFSET
   skip(offset: number): this {
     this.offsetVal = Math.max(0, Math.floor(offset));
     return this;
   }
 
+  // Sets a positive SQL LIMIT (minimum 1)
   take(limit: number): this {
     this.limitVal = Math.max(1, Math.floor(limit));
     return this;
   }
 
+  // Converts 1-based page/pageSize arguments into OFFSET and LIMIT clauses
   paginate(page: number, pageSize: number): this {
     const safePage = Math.max(1, Math.floor(page));
     const safeSize = Math.max(1, Math.floor(pageSize));
     return this.skip((safePage - 1) * safeSize).take(safeSize);
   }
 
+  // Compiles accumulated clauses into a parameterized SQL statement
   compile(): CompiledQuery<Pick<RowOf<T>, TSelected>> {
     const colsSql =
       this.selectedCols.length > 0
@@ -157,6 +172,7 @@ class SelectBuilder<T extends AnyTable, TSelected extends ColKey<T> = ColKey<T>>
   }
 }
 
+// Type-safe parameterized INSERT builder supporting ON CONFLICT DO NOTHING and RETURNING projections
 class InsertBuilder<T extends AnyTable, TReturning extends ColKey<T> = never> {
   private readonly meta: T;
   private rowValues?: InsertOf<T>;
@@ -167,26 +183,28 @@ class InsertBuilder<T extends AnyTable, TReturning extends ColKey<T> = never> {
     this.meta = meta;
   }
 
+  // Sets the row payload to insert; undefined properties are omitted at compile time
   values(data: InsertOf<T>): this {
     this.rowValues = data;
     return this;
   }
 
+  // Configures idempotent conflict handling on a single column or composite unique target
   onConflictDoNothing(targetColRef: ColRef<T> | readonly ColRef<T>[]): this {
     this.conflictTarget = targetColRef;
     return this;
   }
 
+  // Specifies columns to return from the inserted row
   returning<TRef extends ColRef<T>>(
     columns: readonly TRef[],
   ): InsertBuilder<T, KeyFromColRef<T, TRef>> {
     const next = this as unknown as InsertBuilder<T, KeyFromColRef<T, TRef>>;
-    next.returningCols = [
-      ...columns,
-    ];
+    next.returningCols = Array.from(columns);
     return next;
   }
 
+  // Compiles the INSERT statement and binds non-undefined values to positional parameters
   compile(): CompiledQuery<Pick<RowOf<T>, TReturning>> {
     if (!this.rowValues) {
       throw new Error(`sqlInsert(${this.meta.table}) requires .values(...) before .compile()`);
@@ -220,6 +238,7 @@ class InsertBuilder<T extends AnyTable, TReturning extends ColKey<T> = never> {
   }
 }
 
+// Type-safe parameterized UPDATE builder with optimistic concurrency and audit column helpers
 class UpdateBuilder<T extends AnyTable> {
   private readonly meta: T;
   private setValues?: Partial<RowOf<T>>;
@@ -231,31 +250,35 @@ class UpdateBuilder<T extends AnyTable> {
     this.meta = meta;
   }
 
+  // Sets the column values to update; undefined properties are skipped at compile time
   set(data: Partial<RowOf<T>>): this {
-    this.setValues = data;
+    this.setValues = Object.assign({}, data);
     return this;
   }
 
+  // Records `updatedBy` and increments `rowVersion` + refreshes `updatedAt` upon compilation
   withAuditBump(actorId: string): this {
     this.bumpVersion = true;
-    this.setValues = {
-      ...this.setValues,
+    this.setValues = Object.assign({}, this.setValues ?? {}, {
       updatedBy: actorId,
-    } as Partial<RowOf<T>>;
+    }) as Partial<RowOf<T>>;
     return this;
   }
 
+  // Appends an equality predicate (`"col" = $n`) to the WHERE clause
   whereEq<TRef extends ColRef<T>>(colRef: TRef, value: RowOf<T>[KeyFromColRef<T, TRef>]): this {
     this.params.push(value);
     this.conditions.push(`${colRef} = $${this.params.length}`);
     return this;
   }
 
+  // Appends an `IS NULL` predicate (typically `"deletedAt" IS NULL`) to the WHERE clause
   whereNull(colRef: ColRef<T>): this {
     this.conditions.push(`${colRef} IS NULL`);
     return this;
   }
 
+  // Compiles the UPDATE statement with positional SET and WHERE parameters
   compile(): CompiledQuery {
     if (!this.setValues) {
       throw new Error(`sqlUpdate(${this.meta.table}) requires .set(...) before .compile()`);
@@ -290,12 +313,65 @@ class UpdateBuilder<T extends AnyTable> {
   }
 }
 
+// Type-safe parameterized hard-DELETE builder for saga compensations (requires at least one WHERE predicate)
+class DeleteBuilder<T extends AnyTable> {
+  private readonly meta: T;
+  private readonly conditions: string[] = [];
+  private readonly params: unknown[] = [];
+
+  constructor(meta: T) {
+    this.meta = meta;
+  }
+
+  // Appends an equality predicate (`"col" = $n`) to the WHERE clause
+  whereEq<TRef extends ColRef<T>>(colRef: TRef, value: RowOf<T>[KeyFromColRef<T, TRef>]): this {
+    this.params.push(value);
+    this.conditions.push(`${colRef} = $${this.params.length}`);
+    return this;
+  }
+
+  // Appends a PostgreSQL array membership predicate (`"col" = ANY($n)`), short-circuiting empty arrays safely
+  whereIn<TRef extends ColRef<T>>(
+    colRef: TRef,
+    values: readonly RowOf<T>[KeyFromColRef<T, TRef>][],
+  ): this {
+    if (values.length === 0) {
+      this.conditions.push('1 = 0');
+      return this;
+    }
+    this.params.push(values);
+    this.conditions.push(`${colRef} = ANY($${this.params.length})`);
+    return this;
+  }
+
+  // Compiles a parameterized hard-DELETE statement and blocks un-scoped full-table deletes
+  compile(): CompiledQuery {
+    if (this.conditions.length === 0) {
+      throw new Error(
+        `sqlDelete(${this.meta.table}) requires at least one WHERE condition before .compile()`,
+      );
+    }
+
+    return {
+      text: `DELETE FROM ${this.meta.table} WHERE ${this.conditions.join(' AND ')};`,
+      params: this.params,
+    } as CompiledQuery;
+  }
+}
+
+// Entrypoint factory for parameterized SELECT queries
 export const sqlSelect = <T extends AnyTable>(meta: T) => new SelectBuilder(meta);
 
+// Entrypoint factory for parameterized INSERT statements
 export const sqlInsert = <T extends AnyTable>(meta: T) => new InsertBuilder(meta);
 
+// Entrypoint factory for parameterized UPDATE statements
 export const sqlUpdate = <T extends AnyTable>(meta: T) => new UpdateBuilder(meta);
 
+// Entrypoint factory for parameterized hard-DELETE statements (used in saga compensations)
+export const sqlDelete = <T extends AnyTable>(meta: T) => new DeleteBuilder(meta);
+
+// Compiles a soft-delete UPDATE setting deletedAt/deletedBy and bumping rowVersion
 export const sqlSoftDelete = <T extends AnyTable>(
   meta: T,
   id: string,

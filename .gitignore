@@ -1,11 +1,14 @@
 # Generated SQL bundles (reproducible via pnpm db:bundle)
 packages/db/generated/bundles/
 
+now/
 
 # prod
 ai-dist/
 dist/
 .dist/
+tmp/
+stashes/
 
 # dev
 .yarn/

@@ -39,16 +39,13 @@ export function resolveDefaultPermissionsForActor(params: {
     return [];
   }
 
+  // Clone static permission tuples without array spread operators
   if (params.actorSource === 'PLATFORM_STAFF') {
-    return [
-      ...PLATFORM_ADMIN_PERMISSIONS,
-    ];
+    return Array.from(PLATFORM_ADMIN_PERMISSIONS);
   }
 
   if (params.actorSource === 'CUSTOMER') {
-    return [
-      ...CUSTOMER_PERMISSIONS,
-    ];
+    return Array.from(CUSTOMER_PERMISSIONS);
   }
 
   return params.resolvedTenantPermissions ?? [];
@@ -57,7 +54,7 @@ export function resolveDefaultPermissionsForActor(params: {
 /**
  * Specification checking whether the actor holds a specific granular right.
  */
-export class HasPermissionSpec extends CompositeSpecification<{
+class HasPermissionSpec extends CompositeSpecification<{
   request: RequestContext;
   permission: Permission;
 }> {
@@ -77,7 +74,7 @@ export class HasPermissionSpec extends CompositeSpecification<{
  * Specification ensuring tenant isolation across brands.
  * PLATFORM_STAFF only satisfies this when explicitly elevated via an approved SupportTicket.
  */
-export class SameBrandSpec extends CompositeSpecification<{
+class SameBrandSpec extends CompositeSpecification<{
   request: RequestContext;
   targetBrandId: string;
 }> {
@@ -99,7 +96,7 @@ export class SameBrandSpec extends CompositeSpecification<{
  * Specification ensuring branch-level isolation within a multi-branch brand.
  * PLATFORM_STAFF only satisfies this when explicitly elevated via an approved SupportTicket.
  */
-export class SameBranchSpec extends CompositeSpecification<{
+class SameBranchSpec extends CompositeSpecification<{
   request: RequestContext;
   targetBranchId: string;
 }> {
@@ -122,7 +119,7 @@ export class SameBranchSpec extends CompositeSpecification<{
 /**
  * Specification ensuring a consumer user only accesses their own personal resources.
  */
-export class SameUserSpec extends CompositeSpecification<{
+class SameUserSpec extends CompositeSpecification<{
   request: RequestContext;
   targetUserId: string;
 }> {
@@ -142,7 +139,7 @@ export class SameUserSpec extends CompositeSpecification<{
  * A user creating/editing a custom role or granting direct staff permissions can ONLY
  * delegate permissions that they personally hold in their own active permission set.
  */
-export class CanDelegatePermissionsSpec extends CompositeSpecification<{
+class CanDelegatePermissionsSpec extends CompositeSpecification<{
   request: RequestContext;
   targetPermissions: readonly Permission[];
 }> {
@@ -293,6 +290,14 @@ export class AuthorizationPolicy {
       return err(new DomainError('USER_FORBIDDEN', 'Access denied for target user resource.', 403));
     }
     return requiredPermission ? this.assertPermission(requiredPermission) : ok(undefined);
+  }
+
+  // Verifies the caller is an authenticated CUSTOMER actor
+  assertCustomerActor(): Result<void> {
+    if (this.request.actorSource !== 'CUSTOMER') {
+      return err(new DomainError('FORBIDDEN', 'Customer session required.', 403));
+    }
+    return ok(undefined);
   }
 
   static getPlatformAdminRights(): readonly Permission[] {

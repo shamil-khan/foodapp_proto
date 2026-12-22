@@ -1,32 +1,27 @@
 import { randomUUID } from 'node:crypto';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { ApiTestClient, loginPosStaff } from '../helpers/api-client.js';
+import { redisClient } from '@foodapp/db';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loginPosStaff } from '../helpers/api-client';
+import { SEED_CREDENTIALS, SEED_IDS } from '../helpers/test-fixtures';
+import { createInProcessHttpClient } from '../helpers/test-harness';
 
 describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhooks', () => {
-  const client = new ApiTestClient();
-  const cliftonBranchId = 'b0000000-0000-4000-8000-000000000006';
-  const edgbastonBranchId = 'b0000000-0000-4000-8000-000000000007';
-  const pizzaHutMenuItemId = 'e0000000-0000-4000-8000-000000000006';
-  const pizzaInMenuItemId = 'e0000000-0000-4000-8000-000000000004';
-  const seededCustomerId = '11111111-1111-4111-8111-111111111111';
+  const client = createInProcessHttpClient();
 
   let cliftonOwnerToken = '';
   let edgbastonOwnerToken = '';
 
   beforeAll(async () => {
-    cliftonOwnerToken = await loginPosStaff(client, {
-      brandHandle: 'pizza-hut',
-      email: 'tom@pizza-hut.com',
-      password: 'Password123!',
-      branchId: cliftonBranchId,
-    });
-
+    if (!redisClient.isOpen) await redisClient.connect();
+    cliftonOwnerToken = await loginPosStaff(client);
     edgbastonOwnerToken = await loginPosStaff(client, {
-      brandHandle: 'pizza-hut',
-      email: 'tom@pizza-hut.com',
-      password: 'Password123!',
-      branchId: edgbastonBranchId,
+      ...SEED_CREDENTIALS.TOM_OWNER,
+      branchId: SEED_IDS.EDGBASTON_BRANCH,
     });
+  });
+
+  afterAll(async () => {
+    if (redisClient.isOpen) await redisClient.quit();
   });
 
   it('public order preview calculates totals with promo code and rejects unknown branch (404)', async () => {
@@ -35,12 +30,12 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
       vatTotal: string;
       totalAmount: string;
     }>('/api/orders/preview', {
-      branchId: cliftonBranchId,
+      branchId: SEED_IDS.CLIFTON_BRANCH,
       orderSource: 'ONLINE_DELIVERY',
       promoCode: 'UKLAUNCH20',
       items: [
         {
-          menuItemId: pizzaHutMenuItemId,
+          menuItemId: SEED_IDS.MARGHERITA_ITEM,
           quantity: 2,
         },
       ],
@@ -49,11 +44,11 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
     expect(Number(preview.body.totalAmount)).toBeGreaterThan(0);
 
     const missingBranch = await client.post('/api/orders/preview', {
-      branchId: '00000000-0000-4000-8000-999999999999',
+      branchId: SEED_IDS.NON_EXISTENT,
       orderSource: 'ONLINE_DELIVERY',
       items: [
         {
-          menuItemId: pizzaHutMenuItemId,
+          menuItemId: SEED_IDS.MARGHERITA_ITEM,
           quantity: 1,
         },
       ],
@@ -62,16 +57,15 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
   });
 
   it('enforces 401 on unauthenticated cart/checkout and 403 on cross-tenant POS order', async () => {
-    const unauthCart = await client.get(`/api/orders/cart/${cliftonBranchId}`);
-    expect(unauthCart.status).toBe(401);
+    expect((await client.get(`/api/orders/cart/${SEED_IDS.CLIFTON_BRANCH}`)).status).toBe(401);
 
     const unauthCheckout = await client.post('/api/orders/checkout', {
-      branchId: cliftonBranchId,
+      branchId: SEED_IDS.CLIFTON_BRANCH,
       orderSource: 'ONLINE_DELIVERY',
       paymentMethod: 'ONLINE_GATEWAY',
       items: [
         {
-          menuItemId: pizzaHutMenuItemId,
+          menuItemId: SEED_IDS.MARGHERITA_ITEM,
           quantity: 1,
         },
       ],
@@ -86,7 +80,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
         orderSource: 'DINE_IN',
         items: [
           {
-            menuItemId: pizzaInMenuItemId,
+            menuItemId: SEED_IDS.PIZZAIN_ITEM,
             quantity: 1,
           },
         ],
@@ -106,7 +100,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
 
     const unauthPosListWithBranch = await client.get<{
       code: string;
-    }>(`/api/pos/orders?branchId=${cliftonBranchId}`);
+    }>(`/api/pos/orders?branchId=${SEED_IDS.CLIFTON_BRANCH}`);
     expect(unauthPosListWithBranch.status).toBe(401);
     expect(unauthPosListWithBranch.body.code).toBe('UNAUTHORIZED');
 
@@ -116,7 +110,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
       orderSource: 'DINE_IN',
       items: [
         {
-          menuItemId: pizzaHutMenuItemId,
+          menuItemId: SEED_IDS.MARGHERITA_ITEM,
           quantity: 1,
         },
       ],
@@ -135,10 +129,10 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
       '/api/pos/orders',
       {
         orderSource: 'DINE_IN',
-        customerId: seededCustomerId,
+        customerId: SEED_IDS.CUSTOMER_ALICE,
         items: [
           {
-            menuItemId: pizzaHutMenuItemId,
+            menuItemId: SEED_IDS.MARGHERITA_ITEM,
             quantity: 2,
           },
         ],
@@ -217,7 +211,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
           paymentMethod: 'CARD_TERMINAL',
           items: [
             {
-              menuItemId: pizzaHutMenuItemId,
+              menuItemId: SEED_IDS.MARGHERITA_ITEM,
               quantity: 1,
             },
           ],

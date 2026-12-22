@@ -10,6 +10,29 @@ export const PlatformSupportScopeSchema = z
   .enum(PLATFORM_SUPPORT_SCOPES)
   .openapi('PlatformSupportScope');
 
+export const SupportTicketSchema = z
+  .object({
+    id: z.uuid(),
+    brandId: z.uuid(),
+    branchId: z.uuid().nullable(),
+    requestedByStaffId: z.uuid(),
+    approvedByStaffId: z.uuid().nullable(),
+    approvedAt: z.string().nullable(),
+    assignedPlatformUserId: z.uuid().nullable(),
+    scopePermission: z.string(),
+    reason: z.string(),
+    attachmentUrl: z.string().nullable(),
+    attachmentNote: z.string().nullable(),
+    status: z.enum([
+      'PENDING_APPROVAL',
+      'APPROVED',
+      'REVOKED',
+      'EXPIRED',
+    ]),
+    expiresAt: z.string(),
+  })
+  .openapi('SupportTicket');
+
 export const CreateSupportTicketBodySchema = z
   .object({
     brandId: z.uuid().optional(),
@@ -147,7 +170,7 @@ export const listSupportTicketsRoute = createRoute({
       content: {
         'application/json': {
           schema: z.object({
-            tickets: z.array(z.record(z.string(), z.unknown())),
+            tickets: z.array(SupportTicketSchema),
           }),
         },
       },
