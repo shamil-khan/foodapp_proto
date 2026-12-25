@@ -2,6 +2,7 @@ import type { OpenAPIHono } from '@hono/zod-openapi';
 import type { AppEnv } from '@/container';
 import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import {
+  checkStationAvailabilityRoute,
   devPairPosDeviceRoute,
   getPosDeviceContextRoute,
   loginPosPinRoute,
@@ -22,6 +23,9 @@ import {
 export function mountPosDeviceRoutes(router: OpenAPIHono<AppEnv>): void {
   router.openapi(getPosDeviceContextRoute, (c) =>
     c.var.di.get('posDeviceController').getDeviceContext(c),
+  );
+  router.openapi(checkStationAvailabilityRoute, (c) =>
+    c.var.di.get('posDeviceController').checkStationAvailability(c, c.req.valid('query')),
   );
   router.openapi(requestDevicePairingRoute, (c) =>
     c.var.di.get('posDeviceController').requestDevicePairing(c, c.req.valid('json')),

@@ -3,7 +3,10 @@ import {
   DomainErrorResponseSchema,
   SuccessFlagResponseSchema,
 } from '@/core/services/openapi-shared';
-import { TenantPermissionSchema } from '@/iam/services/auth/iam-auth-schemas';
+import {
+  BrandOwnerPermissionSchema,
+  BrandPermissionSchema,
+} from '@/iam/services/auth/iam-auth-schemas';
 
 // Shared OpenAPI error response descriptors for custom role management endpoints
 export const RoleBadRequestResponse = {
@@ -51,9 +54,20 @@ export const RoleConflictResponse = {
   },
 } as const;
 
-export const TenantPermissionCatalogEntrySchema = z
+export const PermissionRiskPolicySchema = z
   .object({
-    key: TenantPermissionSchema,
+    code: z.string(),
+    label: z.string(),
+    description: z.string(),
+    requiresConsent: z.boolean(),
+    requiresAuditReason: z.boolean(),
+    sortOrder: z.number().int(),
+  })
+  .openapi('PermissionRiskPolicy');
+
+export const BrandPermissionCatalogEntrySchema = z
+  .object({
+    key: BrandOwnerPermissionSchema,
     group: z.enum([
       'BRAND_BRANCH',
       'CATALOG_PRICING',
@@ -62,8 +76,14 @@ export const TenantPermissionCatalogEntrySchema = z
     ]),
     label: z.string(),
     description: z.string(),
+    riskLevel: z.string(),
+    isOwnerOnly: z.boolean().optional(),
+    riskLabel: z.string(),
+    riskDescription: z.string(),
+    requiresConsent: z.boolean(),
+    requiresAuditReason: z.boolean(),
   })
-  .openapi('TenantPermissionCatalogEntry');
+  .openapi('BrandPermissionCatalogEntry');
 
 export const StaffRoleItemSchema = z
   .object({
@@ -72,7 +92,7 @@ export const StaffRoleItemSchema = z
     name: z.string(),
     description: z.string().nullable(),
     isSystemRole: z.boolean(),
-    permissions: z.array(TenantPermissionSchema),
+    permissions: z.array(BrandOwnerPermissionSchema),
   })
   .openapi('StaffRoleItem');
 
@@ -104,7 +124,9 @@ export const CreateStaffRoleBodySchema = z
       example: 'EVENING_FLOOR_LEAD',
     }),
     description: z.string().max(255).optional(),
-    permissions: z.array(TenantPermissionSchema).min(1),
+    permissions: z.array(BrandPermissionSchema).min(1),
+    consentAcknowledged: z.boolean().optional(),
+    auditReason: z.string().max(500).optional(),
   })
   .openapi('CreateStaffRoleBody');
 
@@ -112,17 +134,19 @@ export const UpdateStaffRoleBodySchema = z
   .object({
     name: z.string().min(2).max(50).optional(),
     description: z.string().max(255).nullable().optional(),
-    permissions: z.array(TenantPermissionSchema).min(1),
+    permissions: z.array(BrandPermissionSchema).min(1),
+    consentAcknowledged: z.boolean().optional(),
+    auditReason: z.string().max(500).nullable().optional(),
   })
   .openapi('UpdateStaffRoleBody');
 
 export const listAssignablePermissionsRoute = createRoute({
   method: 'get',
-  path: '/pos/roles/rights',
+  path: '/pos/roles/permissions',
   tags: [
     'IAM & Roles',
   ],
-  summary: 'List all system-defined tenant rights and grouped catalog metadata',
+  summary: 'List all delegable tenant permissions and grouped catalog metadata',
   security: [
     {
       bearerAuth: [],
@@ -130,12 +154,13 @@ export const listAssignablePermissionsRoute = createRoute({
   ],
   responses: {
     200: {
-      description: 'Available tenant rights and catalog',
+      description: 'Available tenant permissions and catalog',
       content: {
         'application/json': {
           schema: z.object({
-            rights: z.array(TenantPermissionSchema),
-            catalog: z.array(TenantPermissionCatalogEntrySchema),
+            permissions: z.array(BrandPermissionSchema),
+            riskPolicies: z.array(PermissionRiskPolicySchema),
+            catalog: z.array(BrandPermissionCatalogEntrySchema),
           }),
         },
       },
@@ -212,7 +237,7 @@ export const createStaffRoleRoute = createRoute({
           schema: z.object({
             roleId: z.uuid(),
             name: z.string(),
-            permissions: z.array(TenantPermissionSchema),
+            permissions: z.array(BrandPermissionSchema),
           }),
         },
       },
@@ -271,7 +296,7 @@ export const deleteStaffRoleRoute = createRoute({
   tags: [
     'IAM & Roles',
   ],
-  summary: 'Soft-delete a custom role (predefined system roles are immutable)',
+  summary: 'Delete a custom role (predefined system roles are immutable)',
   security: [
     {
       bearerAuth: [],

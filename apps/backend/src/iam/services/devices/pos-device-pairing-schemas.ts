@@ -112,10 +112,17 @@ export const RequestDevicePairingBodySchema = z
     staffIdentifier: z.string().min(1).max(120).openapi({
       example: '101',
     }),
+    stationNumber: z.string().length(4).optional().openapi({
+      example: '0002',
+    }),
     terminalLabel: z.string().min(2).max(100).openapi({
       example: 'Front Counter Till 1',
     }),
     terminalMode: TerminalModeSchema.optional(),
+    hardwareId: z.string().max(128).optional(),
+    hardwarePlatform: z.string().max(32).optional(),
+    deviceModel: z.string().max(120).nullable().optional(),
+    assetTag: z.string().max(64).nullable().optional(),
   })
   .openapi('RequestDevicePairingBody');
 
@@ -123,6 +130,7 @@ export const RequestDevicePairingResponseSchema = z
   .object({
     pairingSessionId: z.uuid(),
     pairingCode: z.string(),
+    stationNumber: z.string(),
     brandHandle: z.string(),
     brandName: z.string(),
     branchId: z.uuid(),
@@ -149,6 +157,7 @@ export const VerifyDevicePairingOtpResponseSchema = z
     success: z.literal(true),
     deviceId: z.uuid(),
     deviceCode: z.string(),
+    stationNumber: z.string(),
     terminalLabel: z.string(),
     terminalMode: TerminalModeSchema,
     brandId: z.uuid(),
@@ -170,10 +179,92 @@ export const DevPairDeviceBodySchema = z
     branchKey: z.string().min(1).max(63).optional(),
     branchId: z.uuid().optional(),
     staffIdentifier: z.string().min(1).max(120).default('101'),
+    stationNumber: z.string().length(4).optional(),
     terminalLabel: z.string().min(2).max(100).default('Dev Counter Terminal'),
     terminalMode: TerminalModeSchema.optional(),
+    hardwareId: z.string().max(128).optional(),
+    hardwarePlatform: z.string().max(32).optional(),
+    deviceModel: z.string().max(120).nullable().optional(),
+    assetTag: z.string().max(64).nullable().optional(),
   })
   .openapi('DevPairDeviceBody');
+
+export const StationAvailabilityResponseSchema = z
+  .object({
+    branchId: z.uuid(),
+    nextAvailableStationNumber: z.string(),
+    isRequestedAvailable: z.boolean(),
+  })
+  .openapi('StationAvailabilityResponse');
+
+export const checkStationAvailabilityRoute = createRoute({
+  method: 'get',
+  path: '/pos/devices/station-availability',
+  tags: [
+    'POS Device Gate',
+  ],
+  summary: 'Suggest next available 4-digit branch station number and check candidate availability',
+  request: {
+    query: z.object({
+      brandHandle: z
+        .string()
+        .min(2)
+        .max(63)
+        .optional()
+        .openapi({
+          param: {
+            name: 'brandHandle',
+            in: 'query',
+          },
+        }),
+      branchId: z
+        .uuid()
+        .optional()
+        .openapi({
+          param: {
+            name: 'branchId',
+            in: 'query',
+          },
+        }),
+      branchKey: z
+        .string()
+        .min(1)
+        .max(63)
+        .optional()
+        .openapi({
+          param: {
+            name: 'branchKey',
+            in: 'query',
+          },
+        }),
+      stationNumber: z
+        .string()
+        .max(8)
+        .optional()
+        .openapi({
+          param: {
+            name: 'stationNumber',
+            in: 'query',
+          },
+        }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Station availability status',
+      content: {
+        'application/json': {
+          schema: StationAvailabilityResponseSchema,
+        },
+      },
+    },
+    400: DeviceBadRequestResponse,
+    401: DeviceUnauthorizedResponse,
+    403: DeviceForbiddenResponse,
+    404: DeviceNotFoundResponse,
+    409: DeviceConflictResponse,
+  },
+});
 
 export const PosPinLoginBodySchema = z
   .object({
@@ -332,7 +423,8 @@ export const unpairCurrentPosDeviceRoute = createRoute({
   tags: [
     'POS Device Gate',
   ],
-  summary: 'Clear local terminal device cookie and staff shift cookie on this browser',
+  summary:
+    'Unpair the active POS terminal from this browser and clear local device and shift sessions',
   responses: {
     200: {
       description: 'Local terminal unpaired',
@@ -342,6 +434,11 @@ export const unpairCurrentPosDeviceRoute = createRoute({
         },
       },
     },
+    400: DeviceBadRequestResponse,
+    401: DeviceUnauthorizedResponse,
+    403: DeviceForbiddenResponse,
+    404: DeviceNotFoundResponse,
+    409: DeviceConflictResponse,
   },
 });
 

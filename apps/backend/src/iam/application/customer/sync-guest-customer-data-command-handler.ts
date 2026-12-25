@@ -4,8 +4,8 @@ import type { AuthorizationPolicy, RequestContext } from '@/core/application/aut
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
 import { ok, type Result } from '@/core/domain/result';
+import type { BrandDirectory } from '@/iam/application/contracts/brand-directory';
 import { CustomerPreferencesAggregate } from '@/iam/domain/customer-preferences-aggregate';
-import type { IamLookupAdapter } from '@/iam/infrastructure/iam-lookup-adapter';
 
 export interface SyncGuestAddressInput {
   readonly label: string;
@@ -50,20 +50,20 @@ export class SyncGuestCustomerDataCommandHandler
 {
   private readonly rehydrator: AggregateRehydrator;
   private readonly committer: DomainEventCommitter;
-  private readonly lookup: IamLookupAdapter;
+  private readonly directory: BrandDirectory;
   private readonly authz: AuthorizationPolicy;
   private readonly request: RequestContext;
 
   constructor(
     rehydrator: AggregateRehydrator,
     committer: DomainEventCommitter,
-    lookup: IamLookupAdapter,
+    directory: BrandDirectory,
     authz: AuthorizationPolicy,
     request: RequestContext,
   ) {
     this.rehydrator = rehydrator;
     this.committer = committer;
-    this.lookup = lookup;
+    this.directory = directory;
     this.authz = authz;
     this.request = request;
   }
@@ -84,7 +84,7 @@ export class SyncGuestCustomerDataCommandHandler
     };
 
     // Deduplicate incoming guest addresses by normalized postcode + street address
-    const existingAddresses = await this.lookup.findCustomerAddresses(userId);
+    const existingAddresses = await this.directory.findCustomerAddresses(userId);
     let hasDefault = existingAddresses.length > 0;
 
     for (const addr of (cmd.addresses ?? []).slice(0, 10)) {

@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api-client';
 import { ActorSource, authStore } from '@/lib/auth-store';
+import { env } from '@/lib/env';
 
 interface CustomerPhoneLoginResponse {
   success: true;
@@ -50,7 +51,7 @@ function CustomerLoginPage() {
         actorSource: ActorSource.CUSTOMER,
         actorId: res.customer.customerId,
         name: res.customer.name,
-        email: `${digits}@phone.foodapp.local`,
+        email: `${digits}@phone.${env.syntheticEmailDomain}`,
         phoneNumber: res.customer.phoneNumber,
         role: 'CUSTOMER',
         permissions: res.customer.permissions ?? [],

@@ -9,6 +9,7 @@ dist/
 .dist/
 tmp/
 stashes/
+uploads/
 
 # dev
 .yarn/

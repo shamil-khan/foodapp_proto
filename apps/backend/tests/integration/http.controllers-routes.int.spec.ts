@@ -97,7 +97,7 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
     ).toBe(200);
     expect(
       (
-        await client.get('/api/pos/roles/rights', {
+        await client.get('/api/pos/roles/permissions', {
           token: ownerToken,
         })
       ).status,
@@ -331,7 +331,7 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
         token: ownerToken,
       },
     );
-    expect(assign.status).toBe(200);
+    expect(assign.status).toBe(403);
 
     const settleB2b = await client.post(
       `/api/billing/merchants/${SEED_IDS.PIZZA_HUT_BRAND}/settle`,
@@ -346,6 +346,28 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
       201,
       409,
     ]).toContain(settleB2b.status);
+
+    const suspendRes = await client.post(
+      `/api/pos/staff/${SEED_IDS.MAX_STAFF}/suspend`,
+      {
+        suspensionReason: 'In-process controller suspension check',
+      },
+      {
+        token: ownerToken,
+      },
+    );
+    expect(suspendRes.status).toBe(200);
+
+    const reinstateRes = await client.post(
+      `/api/pos/staff/${SEED_IDS.MAX_STAFF}/reinstate`,
+      {
+        auditReason: 'In-process controller restore check',
+      },
+      {
+        token: ownerToken,
+      },
+    );
+    expect(reinstateRes.status).toBe(200);
 
     expect(
       (

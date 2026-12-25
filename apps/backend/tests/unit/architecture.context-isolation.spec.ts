@@ -63,6 +63,143 @@ describe('architecture.context-isolation — Zero Cross-Bounded-Context Imports 
     expect(violations).toEqual([]);
   });
 
+  function checkDomainFilePurity(srcDir: string, ctx: string, file: string): string[] {
+    const body = fs.readFileSync(file, 'utf-8');
+    const rel = path.relative(srcDir, file);
+    const out: string[] = [];
+    if (/from\s+['"]@foodapp\/db['"]/.test(body)) {
+      out.push(`${rel}: domain/** must not import @foodapp/db (use @/core/domain/shared-types)`);
+    }
+    if (/from\s+['"]node:crypto['"]/.test(body)) {
+      out.push(`${rel}: domain/** must not import node:crypto (move to infrastructure/)`);
+    }
+    if (/process\.env/.test(body)) {
+      out.push(`${rel}: domain/** must not read process.env`);
+    }
+    if (new RegExp(`from\\s+['"]@/${ctx}/(application|infrastructure|services)/`).test(body)) {
+      out.push(`${rel}: domain/** must not import outer rings`);
+    }
+    return out;
+  }
+
+  function checkContextOnionRings(srcDir: string, ctx: string): string[] {
+    const violations: string[] = [];
+    for (const file of collectTsFiles(path.join(srcDir, ctx, 'domain'))) {
+      violations.push(...checkDomainFilePurity(srcDir, ctx, file));
+    }
+    const outerRe = new RegExp(`from\\s+['"]@/${ctx}/(infrastructure|services)/`);
+    for (const file of collectTsFiles(path.join(srcDir, ctx, 'application'))) {
+      const body = fs.readFileSync(file, 'utf-8');
+      if (/SyntheticEmail/.test(body)) {
+        const rel = path.relative(srcDir, file);
+        violations.push(
+          `${rel}: application/** must not instantiate Value Objects directly (use domain factories/builders)`,
+        );
+      }
+      if (outerRe.test(body)) {
+        const rel = path.relative(srcDir, file);
+        violations.push(
+          `${rel}: application/** must depend on application/contracts/*, not infrastructure/ or services/`,
+        );
+      }
+    }
+    return violations;
+  }
+
+  function checkFileUbiquitousLanguage(
+    srcDir: string,
+    file: string,
+    allowlist: ReadonlySet<string>,
+  ): string[] {
+    let scrubbed = fs.readFileSync(file, 'utf-8');
+    for (const allowed of allowlist) {
+      scrubbed = scrubbed.replaceAll(allowed, '');
+    }
+    const rel = path.relative(srcDir, file);
+    const out: string[] = [];
+    if (/Governance/.test(scrubbed)) {
+      out.push(`${rel}: forbidden word "Governance" (use "Policy" per docs/data-dictionary.md)`);
+    }
+    if (/\bTenant\b/.test(scrubbed)) {
+      out.push(
+        `${rel}: forbidden word "Tenant" (use "Brand" / "BrandOwner" per docs/data-dictionary.md)`,
+      );
+    }
+    if (/['"]OWNER['"]/.test(scrubbed)) {
+      out.push(
+        `${rel}: forbidden standalone "OWNER" literal (use BRAND_OWNER_ROLE_NAME / "BRAND_OWNER")`,
+      );
+    }
+    return out;
+  }
+
+  it('enforces Strict 4-Ring Onion Architecture (domain <- application <- infrastructure <- services) on purified contexts', () => {
+    // TODO(onion-refactor-all-contexts): Move each remaining context from LEGACY_PENDING_ONION_CONTEXTS
+    // into STRICT_ONION_CONTEXTS once its domain/** has zero @foodapp/db, node:crypto, process.env,
+    // or outer-ring imports, and its application/** uses application/contracts/* instead of infrastructure/*.
+    const STRICT_ONION_CONTEXTS = [
+      'iam',
+    ] as const;
+    const _LEGACY_PENDING_ONION_CONTEXTS = [
+      'brand',
+      'support',
+      'catalog',
+      'loyalty',
+      'billing',
+      'orders',
+    ] as const;
+
+    const ringViolations = STRICT_ONION_CONTEXTS.flatMap((ctx) =>
+      checkContextOnionRings(srcDir, ctx),
+    );
+    expect(ringViolations).toEqual([]);
+  });
+
+  it('enforces Ubiquitous Language from docs/data-dictionary.md (no Governance, Tenant, or standalone OWNER in purified contexts)', () => {
+    // TODO(ubiquitous-language-all-contexts): Expand STRICT_LANGUAGE_CONTEXTS to brand, support,
+    // catalog, loyalty, billing, and orders as each context is purified.
+    const STRICT_LANGUAGE_CONTEXTS = [
+      'iam',
+    ] as const;
+    const legacyWireAllowlist = new Set([
+      'MISSING_TENANT',
+      'TENANT_MISMATCH',
+      'TENANT_SUSPENDED',
+      'TENANT_FORBIDDEN',
+      'loyalty-governance',
+    ]);
+
+    const languageViolations = STRICT_LANGUAGE_CONTEXTS.flatMap((ctx) =>
+      [
+        'domain',
+        path.join('application', 'contracts'),
+      ].flatMap((sub) =>
+        collectTsFiles(path.join(srcDir, ctx, sub)).flatMap((file) =>
+          checkFileUbiquitousLanguage(srcDir, file, legacyWireAllowlist),
+        ),
+      ),
+    );
+    expect(languageViolations).toEqual([]);
+  });
+
+  it('forbids direct process.env reads outside apps/backend/src/config/env.ts', () => {
+    const allowedEnvFile = path.join('config', 'env.ts');
+    const envViolations: string[] = [];
+
+    for (const file of collectTsFiles(srcDir)) {
+      const rel = path.relative(srcDir, file);
+      if (rel === allowedEnvFile) continue;
+      const body = fs.readFileSync(file, 'utf-8');
+      if (/process\.env/.test(body)) {
+        envViolations.push(
+          `${rel}: direct process.env access is forbidden (inject CORE_TOKENS.ENV or import env from @/config/env)`,
+        );
+      }
+    }
+
+    expect(envViolations).toEqual([]);
+  });
+
   it('resolves all bounded context controllers and buses from rootContainer', async () => {
     expect(BOUNDED_CONTEXTS).toHaveLength(7);
 

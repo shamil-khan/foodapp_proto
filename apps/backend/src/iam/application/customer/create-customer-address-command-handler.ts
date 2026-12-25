@@ -4,8 +4,8 @@ import type { AuthorizationPolicy, RequestContext } from '@/core/application/aut
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
 import { ok, type Result } from '@/core/domain/result';
+import type { BrandDirectory } from '@/iam/application/contracts/brand-directory';
 import { CustomerPreferencesAggregate } from '@/iam/domain/customer-preferences-aggregate';
-import type { IamLookupAdapter } from '@/iam/infrastructure/iam-lookup-adapter';
 
 export interface CreateCustomerAddressResult {
   readonly addressId: string;
@@ -27,20 +27,20 @@ export class CreateCustomerAddressCommandHandler
 {
   private readonly rehydrator: AggregateRehydrator;
   private readonly committer: DomainEventCommitter;
-  private readonly lookup: IamLookupAdapter;
+  private readonly directory: BrandDirectory;
   private readonly authz: AuthorizationPolicy;
   private readonly request: RequestContext;
 
   constructor(
     rehydrator: AggregateRehydrator,
     committer: DomainEventCommitter,
-    lookup: IamLookupAdapter,
+    directory: BrandDirectory,
     authz: AuthorizationPolicy,
     request: RequestContext,
   ) {
     this.rehydrator = rehydrator;
     this.committer = committer;
-    this.lookup = lookup;
+    this.directory = directory;
     this.authz = authz;
     this.request = request;
   }
@@ -51,7 +51,7 @@ export class CreateCustomerAddressCommandHandler
     if (!actorCheck.ok) return actorCheck;
 
     const userId = this.request.actorId;
-    const existingAddresses = await this.lookup.findCustomerAddresses(userId);
+    const existingAddresses = await this.directory.findCustomerAddresses(userId);
     // Automatically make the first saved address default unless explicitly overridden
     const shouldBeDefault = cmd.isDefault ?? existingAddresses.length === 0;
     const addressId = crypto.randomUUID();

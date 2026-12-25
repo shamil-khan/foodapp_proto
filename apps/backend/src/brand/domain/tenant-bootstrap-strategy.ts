@@ -1,4 +1,9 @@
-import type { KitchenType, SystemRoleName } from '@foodapp/db';
+import {
+  BRAND_OWNER_ROLE_NAME,
+  type KitchenType,
+  STANDARD_OPERATIONAL_ROLE_NAMES,
+  type SystemRoleName,
+} from '@foodapp/db';
 
 export interface FulfillmentDefaults {
   readonly supportsDineIn: boolean;
@@ -39,17 +44,18 @@ export function resolveTenantBootstrapPlan(params: {
             supportsPlatformDelivery: true,
           };
 
+  // Both single-site and multi-branch brands seed the full operational role hierarchy
+  // alongside their protected owner principal so owners never start with bare STAFF only.
+  // TODO(subscription-adr): Restrict multi-branch capabilities via BrandEntitlementPort, not by
+  // omitting operational roles during onboarding.
   if (params.isMultiBranchEnterprise) {
     return {
       onboardingProfile: 'MULTI_BRANCH_ENTERPRISE',
-      rolesToSeed: [
-        'BRAND_OWNER',
-        'OPERATIONAL_MANAGER',
-        'BRANCH_MANAGER',
-        'SHIFT_SUPERVISOR',
-        'CASHIER',
-        'KITCHEN_STAFF',
-      ],
+      rolesToSeed: (
+        [
+          'BRAND_OWNER',
+        ] as readonly SystemRoleName[]
+      ).concat(STANDARD_OPERATIONAL_ROLE_NAMES),
       ownerRoleName: 'BRAND_OWNER',
       fulfillmentDefaults,
     };
@@ -57,11 +63,12 @@ export function resolveTenantBootstrapPlan(params: {
 
   return {
     onboardingProfile: 'SIMPLE_SINGLE_SITE',
-    rolesToSeed: [
-      'OWNER',
-      'STAFF',
-    ],
-    ownerRoleName: 'OWNER',
+    rolesToSeed: (
+      [
+        BRAND_OWNER_ROLE_NAME,
+      ] as readonly SystemRoleName[]
+    ).concat(STANDARD_OPERATIONAL_ROLE_NAMES),
+    ownerRoleName: BRAND_OWNER_ROLE_NAME,
     fulfillmentDefaults,
   };
 }

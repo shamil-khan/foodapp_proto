@@ -1,29 +1,24 @@
 import { useMutation } from '@tanstack/react-query';
 import { CheckCircle2, KeyRound, ShieldAlert, ShieldCheck, Smartphone } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   PosDeviceContextResponse,
   RequestDevicePairingResponse,
   TerminalMode,
-} from '@/api/models.generated';
+} from '@/api/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { SixDigitOtpInput } from '@/components/ui/six-digit-otp-input';
+import { fetchStationAvailability } from '@/features/pos-team/api/pos-team-api';
+import { validateStationNumberInput } from '@/features/pos-team/domain/permission-policy';
 import { api } from '@/lib/api-client';
+import { API_ROUTES } from '@/lib/api-routes';
 import { authStore } from '@/lib/auth-store';
-
-function inferSubdomainHandle(): string {
-  if (typeof window === 'undefined') return '';
-  const host = window.location.hostname.toLowerCase();
-  const posMatch = /^pos-([a-z0-9-]+)\./.exec(host);
-  if (posMatch?.[1]) return posMatch[1];
-  if (import.meta.env.DEV && host.endsWith('.localhost')) {
-    const sub = host.slice(0, -'.localhost'.length);
-    if (sub && sub !== 'www' && sub !== 'admin') return sub;
-  }
-  return '';
-}
+import { IS_DEV_DEBUG, inferPosSubdomainHandle } from '@/lib/dev-env';
+import { collectTerminalTelemetry } from '@/lib/device-telemetry';
+import { OTP_CODE_LENGTH, STATION_NUMBER_LENGTH, sanitizeDigits } from '@/lib/numeric-input';
 
 function PairingStepOneForm(props: {
   readonly hasHostBrandHandle: boolean;
@@ -33,6 +28,12 @@ function PairingStepOneForm(props: {
   readonly onStaffIdentifierChange: (val: string) => void;
   readonly terminalLabel: string;
   readonly onTerminalLabelChange: (val: string) => void;
+  readonly stationNumber: string;
+  readonly onStationNumberChange: (val: string) => void;
+  readonly stationStatusMessage: string | null;
+  readonly isStationAvailable: boolean;
+  readonly assetTag: string;
+  readonly onAssetTagChange: (val: string) => void;
   readonly terminalMode: TerminalMode;
   readonly onTerminalModeChange: (val: TerminalMode) => void;
   readonly onRequestOtp: () => void;
@@ -45,8 +46,8 @@ function PairingStepOneForm(props: {
     <div className='space-y-3'>
       <ol className='space-y-1 rounded-2xl bg-muted/60 p-3 text-muted-foreground text-xs'>
         <li>1. Enter your Restaurant Handle and a Manager Username or Staff Code.</li>
-        <li>2. Tap Send Activation OTP to message a 6-digit code to the manager.</li>
-        <li>3. Enter the 6-digit code to permanently authorize this terminal.</li>
+        <li>2. Confirm Station Name and 4-digit Station Number, then tap Send OTP.</li>
+        <li>3. Enter the 6-digit approval code to bind this terminal.</li>
       </ol>
 
       {!props.hasHostBrandHandle && (
@@ -87,6 +88,43 @@ function PairingStepOneForm(props: {
         />
       </div>
 
+      <div className='grid grid-cols-2 gap-2.5'>
+        <div className='space-y-1'>
+          <label htmlFor='gate-station-num' className='font-medium text-xs'>
+            Station # (0001–9999)
+          </label>
+          <Input
+            id='gate-station-num'
+            inputMode='numeric'
+            maxLength={4}
+            value={props.stationNumber}
+            onChange={(e) =>
+              props.onStationNumberChange(sanitizeDigits(e.target.value, STATION_NUMBER_LENGTH))
+            }
+            placeholder='0001'
+            className='font-mono'
+          />
+          {props.stationStatusMessage && (
+            <p
+              className={`text-[11px] ${props.isStationAvailable ? 'text-emerald-600' : 'text-destructive'}`}>
+              {props.stationStatusMessage}
+            </p>
+          )}
+        </div>
+
+        <div className='space-y-1'>
+          <label htmlFor='gate-asset-tag' className='font-medium text-xs'>
+            Asset Tag (Optional)
+          </label>
+          <Input
+            id='gate-asset-tag'
+            value={props.assetTag}
+            onChange={(e) => props.onAssetTagChange(e.target.value)}
+            placeholder='e.g. IPAD-FRONT-01'
+          />
+        </div>
+      </div>
+
       <div className='space-y-1'>
         <span className='block font-medium text-xs'>Station Type</span>
         <div className='flex gap-1.5'>
@@ -111,19 +149,19 @@ function PairingStepOneForm(props: {
       <Button
         className='w-full gap-1.5'
         onPress={props.onRequestOtp}
-        isDisabled={props.isRequestPending}>
+        isDisabled={props.isRequestPending || !props.isStationAvailable}>
         <KeyRound className='size-4' />
         <span>{props.isRequestPending ? 'Sending OTP...' : 'Send Activation OTP'}</span>
       </Button>
 
-      {import.meta.env.DEV && (
+      {IS_DEV_DEBUG && (
         <div className='space-y-2 border-t border-border pt-3'>
           <Button
             variant='secondary'
             size='sm'
             className='w-full gap-1.5'
             onPress={props.onDevPair}
-            isDisabled={props.isDevPairPending}>
+            isDisabled={props.isDevPairPending || !props.isStationAvailable}>
             <ShieldCheck className='size-4' />
             <span>
               {props.isDevPairPending
@@ -162,7 +200,7 @@ function PairingStepTwoForm(props: {
           <span>OTP Sent to {props.session.maskedDestination}</span>
         </p>
         <p className='text-muted-foreground'>
-          Branch: {props.session.branchName} • Ref{' '}
+          Branch: {props.session.branchName} • Station #{props.session.stationNumber} • Ref{' '}
           <span className='font-mono'>{props.session.pairingCode}</span>
         </p>
         {props.session.devOtpPreview && (
@@ -170,18 +208,14 @@ function PairingStepTwoForm(props: {
         )}
       </div>
 
-      <div className='space-y-1'>
-        <label htmlFor='gate-otp-input' className='font-medium text-xs'>
-          6-Digit Approval Code
-        </label>
-        <Input
-          id='gate-otp-input'
-          inputMode='numeric'
-          maxLength={6}
+      <div className='space-y-1.5'>
+        <span className='block font-medium text-xs'>6-Digit Approval Code</span>
+        <SixDigitOtpInput
+          ariaLabel='6-Digit Approval Code'
+          maxLength={OTP_CODE_LENGTH}
+          showSeparator
           value={props.otpCode}
-          onChange={(e) => props.onOtpCodeChange(e.target.value.replace(/[^0-9]/g, ''))}
-          placeholder='123456'
-          className='text-center font-mono text-lg tracking-widest'
+          onChange={props.onOtpCodeChange}
         />
       </div>
 
@@ -200,11 +234,7 @@ function PairingStepTwoForm(props: {
   );
 }
 
-/**
- * Clean, zero-jargon 2-step terminal pairing gate:
- * Step 1: Enter Restaurant Handle (auto-detected from subdomain) + Manager Username/Code -> Send OTP.
- * Step 2: Enter the 6-digit OTP received by the manager to activate this terminal.
- */
+// 2-step terminal pairing gate with live 4-digit station number check, telemetry & InputOTP
 export function TerminalActivationGate(props: {
   readonly context: Exclude<
     PosDeviceContextResponse,
@@ -215,16 +245,66 @@ export function TerminalActivationGate(props: {
   readonly onPaired: () => Promise<void>;
   readonly onSkipToDevPasswordLogin?: () => void;
 }) {
-  const detectedHandle = props.context.brandHandle ?? inferSubdomainHandle();
+  const detectedHandle = props.context.brandHandle ?? inferPosSubdomainHandle();
   const [brandHandleInput, setBrandHandleInput] = useState(detectedHandle);
   const [staffIdentifier, setStaffIdentifier] = useState('');
   const [terminalLabel, setTerminalLabel] = useState('Front Counter Till 1');
+  const [stationNumber, setStationNumber] = useState('');
+  const [assetTag, setAssetTag] = useState('');
+  const [stationStatusMessage, setStationStatusMessage] = useState<string | null>(null);
+  const [isStationAvailable, setIsStationAvailable] = useState(true);
   const [terminalMode, setTerminalMode] = useState<TerminalMode>('POS');
   const [pairingSession, setPairingSession] = useState<RequestDevicePairingResponse | null>(null);
   const [otpCode, setOtpCode] = useState('');
 
   const effectiveBrandHandle = (props.context.brandHandle ?? brandHandleInput).trim().toLowerCase();
 
+  useEffect(() => {
+    if (!effectiveBrandHandle || effectiveBrandHandle.length < 2) {
+      setStationStatusMessage(null);
+      setIsStationAvailable(true);
+      return;
+    }
+
+    const localCheck = validateStationNumberInput(stationNumber);
+    if (!localCheck.isValid) {
+      setStationStatusMessage(localCheck.error);
+      setIsStationAvailable(false);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      void fetchStationAvailability({
+        brandHandle: props.context.brandHandle ? undefined : effectiveBrandHandle,
+        stationNumber: stationNumber.trim() || undefined,
+      })
+        .then((res) => {
+          if (!res) return;
+          if (!stationNumber.trim()) {
+            setStationNumber(res.nextAvailableStationNumber);
+            setStationStatusMessage(`Next free: #${res.nextAvailableStationNumber}`);
+            setIsStationAvailable(true);
+            return;
+          }
+          setIsStationAvailable(res.isRequestedAvailable);
+          setStationStatusMessage(
+            res.isRequestedAvailable
+              ? `Station #${stationNumber} is available`
+              : `Station #${stationNumber} in use (try #${res.nextAvailableStationNumber})`,
+          );
+        })
+        .catch(() => {
+          setStationStatusMessage(null);
+          setIsStationAvailable(true);
+        });
+    }, 300);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    effectiveBrandHandle,
+    props.context.brandHandle,
+    stationNumber,
+  ]);
   const requestOtpMutation = useMutation({
     mutationFn: async () => {
       if (!effectiveBrandHandle) {
@@ -233,12 +313,18 @@ export function TerminalActivationGate(props: {
       if (!staffIdentifier.trim()) {
         throw new Error('Enter a manager username or numeric staff code.');
       }
-      const { data } = await api.POST('/api/pos/device/pair/request', {
+      const telemetry = await collectTerminalTelemetry();
+      const { data } = await api.POST(API_ROUTES.DEVICES.PAIR_REQUEST, {
         body: {
           brandHandle: props.context.brandHandle ? undefined : effectiveBrandHandle,
           staffIdentifier: staffIdentifier.trim(),
+          stationNumber: stationNumber.trim() || undefined,
           terminalLabel: terminalLabel.trim() || 'Counter Terminal',
           terminalMode,
+          hardwareId: telemetry.hardwareId,
+          hardwarePlatform: telemetry.hardwarePlatform,
+          deviceModel: telemetry.deviceModel,
+          assetTag: assetTag.trim() || null,
         },
       });
       if (!data) throw new Error('Failed to create terminal pairing session.');
@@ -246,14 +332,14 @@ export function TerminalActivationGate(props: {
     },
     onSuccess: (session) => {
       setPairingSession(session);
-      setOtpCode('');
+      setOtpCode(IS_DEV_DEBUG && session.devOtpPreview ? session.devOtpPreview : '');
     },
   });
 
   const verifyOtpMutation = useMutation({
     mutationFn: async () => {
       if (!pairingSession) throw new Error('No active pairing session.');
-      const { data } = await api.POST('/api/pos/device/pair/verify', {
+      const { data } = await api.POST(API_ROUTES.DEVICES.PAIR_VERIFY, {
         body: {
           pairingSessionId: pairingSession.pairingSessionId,
           otpCode: otpCode.trim(),
@@ -272,12 +358,18 @@ export function TerminalActivationGate(props: {
       if (!effectiveBrandHandle) {
         throw new Error('Enter a Restaurant Handle first (e.g. pizza-hut).');
       }
-      const { data } = await api.POST('/api/pos/devices/dev-pair', {
+      const telemetry = await collectTerminalTelemetry();
+      const { data } = await api.POST(API_ROUTES.DEVICES.DEV_PAIR, {
         body: {
           brandHandle: props.context.brandHandle ? undefined : effectiveBrandHandle,
           staffIdentifier: staffIdentifier.trim() || '101',
+          stationNumber: stationNumber.trim() || undefined,
           terminalLabel: terminalLabel.trim() || 'Dev Counter Terminal',
           terminalMode,
+          hardwareId: telemetry.hardwareId,
+          hardwarePlatform: telemetry.hardwarePlatform,
+          deviceModel: telemetry.deviceModel,
+          assetTag: assetTag.trim() || null,
         },
       });
       if (!data) throw new Error('Dev terminal pairing failed.');
@@ -290,7 +382,7 @@ export function TerminalActivationGate(props: {
 
   const handleResetLocalCookie = async () => {
     try {
-      await api.POST('/api/pos/device/unpair');
+      await api.POST(API_ROUTES.DEVICES.UNPAIR);
     } catch {
       // Ignore network errors when clearing stale local cookie
     }
@@ -353,6 +445,12 @@ export function TerminalActivationGate(props: {
             onStaffIdentifierChange={setStaffIdentifier}
             terminalLabel={terminalLabel}
             onTerminalLabelChange={setTerminalLabel}
+            stationNumber={stationNumber}
+            onStationNumberChange={setStationNumber}
+            stationStatusMessage={stationStatusMessage}
+            isStationAvailable={isStationAvailable}
+            assetTag={assetTag}
+            onAssetTagChange={setAssetTag}
             terminalMode={terminalMode}
             onTerminalModeChange={setTerminalMode}
             onRequestOtp={() => requestOtpMutation.mutate()}

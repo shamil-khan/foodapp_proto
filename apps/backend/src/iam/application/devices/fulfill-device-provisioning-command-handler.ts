@@ -1,16 +1,19 @@
 import * as crypto from 'node:crypto';
-import type { TerminalMode } from '@foodapp/db';
 import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
+import type { TerminalMode } from '@/core/domain/shared-types';
+import type { BrandDirectory } from '@/iam/application/contracts/brand-directory';
+import type { CredentialCrypto } from '@/iam/application/contracts/credential-crypto';
+import { formatStationNumber } from '@/iam/domain/device-pairing';
 import { DeviceProvisioningAggregate } from '@/iam/domain/pos-device-aggregate';
-import type { IamLookupAdapter } from '@/iam/infrastructure/iam-lookup-adapter';
 
 export interface ProvisionedTerminalCredentialDto {
   readonly deviceId: string;
   readonly deviceCode: string;
+  readonly stationNumber: string;
   readonly rawDeviceToken: string;
   readonly terminalLabel: string;
   readonly terminalMode: TerminalMode;
@@ -37,20 +40,23 @@ export class FulfillDeviceProvisioningRequestCommandHandler
 {
   private readonly rehydrator: AggregateRehydrator;
   private readonly committer: DomainEventCommitter;
-  private readonly lookup: IamLookupAdapter;
+  private readonly directory: BrandDirectory;
+  private readonly crypto: CredentialCrypto;
   private readonly authz: AuthorizationPolicy;
   private readonly request: RequestContext;
 
   constructor(
     rehydrator: AggregateRehydrator,
     committer: DomainEventCommitter,
-    lookup: IamLookupAdapter,
+    directory: BrandDirectory,
+    cryptoService: CredentialCrypto,
     authz: AuthorizationPolicy,
     request: RequestContext,
   ) {
     this.rehydrator = rehydrator;
     this.committer = committer;
-    this.lookup = lookup;
+    this.directory = directory;
+    this.crypto = cryptoService;
     this.authz = authz;
     this.request = request;
   }
@@ -62,7 +68,9 @@ export class FulfillDeviceProvisioningRequestCommandHandler
     if (!permCheck.ok) return permCheck;
 
     // Load v0 baseline for seeded/projected provisioning requests and replay PgEventStore events
-    const baseline = await this.lookup.loadProvisioningRequestBaseline(cmd.provisioningRequestId);
+    const baseline = await this.directory.loadProvisioningRequestBaseline(
+      cmd.provisioningRequestId,
+    );
     const aggregate = await this.rehydrator.rehydrate(
       cmd.provisioningRequestId,
       DeviceProvisioningAggregate.empty,
@@ -85,23 +93,47 @@ export class FulfillDeviceProvisioningRequestCommandHandler
       );
     }
 
-    const brand = await this.lookup.findBrandById(snap.brandId);
-    const branch = await this.lookup.findBranchById(snap.branchId);
+    const brand = await this.directory.findBrandById(snap.brandId);
+    const branch = await this.directory.findBranchById(snap.branchId);
     if (!brand || !branch) {
       return err(new DomainError('TENANT_NOT_FOUND', 'Brand or branch not found.', 404));
     }
 
     const count = Math.max(1, Math.min(25, snap.quantity));
-    const deviceIds: string[] = [];
+    const takenStations = new Set(
+      await this.directory.listActiveStationNumbers(snap.brandId, snap.branchId),
+    );
+    const deviceSlots: {
+      readonly deviceId: string;
+      readonly deviceCode: string;
+      readonly stationNumber: string;
+      readonly tokenHash: string;
+    }[] = [];
+    const rawTokenByDeviceId = new Map<string, string>();
+    let cursor = 1;
     for (let i = 0; i < count; i += 1) {
-      deviceIds.push(crypto.randomUUID());
+      const deviceId = crypto.randomUUID();
+      while (cursor <= 9999 && takenStations.has(formatStationNumber(cursor))) {
+        cursor += 1;
+      }
+      const nextStation = formatStationNumber(Math.min(9999, cursor));
+      takenStations.add(nextStation);
+
+      const rawDeviceToken = this.crypto.generateDeviceSecretToken();
+      rawTokenByDeviceId.set(deviceId, rawDeviceToken);
+      deviceSlots.push({
+        deviceId,
+        deviceCode: this.crypto.generateDeviceCode(),
+        stationNumber: nextStation,
+        tokenHash: this.crypto.hashDeviceSecretToken(rawDeviceToken),
+      });
     }
 
     const fulfillRes = aggregate.fulfill(
       {
         branchName: branch.name,
         labelPrefix: cmd.labelPrefix,
-        deviceIds,
+        deviceSlots,
         fulfilledByPlatformUserId: this.request.actorId,
       },
       {
@@ -120,7 +152,14 @@ export class FulfillDeviceProvisioningRequestCommandHandler
       brandHandle: brand.handle,
       branchId: branch.id,
       branchName: branch.name,
-      devices: fulfillRes.value,
+      devices: fulfillRes.value.map((dev) => ({
+        deviceId: dev.deviceId,
+        deviceCode: dev.deviceCode,
+        stationNumber: dev.stationNumber,
+        rawDeviceToken: rawTokenByDeviceId.get(dev.deviceId) ?? '',
+        terminalLabel: dev.terminalLabel,
+        terminalMode: dev.terminalMode,
+      })),
     });
   }
 }

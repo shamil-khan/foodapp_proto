@@ -24,6 +24,7 @@ export interface AuthSession {
   actorSource: ActorSource;
   actorId: string;
   name: string;
+  avatarUrl?: string | null;
   email: string;
   phoneNumber?: string;
   role: string;
@@ -193,6 +194,14 @@ export const authStore = {
       await appStorage.setItem(LAST_POS_CONTEXT_KEY, JSON.stringify(nextLast));
     }
     notifyListeners();
+  },
+
+  async setAvatarUrl(avatarUrl: string | null): Promise<void> {
+    if (!memorySession) return;
+    await this.setSession({
+      ...memorySession,
+      avatarUrl,
+    });
   },
 
   async setActiveSupportTicket(

@@ -1,5 +1,6 @@
 import type { DbReader, redisClient, UnitOfWork } from '@foodapp/db';
 import type { ScopeInputMap, Spec, WithRequirements } from '@inferdi/inferdi';
+import type { BackendEnvConfig } from '@/config/env';
 import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
@@ -54,6 +55,7 @@ export function getActiveChildScopeFactory(): ChildScopeFactory {
  * Shared infrastructure and request-scope DI tokens available to every bounded context.
  */
 export const CORE_TOKENS = {
+  ENV: 'env',
   REQUEST: 'request',
   LOG: 'log',
   READ_DB: 'readDb',
@@ -77,6 +79,7 @@ export type CoreDeps = ScopeInputMap<{
   request: RequestContext;
   log: AppLogger;
 }> & {
+  env: Spec<BackendEnvConfig, 'singleton'>;
   readDb: Spec<DbReader, 'singleton'>;
   uow: Spec<UnitOfWork, 'singleton'>;
   readRepo: Spec<ReadRepository, 'singleton'>;

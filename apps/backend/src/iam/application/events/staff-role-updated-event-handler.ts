@@ -10,18 +10,18 @@ import {
 } from '@foodapp/db';
 import type { EventHandler } from '@/core/application/event-bus';
 import { consumerScopedEventId, type DomainEvent } from '@/core/domain/domain-event';
+import type { EffectivePermissionStore } from '@/iam/application/contracts/effective-permission-store';
 import type { StaffRoleUpdatedPayload } from '@/iam/domain/iam-events';
-import type { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
 
 // Idempotent read-model EventHandler projecting StaffRoleUpdated & invalidating Redis role cache
 export class StaffRoleUpdatedEventHandler implements EventHandler<StaffRoleUpdatedPayload> {
   public static readonly CONSUMER_NAME = 'StaffRoleUpdatedEventHandler';
   private readonly uow: UnitOfWork;
-  private readonly permissionCache: RolePermissionCache;
+  private readonly store: EffectivePermissionStore;
 
-  constructor(uow: UnitOfWork, permissionCache: RolePermissionCache) {
+  constructor(uow: UnitOfWork, store: EffectivePermissionStore) {
     this.uow = uow;
-    this.permissionCache = permissionCache;
+    this.store = store;
   }
 
   async execute(event: DomainEvent<StaffRoleUpdatedPayload>): Promise<void> {
@@ -96,7 +96,7 @@ export class StaffRoleUpdatedEventHandler implements EventHandler<StaffRoleUpdat
     });
 
     if (committed) {
-      await this.permissionCache.invalidateRole(p.roleId);
+      await this.store.invalidateRole(p.roleId);
     }
   }
 }

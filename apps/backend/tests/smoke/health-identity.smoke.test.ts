@@ -63,7 +63,7 @@ describe('Platform Health, Identity & Branch Switching', () => {
     expect(res.body.code).toBe('INVALID_CREDENTIALS');
   });
 
-  it('logs in Pizza Hut Owner (Tom) and inspects 19 rights via GET /api/me', async () => {
+  it('logs in Pizza Hut Owner (Tom) and inspects 20 permissions via GET /api/me', async () => {
     ownerToken = await loginPosStaff(client);
 
     const me = await client.get<{
@@ -77,7 +77,7 @@ describe('Platform Health, Identity & Branch Switching', () => {
 
     expect(me.status).toBe(200);
     expect(me.body.actor.source).toBe('POS_STAFF');
-    expect(me.body.actor.permissions).toHaveLength(19);
+    expect(me.body.actor.permissions).toHaveLength(20);
   });
 
   it('rejects cross-brand branch switch with 403 BRANCH_FORBIDDEN', async () => {

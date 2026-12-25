@@ -34,7 +34,13 @@ import { Route as PosAuthenticatedKioskRouteImport } from './routes/pos/_authent
 import { Route as PosAuthenticatedOrdersRouteImport } from './routes/pos/_authenticated/orders'
 import { Route as PosAuthenticatedRegisterRouteImport } from './routes/pos/_authenticated/register'
 import { Route as PosAuthenticatedSupportRouteImport } from './routes/pos/_authenticated/support'
-import { Route as PosAuthenticatedTeamRouteImport } from './routes/pos/_authenticated/team'
+import { Route as PosAuthenticatedTeamIndexRouteImport } from './routes/pos/_authenticated/team.index'
+import { Route as PosAuthenticatedTeamStaffIdRouteImport } from './routes/pos/_authenticated/team.$staffId'
+import { Route as PosAuthenticatedTeamNewRouteImport } from './routes/pos/_authenticated/team.new'
+import { Route as PosAuthenticatedTeamRolesRouteImport } from './routes/pos/_authenticated/team.roles'
+import { Route as PosAuthenticatedTeamTerminalsRouteImport } from './routes/pos/_authenticated/team.terminals'
+import { Route as PosAuthenticatedTeamRolesRoleIdRouteImport } from './routes/pos/_authenticated/team.roles.$roleId'
+import { Route as PosAuthenticatedTeamRolesNewRouteImport } from './routes/pos/_authenticated/team.roles.new'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -163,11 +169,47 @@ const PosAuthenticatedSupportRoute = PosAuthenticatedSupportRouteImport.update({
   path: '/support',
   getParentRoute: () => PosAuthenticatedRoute,
 } as any)
-const PosAuthenticatedTeamRoute = PosAuthenticatedTeamRouteImport.update({
-  id: '/team',
-  path: '/team',
+const PosAuthenticatedTeamIndexRoute =
+  PosAuthenticatedTeamIndexRouteImport.update({
+    id: '/team/',
+    path: '/team/',
+    getParentRoute: () => PosAuthenticatedRoute,
+  } as any)
+const PosAuthenticatedTeamStaffIdRoute =
+  PosAuthenticatedTeamStaffIdRouteImport.update({
+    id: '/team/$staffId',
+    path: '/team/$staffId',
+    getParentRoute: () => PosAuthenticatedRoute,
+  } as any)
+const PosAuthenticatedTeamNewRoute = PosAuthenticatedTeamNewRouteImport.update({
+  id: '/team/new',
+  path: '/team/new',
   getParentRoute: () => PosAuthenticatedRoute,
 } as any)
+const PosAuthenticatedTeamRolesRoute =
+  PosAuthenticatedTeamRolesRouteImport.update({
+    id: '/team/roles',
+    path: '/team/roles',
+    getParentRoute: () => PosAuthenticatedRoute,
+  } as any)
+const PosAuthenticatedTeamTerminalsRoute =
+  PosAuthenticatedTeamTerminalsRouteImport.update({
+    id: '/team/terminals',
+    path: '/team/terminals',
+    getParentRoute: () => PosAuthenticatedRoute,
+  } as any)
+const PosAuthenticatedTeamRolesRoleIdRoute =
+  PosAuthenticatedTeamRolesRoleIdRouteImport.update({
+    id: '/$roleId',
+    path: '/$roleId',
+    getParentRoute: () => PosAuthenticatedTeamRolesRoute,
+  } as any)
+const PosAuthenticatedTeamRolesNewRoute =
+  PosAuthenticatedTeamRolesNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => PosAuthenticatedTeamRolesRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -193,9 +235,15 @@ export interface FileRoutesByFullPath {
   '/pos/orders': typeof PosAuthenticatedOrdersRoute
   '/pos/register': typeof PosAuthenticatedRegisterRoute
   '/pos/support': typeof PosAuthenticatedSupportRoute
-  '/pos/team': typeof PosAuthenticatedTeamRoute
   '/admin/': typeof AdminAuthenticatedIndexRoute
   '/pos/': typeof PosAuthenticatedIndexRoute
+  '/pos/team/$staffId': typeof PosAuthenticatedTeamStaffIdRoute
+  '/pos/team/new': typeof PosAuthenticatedTeamNewRoute
+  '/pos/team/roles': typeof PosAuthenticatedTeamRolesRouteWithChildren
+  '/pos/team/terminals': typeof PosAuthenticatedTeamTerminalsRoute
+  '/pos/team/': typeof PosAuthenticatedTeamIndexRoute
+  '/pos/team/roles/$roleId': typeof PosAuthenticatedTeamRolesRoleIdRoute
+  '/pos/team/roles/new': typeof PosAuthenticatedTeamRolesNewRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -219,9 +267,15 @@ export interface FileRoutesByTo {
   '/pos/orders': typeof PosAuthenticatedOrdersRoute
   '/pos/register': typeof PosAuthenticatedRegisterRoute
   '/pos/support': typeof PosAuthenticatedSupportRoute
-  '/pos/team': typeof PosAuthenticatedTeamRoute
   '/admin': typeof AdminAuthenticatedIndexRoute
   '/pos': typeof PosAuthenticatedIndexRoute
+  '/pos/team/$staffId': typeof PosAuthenticatedTeamStaffIdRoute
+  '/pos/team/new': typeof PosAuthenticatedTeamNewRoute
+  '/pos/team/roles': typeof PosAuthenticatedTeamRolesRouteWithChildren
+  '/pos/team/terminals': typeof PosAuthenticatedTeamTerminalsRoute
+  '/pos/team': typeof PosAuthenticatedTeamIndexRoute
+  '/pos/team/roles/$roleId': typeof PosAuthenticatedTeamRolesRoleIdRoute
+  '/pos/team/roles/new': typeof PosAuthenticatedTeamRolesNewRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -248,9 +302,15 @@ export interface FileRoutesById {
   '/pos/_authenticated/orders': typeof PosAuthenticatedOrdersRoute
   '/pos/_authenticated/register': typeof PosAuthenticatedRegisterRoute
   '/pos/_authenticated/support': typeof PosAuthenticatedSupportRoute
-  '/pos/_authenticated/team': typeof PosAuthenticatedTeamRoute
   '/admin/_authenticated/': typeof AdminAuthenticatedIndexRoute
   '/pos/_authenticated/': typeof PosAuthenticatedIndexRoute
+  '/pos/_authenticated/team/$staffId': typeof PosAuthenticatedTeamStaffIdRoute
+  '/pos/_authenticated/team/new': typeof PosAuthenticatedTeamNewRoute
+  '/pos/_authenticated/team/roles': typeof PosAuthenticatedTeamRolesRouteWithChildren
+  '/pos/_authenticated/team/terminals': typeof PosAuthenticatedTeamTerminalsRoute
+  '/pos/_authenticated/team/': typeof PosAuthenticatedTeamIndexRoute
+  '/pos/_authenticated/team/roles/$roleId': typeof PosAuthenticatedTeamRolesRoleIdRoute
+  '/pos/_authenticated/team/roles/new': typeof PosAuthenticatedTeamRolesNewRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -278,9 +338,15 @@ export interface FileRouteTypes {
     | '/pos/orders'
     | '/pos/register'
     | '/pos/support'
-    | '/pos/team'
     | '/admin/'
     | '/pos/'
+    | '/pos/team/$staffId'
+    | '/pos/team/new'
+    | '/pos/team/roles'
+    | '/pos/team/terminals'
+    | '/pos/team/'
+    | '/pos/team/roles/$roleId'
+    | '/pos/team/roles/new'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -304,9 +370,15 @@ export interface FileRouteTypes {
     | '/pos/orders'
     | '/pos/register'
     | '/pos/support'
-    | '/pos/team'
     | '/admin'
     | '/pos'
+    | '/pos/team/$staffId'
+    | '/pos/team/new'
+    | '/pos/team/roles'
+    | '/pos/team/terminals'
+    | '/pos/team'
+    | '/pos/team/roles/$roleId'
+    | '/pos/team/roles/new'
   id:
     | '__root__'
     | '/'
@@ -332,9 +404,15 @@ export interface FileRouteTypes {
     | '/pos/_authenticated/orders'
     | '/pos/_authenticated/register'
     | '/pos/_authenticated/support'
-    | '/pos/_authenticated/team'
     | '/admin/_authenticated/'
     | '/pos/_authenticated/'
+    | '/pos/_authenticated/team/$staffId'
+    | '/pos/_authenticated/team/new'
+    | '/pos/_authenticated/team/roles'
+    | '/pos/_authenticated/team/terminals'
+    | '/pos/_authenticated/team/'
+    | '/pos/_authenticated/team/roles/$roleId'
+    | '/pos/_authenticated/team/roles/new'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -531,12 +609,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PosAuthenticatedSupportRouteImport
       parentRoute: typeof PosAuthenticatedRoute
     }
-    '/pos/_authenticated/team': {
-      id: '/pos/_authenticated/team'
+    '/pos/_authenticated/team/': {
+      id: '/pos/_authenticated/team/'
       path: '/team'
-      fullPath: '/pos/team'
-      preLoaderRoute: typeof PosAuthenticatedTeamRouteImport
+      fullPath: '/pos/team/'
+      preLoaderRoute: typeof PosAuthenticatedTeamIndexRouteImport
       parentRoute: typeof PosAuthenticatedRoute
+    }
+    '/pos/_authenticated/team/$staffId': {
+      id: '/pos/_authenticated/team/$staffId'
+      path: '/team/$staffId'
+      fullPath: '/pos/team/$staffId'
+      preLoaderRoute: typeof PosAuthenticatedTeamStaffIdRouteImport
+      parentRoute: typeof PosAuthenticatedRoute
+    }
+    '/pos/_authenticated/team/new': {
+      id: '/pos/_authenticated/team/new'
+      path: '/team/new'
+      fullPath: '/pos/team/new'
+      preLoaderRoute: typeof PosAuthenticatedTeamNewRouteImport
+      parentRoute: typeof PosAuthenticatedRoute
+    }
+    '/pos/_authenticated/team/roles': {
+      id: '/pos/_authenticated/team/roles'
+      path: '/team/roles'
+      fullPath: '/pos/team/roles'
+      preLoaderRoute: typeof PosAuthenticatedTeamRolesRouteImport
+      parentRoute: typeof PosAuthenticatedRoute
+    }
+    '/pos/_authenticated/team/terminals': {
+      id: '/pos/_authenticated/team/terminals'
+      path: '/team/terminals'
+      fullPath: '/pos/team/terminals'
+      preLoaderRoute: typeof PosAuthenticatedTeamTerminalsRouteImport
+      parentRoute: typeof PosAuthenticatedRoute
+    }
+    '/pos/_authenticated/team/roles/$roleId': {
+      id: '/pos/_authenticated/team/roles/$roleId'
+      path: '/$roleId'
+      fullPath: '/pos/team/roles/$roleId'
+      preLoaderRoute: typeof PosAuthenticatedTeamRolesRoleIdRouteImport
+      parentRoute: typeof PosAuthenticatedTeamRolesRoute
+    }
+    '/pos/_authenticated/team/roles/new': {
+      id: '/pos/_authenticated/team/roles/new'
+      path: '/new'
+      fullPath: '/pos/team/roles/new'
+      preLoaderRoute: typeof PosAuthenticatedTeamRolesNewRouteImport
+      parentRoute: typeof PosAuthenticatedTeamRolesRoute
     }
   }
 }
@@ -564,6 +684,22 @@ const AdminAuthenticatedRouteChildren: AdminAuthenticatedRouteChildren = {
 const AdminAuthenticatedRouteWithChildren =
   AdminAuthenticatedRoute._addFileChildren(AdminAuthenticatedRouteChildren)
 
+interface PosAuthenticatedTeamRolesRouteChildren {
+  PosAuthenticatedTeamRolesRoleIdRoute: typeof PosAuthenticatedTeamRolesRoleIdRoute
+  PosAuthenticatedTeamRolesNewRoute: typeof PosAuthenticatedTeamRolesNewRoute
+}
+
+const PosAuthenticatedTeamRolesRouteChildren: PosAuthenticatedTeamRolesRouteChildren =
+  {
+    PosAuthenticatedTeamRolesRoleIdRoute: PosAuthenticatedTeamRolesRoleIdRoute,
+    PosAuthenticatedTeamRolesNewRoute: PosAuthenticatedTeamRolesNewRoute,
+  }
+
+const PosAuthenticatedTeamRolesRouteWithChildren =
+  PosAuthenticatedTeamRolesRoute._addFileChildren(
+    PosAuthenticatedTeamRolesRouteChildren,
+  )
+
 interface PosAuthenticatedRouteChildren {
   PosAuthenticatedBillingRoute: typeof PosAuthenticatedBillingRoute
   PosAuthenticatedBranchesRoute: typeof PosAuthenticatedBranchesRoute
@@ -573,8 +709,12 @@ interface PosAuthenticatedRouteChildren {
   PosAuthenticatedOrdersRoute: typeof PosAuthenticatedOrdersRoute
   PosAuthenticatedRegisterRoute: typeof PosAuthenticatedRegisterRoute
   PosAuthenticatedSupportRoute: typeof PosAuthenticatedSupportRoute
-  PosAuthenticatedTeamRoute: typeof PosAuthenticatedTeamRoute
   PosAuthenticatedIndexRoute: typeof PosAuthenticatedIndexRoute
+  PosAuthenticatedTeamStaffIdRoute: typeof PosAuthenticatedTeamStaffIdRoute
+  PosAuthenticatedTeamNewRoute: typeof PosAuthenticatedTeamNewRoute
+  PosAuthenticatedTeamRolesRoute: typeof PosAuthenticatedTeamRolesRouteWithChildren
+  PosAuthenticatedTeamTerminalsRoute: typeof PosAuthenticatedTeamTerminalsRoute
+  PosAuthenticatedTeamIndexRoute: typeof PosAuthenticatedTeamIndexRoute
 }
 
 const PosAuthenticatedRouteChildren: PosAuthenticatedRouteChildren = {
@@ -586,8 +726,12 @@ const PosAuthenticatedRouteChildren: PosAuthenticatedRouteChildren = {
   PosAuthenticatedOrdersRoute: PosAuthenticatedOrdersRoute,
   PosAuthenticatedRegisterRoute: PosAuthenticatedRegisterRoute,
   PosAuthenticatedSupportRoute: PosAuthenticatedSupportRoute,
-  PosAuthenticatedTeamRoute: PosAuthenticatedTeamRoute,
   PosAuthenticatedIndexRoute: PosAuthenticatedIndexRoute,
+  PosAuthenticatedTeamStaffIdRoute: PosAuthenticatedTeamStaffIdRoute,
+  PosAuthenticatedTeamNewRoute: PosAuthenticatedTeamNewRoute,
+  PosAuthenticatedTeamRolesRoute: PosAuthenticatedTeamRolesRouteWithChildren,
+  PosAuthenticatedTeamTerminalsRoute: PosAuthenticatedTeamTerminalsRoute,
+  PosAuthenticatedTeamIndexRoute: PosAuthenticatedTeamIndexRoute,
 }
 
 const PosAuthenticatedRouteWithChildren =

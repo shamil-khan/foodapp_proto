@@ -19,26 +19,38 @@ import { ReadRepository } from '@/core/infrastructure/read-repository';
 import { GetCurrentActorQueryHandler } from '@/iam/application/auth/get-current-actor-query-handler';
 import { AssignStaffBranchAccessCommandHandler } from '@/iam/application/staff-roles/assign-staff-branch-access-command-handler';
 import { StaffMemberAggregate } from '@/iam/domain/staff-member-aggregate';
+import { DefaultAllowAllEntitlementAdapter } from '@/iam/infrastructure/default-allow-all-entitlement-adapter';
 import { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
 import { createFakeUnitOfWork } from '../helpers/fake-uow';
 import { buildCustomerContext, buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
 
 describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creation & Offset Handler', () => {
   it('exercises AssignStaffBranchAccessCommandHandler with directRules (ALLOW/DENY/windows) and existing assignment update', async () => {
-    const staff = StaffMemberAggregate.empty(SEED_IDS.TOM_STAFF);
+    const targetStaffId = 'c0000000-0000-4000-8000-000000000099';
+    const staff = StaffMemberAggregate.empty(targetStaffId);
     staff.restoreFromMemento({
-      aggregateId: SEED_IDS.TOM_STAFF,
+      aggregateId: targetStaffId,
       aggregateType: 'StaffMemberAggregate',
       version: 1,
       createdAt: new Date(),
       state: {
-        id: SEED_IDS.TOM_STAFF,
+        id: targetStaffId,
         brandId: SEED_IDS.PIZZA_HUT_BRAND,
-        name: 'Tom',
-        username: 'tom',
-        staffCode: '101',
+        fullName: 'Target Cashier',
+        preferredName: null,
+        username: 'cashier1',
+        email: null,
+        primaryPhone: null,
+        secondaryPhone: null,
+        whatsappNumber: null,
+        staffCode: '102',
         pinHash: null,
         primaryRoleId: 'role-1',
+        primaryAddress: null,
+        secondaryAddress: null,
+        avatarUrl: null,
+        idProofs: [],
+        designation: null,
       },
     });
 
@@ -46,16 +58,21 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     const fakeRehydrator: AggregateRehydrator = {
       rehydrate: async () => staff as never,
     };
+
     const fakeCommitter: DomainEventCommitter = {
       commit: async (agg) => {
         committedStaff = agg as unknown as StaffMemberAggregate;
       },
     };
+
     const fakeLookup = {
       loadStaffMemberBaseline: async () => undefined,
+      findStaffPrimaryRoleName: async () => 'CASHIER',
+      loadPermissionRiskPolicies: async () => new Map(),
       validateBranchAndRoleInBrand: async () => ({
         branchExists: true,
         roleExists: true,
+        roleName: 'CASHIER',
         rolePermissions: [
           'orders:read',
           'orders:place',
@@ -77,12 +94,13 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       fakeRehydrator,
       fakeCommitter,
       fakeLookup as never,
+      new DefaultAllowAllEntitlementAdapter(),
       new AuthorizationPolicy(req),
       req,
     );
 
     const res = await handler.execute({
-      staffId: SEED_IDS.TOM_STAFF,
+      staffId: targetStaffId,
       branchId: SEED_IDS.CLIFTON_BRANCH,
       roleId: 'role-1',
       isPrimary: true,
@@ -103,6 +121,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     expect(res.ok).toBe(true);
     expect(committedStaff).not.toBeNull();
   });
+
   it('exercises CreateBrandBranchCommandHandler & UpdateBranchOperationalStatusCommandHandler cooldown and caching', async () => {
     let committedCreatedBranch: unknown = null;
     const lockedBranch = BranchAggregate.empty(SEED_IDS.EDGBASTON_BRANCH);
@@ -145,11 +164,13 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     const fakeRehydrator: AggregateRehydrator = {
       rehydrate: async () => lockedBranch as never,
     };
+
     const fakeCommitter: DomainEventCommitter = {
       commit: async (agg) => {
         committedCreatedBranch = agg;
       },
     };
+
     const fakeBrandLookup = {
       isBranchSlugTaken: async () => false,
       findBrandMetadata: async () => ({
@@ -174,6 +195,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       new AuthorizationPolicy(req),
       req,
     );
+
     const created = await createHandler.execute({
       brandId: SEED_IDS.PIZZA_HUT_BRAND,
       name: 'Leeds Central',
@@ -184,6 +206,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       contactPersonName: 'Tom',
       contactPersonPhone: '+44-113-496-0001',
     });
+
     expect(created.ok).toBe(true);
     expect(committedCreatedBranch).not.toBeNull();
 
@@ -194,12 +217,15 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       new AuthorizationPolicy(req),
       req,
     );
+
     const blocked = await statusHandler.execute({
       branchId: SEED_IDS.EDGBASTON_BRANCH,
       operationalStatus: 'OPEN',
     });
+
     expect(blocked.ok).toBe(false);
   });
+
   it('exercises MerchantLoyaltyOffsetAppliedEventHandler & OrderSettlementFinancialsRequestedEventHandler post-commit publishing', async () => {
     let updatedSettlement = false;
     const fakeUow = createFakeUnitOfWork({
@@ -222,7 +248,6 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     });
 
     const offsetHandler = new MerchantLoyaltyOffsetAppliedEventHandler(fakeUow);
-
     await offsetHandler.execute({
       eventId: 'evt-off-1',
       aggregateId: 'settle-1',
@@ -240,6 +265,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         actorId: SEED_IDS.TOM_STAFF,
       },
     });
+
     expect(updatedSettlement).toBe(true);
 
     const timeline: string[] = [];
@@ -247,6 +273,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     postCommitBus.subscribe('BillingSettlementRecorded', async () => {
       timeline.push('EVENT_PUBLISHED');
     });
+
     const basePostCommitUow = createFakeUnitOfWork({
       queryOne: async (compiled) => {
         if (compiled.text.includes('"ProcessedEvent"')) {
@@ -266,6 +293,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         return 1;
       },
     });
+
     const postCommitUow = Object.assign({}, basePostCommitUow, {
       transaction: async <T>(
         work: Parameters<typeof basePostCommitUow.transaction<T>>[0],
@@ -284,6 +312,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       committer,
       new BillingLookupAdapter(new ReadRepository(postCommitUow)),
     );
+
     const financialsHandler = new OrderSettlementFinancialsRequestedEventHandler(
       postCommitUow,
       cmdHandler,
@@ -311,6 +340,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         actorId: 'sys',
       },
     });
+
     expect(timeline.indexOf('EVENT_PUBLISHED')).toBeGreaterThan(timeline.indexOf('TX_COMMIT'));
   });
 
@@ -329,6 +359,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         return 1;
       },
     };
+
     const fakeReadRepo = {
       exists: async () => true,
       findOne: async () => ({
@@ -353,6 +384,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
               },
             ],
     } as unknown as ReadRepository;
+
     const roleCache = new RolePermissionCache(fakeReadRepo, fakeRedis as never);
     expect(
       await roleCache.getEffectivePermissionsForStaffBranch(
@@ -362,8 +394,10 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     ).toEqual([
       'orders:read',
     ]);
+
     await roleCache.invalidateRole('role-1');
     await roleCache.invalidateStaffBranch(SEED_IDS.TOM_STAFF, SEED_IDS.CLIFTON_BRANCH);
+
     const statusCache = new BranchStatusCache(fakeRedis as never);
     await statusCache.setStatus({
       branchId: SEED_IDS.CLIFTON_BRANCH,
@@ -371,8 +405,10 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       statusLockedUntil: null,
       statusReason: null,
     });
+
     expect((await statusCache.getStatus(SEED_IDS.CLIFTON_BRANCH))?.operationalStatus).toBe('OPEN');
     await statusCache.invalidate(SEED_IDS.CLIFTON_BRANCH);
+
     const actorHandler = new GetCurrentActorQueryHandler(
       {
         findOne: async () => ({
@@ -384,7 +420,9 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       } as unknown as ReadRepository,
       buildCustomerContext(SEED_IDS.CUSTOMER_ALICE),
     );
+
     expect((await actorHandler.execute())?.email).toBe('alice@example.com');
+
     expect(
       new StandardVatStrategy()
         .calculateOrderVat([
@@ -396,6 +434,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         ])
         .totalGross.toFixed(2),
     ).toBe('12.00');
+
     expect(getAllowedOrigins().length).toBeGreaterThan(0);
   });
 });

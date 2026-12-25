@@ -1,21 +1,18 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'node:fs';
 import path from 'node:path';
-// import { getFileSink } from '@logtape/file';
 import {
   configure,
   getConsoleSink,
   getLogger,
   type Logger,
   type LogRecord,
+  type Sink,
 } from '@logtape/logtape';
+import { env } from '@/config/env';
 
-// Generates your clean timestamp string: YYYY-MM-DD_HH-MM-SS
-const getLogFilename = () => {
-  const now = new Date();
-  const dateStr = now.toISOString().split('T')[0]; // YYYY-MM-DD
-  //const timeStr = now.toTimeString().split(' ')[0].replace(/:/g, '-'); // HH-MM-SS
-  // return `dev_${dateStr}_${timeStr}.log`;
+const getLogFilename = (): string => {
+  const dateStr = new Date().toISOString().split('T')[0];
   return `dev_${dateStr}.log`;
 };
 
@@ -32,23 +29,38 @@ const customFormatter = (record: LogRecord): string => {
   return `${ts} [${level}] ${cat}: ${msg}${reqTag}\n`;
 };
 
-export const initLogger = async () => {
-  const logDir = path.join(process.cwd(), 'logs');
-  fs.mkdirSync(logDir, {
-    recursive: true,
-  });
-  const logFilePath = path.join(logDir, getLogFilename());
+// 12-Factor Cloud Logging:
+// - Production / Cloud (!env.logToFile): streams strictly to stdout/stderr with zero filesystem writes.
+// - Local Dev + Debug (env.logToFile): also appends daily dev_YYYY-MM-DD.log under ./logs.
+let loggerConfigured = false;
+
+export const initLogger = async (): Promise<void> => {
+  if (loggerConfigured) return;
+  loggerConfigured = true;
+  const sinks: Record<string, Sink> = {
+    console: getConsoleSink({
+      formatter: customFormatter,
+    }),
+  };
+  const activeSinks: string[] = [
+    'console',
+  ];
+
+  if (env.logToFile) {
+    const logDir = path.join(process.cwd(), 'logs');
+    fs.mkdirSync(logDir, {
+      recursive: true,
+    });
+    const logFilePath = path.join(logDir, getLogFilename());
+    sinks.file = (record: LogRecord) => {
+      fs.appendFileSync(logFilePath, customFormatter(record), 'utf8');
+    };
+    activeSinks.push('file');
+  }
 
   await configure({
     contextLocalStorage: new AsyncLocalStorage(),
-    sinks: {
-      console: getConsoleSink({
-        formatter: customFormatter,
-      }),
-      file: (record: LogRecord) => {
-        fs.appendFileSync(logFilePath, customFormatter(record), 'utf8');
-      },
-    },
+    sinks,
     loggers: [
       {
         category: [
@@ -62,15 +74,17 @@ export const initLogger = async () => {
       },
       {
         category: [],
-        sinks: [
-          'console',
-          'file',
-        ],
-        lowestLevel: 'debug',
+        sinks: activeSinks,
+        lowestLevel: env.isDevDebug ? 'debug' : 'info',
       },
     ],
   });
 };
+
+// Auto-initialize logger during Vitest runs when TEST_LOG_ENABLED=true
+if (env.enableTestLogs) {
+  void initLogger();
+}
 
 export class AppLogger {
   private readonly logtape: Logger;

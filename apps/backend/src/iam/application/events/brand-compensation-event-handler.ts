@@ -1,6 +1,6 @@
 import type { EventHandler } from '@/core/application/event-bus';
 import type { DomainEvent } from '@/core/domain/domain-event';
-import type { BrandOnboardingAdapter } from '@/iam/infrastructure/brand-onboarding-adapter';
+import type { BrandBootstrap } from '@/iam/application/contracts/brand-bootstrap';
 
 export interface BrandCompensationPayload {
   readonly brandId: string;
@@ -9,16 +9,13 @@ export interface BrandCompensationPayload {
 
 // Consumes BrandOnboardingCompensationRequested to roll back seeded staff/roles on onboarding failure
 export class BrandCompensationEventHandler implements EventHandler<BrandCompensationPayload> {
-  private readonly onboardingAdapter: BrandOnboardingAdapter;
+  private readonly boot: BrandBootstrap;
 
-  constructor(onboardingAdapter: BrandOnboardingAdapter) {
-    this.onboardingAdapter = onboardingAdapter;
+  constructor(boot: BrandBootstrap) {
+    this.boot = boot;
   }
 
   async execute(event: DomainEvent<BrandCompensationPayload>): Promise<void> {
-    await this.onboardingAdapter.purgeBrandRecords(
-      event.payload.brandId,
-      event.payload.ownerStaffId,
-    );
+    await this.boot.purgeBrandRecords(event.payload.brandId, event.payload.ownerStaffId);
   }
 }

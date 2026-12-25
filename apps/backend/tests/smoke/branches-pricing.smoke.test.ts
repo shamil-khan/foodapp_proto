@@ -61,12 +61,12 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
     }>('/api/pos/roles', {
       token: ownerToken,
     });
-    const ownerRoleId = rolesRes.body.roles.find((r) => r.name === 'BRAND_OWNER')?.id ?? '';
+    const managerRoleId = rolesRes.body.roles.find((r) => r.name === 'BRANCH_MANAGER')?.id ?? '';
     const assign = await client.patch(
-      `/api/pos/staff/${SEED_IDS.TOM_STAFF}/branch-access`,
+      `/api/pos/staff/${SEED_IDS.MAX_STAFF}/branch-access`,
       {
         branchId: createdBranchId,
-        roleId: ownerRoleId,
+        roleId: managerRoleId,
       },
       {
         token: ownerToken,
@@ -75,7 +75,9 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
     expect(assign.status).toBe(200);
 
     const branchToken = await loginPosStaff(client, {
-      ...SEED_CREDENTIALS.TOM_OWNER,
+      brandHandle: SEED_CREDENTIALS.TOM_OWNER.brandHandle,
+      identifier: 'max',
+      password: 'Password123!',
       branchId: createdBranchId,
     });
 

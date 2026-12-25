@@ -1,5 +1,6 @@
 import type { Permission, TerminalMode } from '@foodapp/db';
 import type { Context } from 'hono';
+import { env } from '@/config/env';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
 import { DomainError } from '@/core/domain/result';
@@ -8,13 +9,16 @@ import type { ProvisionedTerminalCredentialDto } from '@/iam/application/devices
 import type { PosDeviceSummaryDto } from '@/iam/application/devices/list-branch-devices-query-handler';
 import type { DeviceProvisioningRequestDto } from '@/iam/application/devices/list-device-provisioning-requests-query-handler';
 import type { PosStaffSessionClaims, StaffAssignedBranchDto } from '@/iam/domain/auth-actor';
+import type { IamLookupAdapter } from '@/iam/infrastructure/iam-lookup-adapter';
 import { PosDeviceCookieService } from '@/iam/infrastructure/pos-device-cookie';
 import { PosTokenService } from '@/iam/infrastructure/pos-token-service';
+import type { TerminalActiveStaffTracker } from '@/iam/infrastructure/terminal-active-staff-tracker';
 
 export interface VerifyPairingHttpDto {
   readonly success: true;
   readonly deviceId: string;
   readonly deviceCode: string;
+  readonly stationNumber: string;
   readonly terminalLabel: string;
   readonly terminalMode: TerminalMode;
   readonly brandId: string;
@@ -80,11 +84,21 @@ export class PosDeviceController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
   private readonly request: RequestContext;
+  private readonly activeStaffTracker?: TerminalActiveStaffTracker;
+  private readonly lookup?: IamLookupAdapter;
 
-  constructor(commandBus: CommandBus, queryBus: QueryBus, request: RequestContext) {
+  constructor(
+    commandBus: CommandBus,
+    queryBus: QueryBus,
+    request: RequestContext,
+    activeStaffTracker?: TerminalActiveStaffTracker,
+    lookup?: IamLookupAdapter,
+  ) {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
     this.request = request;
+    this.activeStaffTracker = activeStaffTracker;
+    this.lookup = lookup;
   }
 
   // Serializes PIN login session claims explicitly without spread operators
@@ -108,6 +122,31 @@ export class PosDeviceController {
     };
   }
 
+  async checkStationAvailability(
+    c: Context<AppEnv>,
+    query: {
+      brandHandle?: string;
+      branchId?: string;
+      branchKey?: string;
+      stationNumber?: string;
+    },
+  ) {
+    try {
+      const availability = await this.queryBus.ask('CheckStationAvailability', {
+        hostHeader: extractHostHeader(c),
+        brandHandle: query.brandHandle,
+        branchId: query.branchId,
+        branchKey: query.branchKey,
+        stationNumber: query.stationNumber,
+        clientIp: extractClientIp(c),
+      });
+      return c.json(availability, 200);
+    } catch (error) {
+      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
+      throw error;
+    }
+  }
+
   async getDeviceContext(c: Context<AppEnv>) {
     const status = await this.queryBus.ask('ResolveDeviceContext', {
       hostHeader: extractHostHeader(c),
@@ -118,6 +157,22 @@ export class PosDeviceController {
     // Clear stale browser cookie automatically when a terminal was revoked by management
     if (status.status === 'REVOKED') {
       this.deviceCookieService.clearDeviceCookie(c);
+    } else if (
+      status.status === 'PAIRED' &&
+      this.activeStaffTracker &&
+      this.request.actorSource === 'POS_STAFF' &&
+      this.request.actorId
+    ) {
+      const actor = await this.queryBus.ask('GetCurrentActor', {});
+      if (actor) {
+        await this.activeStaffTracker.recordSignIn(status.deviceId, {
+          staffId: actor.id,
+          fullName: actor.fullName ?? actor.name,
+          roleName: actor.roleName,
+          staffCode: null,
+          signedInAt: new Date().toISOString(),
+        });
+      }
     }
 
     return c.json(status, 200);
@@ -130,8 +185,13 @@ export class PosDeviceController {
       branchKey?: string;
       branchId?: string;
       staffIdentifier: string;
+      stationNumber?: string;
       terminalLabel: string;
       terminalMode?: TerminalMode;
+      hardwareId?: string;
+      hardwarePlatform?: string;
+      deviceModel?: string | null;
+      assetTag?: string | null;
     },
   ) {
     const result = await this.commandBus.dispatch('RequestDevicePairing', {
@@ -140,8 +200,13 @@ export class PosDeviceController {
       branchKey: body.branchKey,
       branchId: body.branchId,
       staffIdentifier: body.staffIdentifier,
+      stationNumber: body.stationNumber,
       terminalLabel: body.terminalLabel,
       terminalMode: body.terminalMode,
+      hardwareId: body.hardwareId,
+      hardwarePlatform: body.hardwarePlatform,
+      deviceModel: body.deviceModel,
+      assetTag: body.assetTag,
       clientIp: extractClientIp(c),
     });
 
@@ -173,6 +238,7 @@ export class PosDeviceController {
       success: true,
       deviceId: paired.deviceId,
       deviceCode: paired.deviceCode,
+      stationNumber: paired.stationNumber,
       terminalLabel: paired.terminalLabel,
       terminalMode: paired.terminalMode,
       brandId: paired.brandId,
@@ -192,11 +258,16 @@ export class PosDeviceController {
       branchKey?: string;
       branchId?: string;
       staffIdentifier: string;
+      stationNumber?: string;
       terminalLabel: string;
       terminalMode?: TerminalMode;
+      hardwareId?: string;
+      hardwarePlatform?: string;
+      deviceModel?: string | null;
+      assetTag?: string | null;
     },
   ) {
-    if (process.env.NODE_ENV === 'production') {
+    if (env.isProduction) {
       return c.json(
         {
           code: 'DEV_PAIR_DISABLED',
@@ -212,8 +283,13 @@ export class PosDeviceController {
       branchKey: body.branchKey,
       branchId: body.branchId,
       staffIdentifier: body.staffIdentifier,
+      stationNumber: body.stationNumber,
       terminalLabel: body.terminalLabel,
       terminalMode: body.terminalMode,
+      hardwareId: body.hardwareId,
+      hardwarePlatform: body.hardwarePlatform,
+      deviceModel: body.deviceModel,
+      assetTag: body.assetTag,
       clientIp: extractClientIp(c),
     });
     if (!reqResult.ok) return mapDomainErrorToHttp(c, reqResult.error);
@@ -234,7 +310,17 @@ export class PosDeviceController {
     });
   }
 
-  unpairCurrentDevice(c: Context<AppEnv>) {
+  async unpairCurrentDevice(c: Context<AppEnv>) {
+    const rawToken = this.deviceCookieService.getDeviceToken(c);
+    const deviceId = this.lookup ? await this.lookup.findDeviceIdByRawToken(rawToken) : null;
+    const result = await this.commandBus.dispatch('UnpairPosDevice', {
+      rawDeviceToken: rawToken,
+    });
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
+
+    if (deviceId && this.activeStaffTracker) {
+      await this.activeStaffTracker.clearDevice(deviceId);
+    }
     this.deviceCookieService.clearDeviceCookie(c);
     this.posTokenService.clearShiftSession(c);
     return c.json(
@@ -278,6 +364,15 @@ export class PosDeviceController {
     if (!result.ok) return mapDomainErrorToHttp(c, result.error);
 
     const token = await this.posTokenService.issueShiftSession(c, result.value);
+    if (this.activeStaffTracker) {
+      await this.activeStaffTracker.recordSignIn(deviceStatus.deviceId, {
+        staffId: result.value.staffId,
+        fullName: result.value.name,
+        roleName: result.value.roleName,
+        staffCode: body.staffCode,
+        signedInAt: new Date().toISOString(),
+      });
+    }
     return c.json(this.formatPinLoginResponse(token, result.value), 200);
   }
 
@@ -309,6 +404,30 @@ export class PosDeviceController {
     },
   ) {
     try {
+      const rawDeviceToken = this.deviceCookieService.getDeviceToken(c);
+      if (
+        rawDeviceToken &&
+        this.activeStaffTracker &&
+        this.request.actorSource === 'POS_STAFF' &&
+        this.request.actorId
+      ) {
+        const deviceCtx = await this.queryBus.ask('ResolveDeviceContext', {
+          hostHeader: extractHostHeader(c),
+          rawDeviceToken,
+          clientIp: extractClientIp(c),
+        });
+        const actor =
+          deviceCtx.status === 'PAIRED' ? await this.queryBus.ask('GetCurrentActor', {}) : null;
+        if (deviceCtx.status === 'PAIRED' && actor) {
+          await this.activeStaffTracker.recordSignIn(deviceCtx.deviceId, {
+            staffId: actor.id,
+            fullName: actor.fullName ?? actor.name,
+            roleName: actor.roleName,
+            staffCode: null,
+            signedInAt: new Date().toISOString(),
+          });
+        }
+      }
       const devices = await this.queryBus.ask('ListBranchDevices', {
         branchId: query.branchId,
         brandId: query.brandId,
@@ -334,6 +453,9 @@ export class PosDeviceController {
     });
 
     if (!result.ok) return mapDomainErrorToHttp(c, result.error);
+    if (this.activeStaffTracker) {
+      await this.activeStaffTracker.clearDevice(params.deviceId);
+    }
     return c.json(
       {
         success: true as const,

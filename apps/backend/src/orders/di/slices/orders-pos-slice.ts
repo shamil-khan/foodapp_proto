@@ -110,7 +110,14 @@ export function registerOrdersPosBindings(
   container: Container<CoreWithBusDeps & OrdersStorefrontProvides>,
 ): Container<CoreWithBusDeps & OrdersStorefrontProvides & OrdersPosProvides> {
   return container
-    .registerClass(ORDERS_POS_TOKENS.DELIVERY_PROVIDER, SimulatedCourierAdapter, [], 'singleton')
+    .registerClass(
+      ORDERS_POS_TOKENS.DELIVERY_PROVIDER,
+      SimulatedCourierAdapter,
+      [
+        CORE_TOKENS.ENV,
+      ],
+      'singleton',
+    )
     .registerClass(
       ORDERS_POS_TOKENS.PLACE_ORDER_HANDLER,
       PlacePosOrderCommandHandler,

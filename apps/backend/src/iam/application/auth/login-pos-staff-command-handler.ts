@@ -1,9 +1,14 @@
-import * as crypto from 'node:crypto';
+import { env } from '@/config/env';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
-import { type PosStaffSessionClaims, resolveActiveShiftBranch } from '@/iam/domain/auth-actor';
-import type { IamAuthRepository } from '@/iam/infrastructure/iam-auth-repository';
-import type { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
+import type { CredentialCrypto } from '@/iam/application/contracts/credential-crypto';
+import type { EffectivePermissionStore } from '@/iam/application/contracts/effective-permission-store';
+import type { IdentityDirectory } from '@/iam/application/contracts/identity-directory';
+import {
+  buildPosStaffSessionClaims,
+  type PosStaffSessionClaims,
+  resolveActiveShiftBranch,
+} from '@/iam/domain/auth-actor';
 
 export interface LoginPosStaffCommand extends Command<PosStaffSessionClaims> {
   readonly brandHandle: string;
@@ -13,32 +18,22 @@ export interface LoginPosStaffCommand extends Command<PosStaffSessionClaims> {
   readonly branchId?: string;
 }
 
-// Constant-time scrypt password verification (with dev-mode $2 mock seed bypass)
-function verifyStaffPassword(plainPassword: string, storedHash: string): boolean {
-  if (!plainPassword || !storedHash) return false;
-  const parts = storedHash.split(':');
-  if (parts.length === 2) {
-    const [salt, keyHex] = parts;
-    const keyBuffer = Buffer.from(keyHex, 'hex');
-    const derivedKey = crypto.scryptSync(plainPassword, salt, keyBuffer.length);
-    return keyBuffer.length === derivedKey.length && crypto.timingSafeEqual(keyBuffer, derivedKey);
-  }
-  if (process.env.NODE_ENV !== 'production' && storedHash.startsWith('$2')) {
-    return plainPassword.length >= 6;
-  }
-  return false;
-}
-
 // Authenticates a POS staff member by brand handle + email/username and resolves shift claims
 export class LoginPosStaffCommandHandler
   implements CommandHandler<LoginPosStaffCommand, PosStaffSessionClaims>
 {
-  private readonly authRepo: IamAuthRepository;
-  private readonly rolePermissionCache: RolePermissionCache;
+  private readonly directory: IdentityDirectory;
+  private readonly store: EffectivePermissionStore;
+  private readonly crypto: CredentialCrypto;
 
-  constructor(authRepo: IamAuthRepository, rolePermissionCache: RolePermissionCache) {
-    this.authRepo = authRepo;
-    this.rolePermissionCache = rolePermissionCache;
+  constructor(
+    directory: IdentityDirectory,
+    store: EffectivePermissionStore,
+    cryptoService: CredentialCrypto,
+  ) {
+    this.directory = directory;
+    this.store = store;
+    this.crypto = cryptoService;
   }
 
   async execute(cmd: LoginPosStaffCommand): Promise<Result<PosStaffSessionClaims>> {
@@ -49,7 +44,7 @@ export class LoginPosStaffCommandHandler
     }
 
     // Verify target brand exists and is not suspended
-    const brand = await this.authRepo.findBrandByHandle(cleanHandle);
+    const brand = await this.directory.findBrandByHandle(cleanHandle);
     if (!brand) {
       return err(new DomainError('INVALID_CREDENTIALS', 'Invalid POS staff credentials.', 401));
     }
@@ -64,13 +59,13 @@ export class LoginPosStaffCommandHandler
     }
 
     // findBrandStaffByIdentifier filters deletedAt IS NULL via .activeOnly()
-    const staff = await this.authRepo.findBrandStaffByIdentifier(brand.id, rawIdentifier);
-    if (!staff || !verifyStaffPassword(cmd.password, staff.passwordHash)) {
+    const staff = await this.directory.findBrandStaffByIdentifier(brand.id, rawIdentifier);
+    if (!staff || !this.crypto.verifyStaffPasswordHash(cmd.password, staff.passwordHash)) {
       return err(new DomainError('INVALID_CREDENTIALS', 'Invalid POS staff credentials.', 401));
     }
 
     // Fetch active branch assignments and apply domain shift-branch selection policy
-    const assignedBranches = await this.authRepo.findAssignedBranchesForStaff(brand.id, staff.id);
+    const assignedBranches = await this.directory.findAssignedBranchesForStaff(brand.id, staff.id);
     const branchRes = resolveActiveShiftBranch({
       assignedBranches,
       requestedBranchId: cmd.branchId,
@@ -80,27 +75,24 @@ export class LoginPosStaffCommandHandler
     const activeBranch = branchRes.value;
 
     // Resolve live effective permissions (role rights + direct ALLOW/DENY rules)
-    const effectivePermissions =
-      await this.rolePermissionCache.getEffectivePermissionsForStaffBranch(
-        staff.id,
-        activeBranch.branchId,
-      );
+    const effectivePermissions = await this.store.getEffectivePermissionsForStaffBranch(
+      staff.id,
+      activeBranch.branchId,
+    );
 
-    const displayEmail =
-      staff.email ?? `${staff.username ?? staff.id.slice(0, 8)}@${brand.handle}.staff.local`;
-
-    return ok({
-      staffId: staff.id,
-      brandId: staff.brandId,
-      brandHandle: brand.handle,
-      activeBranchId: activeBranch.branchId,
-      activeBranchKey: activeBranch.branchKey,
-      roleId: activeBranch.roleId,
-      roleName: activeBranch.roleName,
-      name: staff.name,
-      email: displayEmail,
-      permissions: effectivePermissions,
-      assignedBranches,
-    });
+    return ok(
+      buildPosStaffSessionClaims({
+        staffId: staff.id,
+        brandId: staff.brandId,
+        brandHandle: brand.handle,
+        activeBranch,
+        name: staff.fullName,
+        explicitEmail: staff.email,
+        username: staff.username,
+        permissions: effectivePermissions,
+        assignedBranches,
+        syntheticEmailDomain: env.syntheticEmailDomain,
+      }),
+    );
   }
 }

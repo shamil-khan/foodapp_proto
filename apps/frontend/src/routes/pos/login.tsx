@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { KeyRound, Lock, ShieldCheck, UserCheck } from 'lucide-react';
+import { Eye, KeyRound, Lock, ShieldCheck, UserCheck } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type {
   PosDeviceContextResponse,
@@ -12,26 +12,16 @@ import { TerminalActivationGate } from '@/components/pos/auth/terminal-activatio
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { DevWipeButton } from '@/components/ui/dev-wipe-button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api-client';
 import { ActorSource, authStore, type TerminalLock, TerminalMode } from '@/lib/auth-store';
+import { IS_DEV_DEBUG, inferPosSubdomainHandle } from '@/lib/dev-env';
 import { logger } from '@/logger';
 
 export const Route = createFileRoute('/pos/login')({
   component: PosLoginPage,
 });
-
-function inferSubdomainHandle(): string {
-  if (typeof window === 'undefined') return '';
-  const host = window.location.hostname.toLowerCase();
-  const posMatch = /^pos-([a-z0-9-]+)\./.exec(host);
-  if (posMatch?.[1]) return posMatch[1];
-  if (import.meta.env.DEV && host.endsWith('.localhost')) {
-    const sub = host.slice(0, -'.localhost'.length);
-    if (sub && sub !== 'www' && sub !== 'admin') return sub;
-  }
-  return '';
-}
 
 function buildInitialDeviceContext(
   existingLock: TerminalLock | null,
@@ -125,8 +115,20 @@ function PasswordShiftForm(props: {
   readonly isPending: boolean;
   readonly onSubmit: () => void;
 }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const canSubmit =
+    Boolean(props.brandHandle.trim()) &&
+    Boolean(props.identifier.trim()) &&
+    Boolean(props.password) &&
+    !props.isPending;
+
   return (
-    <div className='space-y-3'>
+    <form
+      className='space-y-3'
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (canSubmit) props.onSubmit();
+      }}>
       {props.showBrandInput && (
         <div className='space-y-1.5'>
           <label className='font-medium text-xs' htmlFor='pos-brand'>
@@ -155,12 +157,26 @@ function PasswordShiftForm(props: {
       </div>
 
       <div className='space-y-1.5'>
-        <label className='font-medium text-xs' htmlFor='pos-password'>
-          Password
-        </label>
+        <div className='flex items-center justify-between gap-2'>
+          <label className='font-medium text-xs' htmlFor='pos-password'>
+            Password
+          </label>
+          <button
+            type='button'
+            aria-label='Hold to reveal password'
+            onPointerDown={() => setShowPassword(true)}
+            onPointerUp={() => setShowPassword(false)}
+            onPointerLeave={() => setShowPassword(false)}
+            onPointerCancel={() => setShowPassword(false)}
+            onBlur={() => setShowPassword(false)}
+            className='inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-[11px] text-muted-foreground transition-colors select-none hover:bg-muted hover:text-foreground'>
+            <Eye className='size-3' />
+            <span>{showPassword ? 'Showing' : 'Hold to Show'}</span>
+          </button>
+        </div>
         <Input
           id='pos-password'
-          type='password'
+          type={showPassword ? 'text' : 'password'}
           value={props.password}
           onChange={(e) => props.onPasswordChange(e.target.value)}
           placeholder='••••••••'
@@ -180,6 +196,7 @@ function PasswordShiftForm(props: {
             ).map((item) => (
               <Button
                 key={item}
+                type='button'
                 size='sm'
                 variant={props.mode === item ? 'default' : 'outline'}
                 onPress={() => props.onModeChange(item)}>
@@ -192,18 +209,10 @@ function PasswordShiftForm(props: {
 
       {props.errorMessage && <p className='text-destructive text-xs'>{props.errorMessage}</p>}
 
-      <Button
-        className='w-full'
-        onPress={props.onSubmit}
-        isDisabled={
-          !props.brandHandle.trim() ||
-          !props.identifier.trim() ||
-          !props.password ||
-          props.isPending
-        }>
+      <Button type='submit' className='w-full' isDisabled={!canSubmit}>
         {props.isPending ? 'Signing in...' : 'Start Shift'}
       </Button>
-    </div>
+    </form>
   );
 }
 
@@ -298,6 +307,12 @@ function PosShiftSignInCard(props: {
               onSubmit={props.onSubmitPassword}
             />
           )}
+
+          {IS_DEV_DEBUG && (
+            <div className='border-t border-border pt-3'>
+              <DevWipeButton />
+            </div>
+          )}
         </CardContent>
       </Card>
     </main>
@@ -312,14 +327,14 @@ function PosLoginPage() {
   const [devSkipGate, setDevSkipGate] = useState(false);
   const [authTab, setAuthTab] = useState<'PIN' | 'PASSWORD'>('PIN');
 
-  const subdomainHandle = inferSubdomainHandle();
+  const subdomainHandle = inferPosSubdomainHandle();
   const rememberedHandle =
     existingLock?.brandHandle ?? lastPos?.brandHandle ?? subdomainHandle ?? '';
   const rememberedMode = existingLock?.mode ?? lastPos?.mode ?? TerminalMode.POS;
 
   const [brandHandle, setBrandHandle] = useState(rememberedHandle);
   const [identifier, setIdentifier] = useState('');
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState(() => (IS_DEV_DEBUG ? 'Password123!' : ''));
   const [mode, setMode] = useState<TerminalMode>(rememberedMode);
 
   const initialContext = buildInitialDeviceContext(existingLock, subdomainHandle);
@@ -435,7 +450,7 @@ function PosLoginPage() {
             await deviceContextQuery.refetch();
           }}
           onSkipToDevPasswordLogin={
-            import.meta.env.DEV
+            IS_DEV_DEBUG
               ? () => {
                   setDevSkipGate(true);
                   setAuthTab('PASSWORD');
@@ -443,6 +458,7 @@ function PosLoginPage() {
               : undefined
           }
         />
+        <DevWipeButton className='mt-3 w-full text-destructive hover:bg-destructive/10' />
       </main>
     );
   }

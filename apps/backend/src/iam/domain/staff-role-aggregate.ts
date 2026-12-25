@@ -1,18 +1,68 @@
-import { TENANT_PERMISSIONS, type TenantPermission } from '@foodapp/db';
 import { AggregateRoot } from '@/core/domain/aggregate-root';
 import type { DomainEvent, EventMetadata } from '@/core/domain/domain-event';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
+import {
+  BRAND_OWNER_ROLE_NAME,
+  BRAND_PERMISSIONS,
+  type BrandPermission,
+} from '@/core/domain/shared-types';
+import {
+  extractAuditReasonRequiredPermissions,
+  extractConsentRequiredPermissions,
+  type RiskPolicyLookupEntry,
+} from '@/iam/domain/device-pairing';
 import type {
   StaffRoleCreatedPayload,
   StaffRoleDeletedPayload,
   StaffRoleUpdatedPayload,
 } from '@/iam/domain/iam-events';
 
-const VALID_TENANT_PERMS = new Set<string>(TENANT_PERMISSIONS);
+const VALID_BRAND_PERMS = new Set<string>(BRAND_PERMISSIONS);
 
 // Filters raw permission strings against the authoritative tenant permission catalog
-export function sanitizeTenantPermissions(perms: readonly string[]): TenantPermission[] {
-  return Array.from(new Set(perms)).filter((p): p is TenantPermission => VALID_TENANT_PERMS.has(p));
+export function sanitizeBrandPermissions(perms: readonly string[]): BrandPermission[] {
+  return Array.from(new Set(perms)).filter((p): p is BrandPermission => VALID_BRAND_PERMS.has(p));
+}
+
+// Enforces explicit manager consent & audit reason when newly granted rights hit high-risk tiers
+function assertRoleRiskPolicy(params: {
+  readonly newlyAddedPermissions: readonly BrandPermission[];
+  readonly consentAcknowledged?: boolean;
+  readonly auditReason?: string | null;
+  readonly riskPolicies?: ReadonlyMap<string, RiskPolicyLookupEntry>;
+}): Result<void> {
+  if (params.newlyAddedPermissions.length === 0) return ok(undefined);
+
+  const consentPerms = extractConsentRequiredPermissions(
+    params.newlyAddedPermissions,
+    params.riskPolicies,
+  );
+  if (consentPerms.length > 0 && !params.consentAcknowledged) {
+    return err(
+      new DomainError(
+        'RISK_CONSENT_REQUIRED',
+        `Explicit manager consent is required before granting elevated permissions: ${consentPerms.join(', ')}`,
+        400,
+      ),
+    );
+  }
+
+  const auditPerms = extractAuditReasonRequiredPermissions(
+    params.newlyAddedPermissions,
+    params.riskPolicies,
+  );
+  const cleanReason = params.auditReason?.trim() ?? '';
+  if (auditPerms.length > 0 && cleanReason.length < 3) {
+    return err(
+      new DomainError(
+        'AUDIT_REASON_REQUIRED',
+        `An audit reason (minimum 3 characters) is required when granting: ${auditPerms.join(', ')}`,
+        400,
+      ),
+    );
+  }
+
+  return ok(undefined);
 }
 
 export interface StaffRoleAggregateState {
@@ -21,7 +71,7 @@ export interface StaffRoleAggregateState {
   name: string;
   description: string | null;
   isSystemRole: boolean;
-  permissions: TenantPermission[];
+  permissions: BrandPermission[];
   isDeleted: boolean;
 }
 
@@ -48,7 +98,7 @@ export class StaffRoleAggregate extends AggregateRoot<StaffRoleAggregateState> {
     return new StaffRoleAggregate(id);
   }
 
-  // Domain factory: validates role name & rights and raises StaffRoleCreated
+  // Domain factory: validates role name, rights, and 4-tier risk governance and raises StaffRoleCreated
   public static createCustom(
     roleId: string,
     params: {
@@ -56,6 +106,9 @@ export class StaffRoleAggregate extends AggregateRoot<StaffRoleAggregateState> {
       readonly name: string;
       readonly description?: string;
       readonly permissions: readonly string[];
+      readonly consentAcknowledged?: boolean;
+      readonly auditReason?: string | null;
+      readonly riskPolicies?: ReadonlyMap<string, RiskPolicyLookupEntry>;
     },
     metadata: EventMetadata,
   ): Result<StaffRoleAggregate> {
@@ -66,12 +119,31 @@ export class StaffRoleAggregate extends AggregateRoot<StaffRoleAggregateState> {
       );
     }
 
-    const cleanPerms = sanitizeTenantPermissions(params.permissions);
+    // Reserve ownership role names so custom roles can never impersonate protected billing principals
+    if (cleanName === BRAND_OWNER_ROLE_NAME) {
+      return err(
+        new DomainError(
+          'RESERVED_ROLE_NAME',
+          `Role name "${cleanName}" is reserved for protected brand ownership principals.`,
+          403,
+        ),
+      );
+    }
+
+    const cleanPerms = sanitizeBrandPermissions(params.permissions);
     if (cleanPerms.length === 0) {
       return err(
         new DomainError('INVALID_PERMISSIONS', 'At least one valid right is required.', 400),
       );
     }
+
+    const riskRes = assertRoleRiskPolicy({
+      newlyAddedPermissions: cleanPerms,
+      consentAcknowledged: params.consentAcknowledged,
+      auditReason: params.auditReason,
+      riskPolicies: params.riskPolicies,
+    });
+    if (!riskRes.ok) return riskRes;
 
     const initialState = createEmptyRoleState();
     initialState.id = roleId;
@@ -86,6 +158,8 @@ export class StaffRoleAggregate extends AggregateRoot<StaffRoleAggregateState> {
         name: cleanName,
         description: params.description?.trim() ?? null,
         permissions: cleanPerms,
+        consentAcknowledged: params.consentAcknowledged,
+        auditReason: params.auditReason?.trim() || null,
       },
       {
         requestId: metadata.requestId,
@@ -103,6 +177,9 @@ export class StaffRoleAggregate extends AggregateRoot<StaffRoleAggregateState> {
       readonly name?: string;
       readonly description?: string | null;
       readonly permissions: readonly string[];
+      readonly consentAcknowledged?: boolean;
+      readonly auditReason?: string | null;
+      readonly riskPolicies?: ReadonlyMap<string, RiskPolicyLookupEntry>;
     },
     metadata: EventMetadata,
   ): Result<void> {
@@ -116,14 +193,33 @@ export class StaffRoleAggregate extends AggregateRoot<StaffRoleAggregateState> {
       );
     }
 
-    const cleanPerms = sanitizeTenantPermissions(params.permissions);
+    const cleanPerms = sanitizeBrandPermissions(params.permissions);
     if (cleanPerms.length === 0) {
       return err(
         new DomainError('INVALID_PERMISSIONS', 'At least one valid right is required.', 400),
       );
     }
 
+    const existingSet = new Set<BrandPermission>(this.state.permissions);
+    const newlyAdded = cleanPerms.filter((perm) => !existingSet.has(perm));
+    const riskRes = assertRoleRiskPolicy({
+      newlyAddedPermissions: newlyAdded,
+      consentAcknowledged: params.consentAcknowledged,
+      auditReason: params.auditReason,
+      riskPolicies: params.riskPolicies,
+    });
+    if (!riskRes.ok) return riskRes;
+
     const nextName = params.name ? params.name.trim().toUpperCase() : this.state.name;
+    if (nextName === BRAND_OWNER_ROLE_NAME) {
+      return err(
+        new DomainError(
+          'RESERVED_ROLE_NAME',
+          `Role name "${nextName}" is reserved for protected brand ownership principals.`,
+          403,
+        ),
+      );
+    }
     const nextDescription =
       params.description !== undefined ? params.description : this.state.description;
 
@@ -135,6 +231,8 @@ export class StaffRoleAggregate extends AggregateRoot<StaffRoleAggregateState> {
         name: nextName,
         description: nextDescription,
         permissions: cleanPerms,
+        consentAcknowledged: params.consentAcknowledged,
+        auditReason: params.auditReason?.trim() || null,
       },
       {
         requestId: metadata.requestId,

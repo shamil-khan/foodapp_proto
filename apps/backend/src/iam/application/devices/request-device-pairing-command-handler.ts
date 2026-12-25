@@ -1,19 +1,18 @@
 import * as crypto from 'node:crypto';
-import type { redisClient, TerminalMode } from '@foodapp/db';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
+import type { RedisClientType } from '@/core/di/core-tokens';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
-import type { DevicePairingOtpPort } from '@/iam/application/device-pairing-port';
+import type { TerminalMode } from '@/core/domain/shared-types';
+import type { BrandDirectory } from '@/iam/application/contracts/brand-directory';
+import type { CredentialCrypto } from '@/iam/application/contracts/credential-crypto';
+import type { EffectivePermissionStore } from '@/iam/application/contracts/effective-permission-store';
+import type { PairingOtpSender } from '@/iam/application/contracts/pairing-otp-sender';
 import {
-  generatePairingCode,
-  generateSixDigitOtp,
-  hashOtpCode,
+  findLowestAvailableStationNumber,
   isIpInCidrList,
   resolvePosHostBrandHandle,
+  validateFourDigitStationNumber,
 } from '@/iam/domain/device-pairing';
-import type { IamLookupAdapter } from '@/iam/infrastructure/iam-lookup-adapter';
-import type { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
-
-type RedisClientType = typeof redisClient;
 
 const PAIRING_SESSION_TTL_MINUTES = 10;
 
@@ -26,8 +25,14 @@ export interface PendingPairingSessionRecord {
   readonly branchName: string;
   readonly branchKey: string;
   readonly initiatedByStaffId: string;
+  readonly stationNumber: string;
   readonly terminalLabel: string;
   readonly terminalMode: TerminalMode;
+  readonly hardwareId: string;
+  readonly hardwarePlatform: string;
+  readonly deviceModel: string | null;
+  readonly pairedIpAddress: string | null;
+  readonly assetTag: string | null;
   readonly otpSalt: string;
   readonly otpHash: string;
   readonly attemptCount: number;
@@ -38,6 +43,7 @@ export interface PendingPairingSessionRecord {
 export interface RequestDevicePairingResult {
   readonly pairingSessionId: string;
   readonly pairingCode: string;
+  readonly stationNumber: string;
   readonly brandHandle: string;
   readonly brandName: string;
   readonly branchId: string;
@@ -53,8 +59,13 @@ export interface RequestDevicePairingCommand extends Command<RequestDevicePairin
   readonly branchKey?: string;
   readonly branchId?: string;
   readonly staffIdentifier: string;
+  readonly stationNumber?: string;
   readonly terminalLabel: string;
   readonly terminalMode?: TerminalMode;
+  readonly hardwareId?: string;
+  readonly hardwarePlatform?: string;
+  readonly deviceModel?: string | null;
+  readonly assetTag?: string | null;
   readonly clientIp?: string | null;
 }
 
@@ -62,20 +73,23 @@ export interface RequestDevicePairingCommand extends Command<RequestDevicePairin
 export class RequestDevicePairingCommandHandler
   implements CommandHandler<RequestDevicePairingCommand, RequestDevicePairingResult>
 {
-  private readonly lookup: IamLookupAdapter;
-  private readonly rolePermissionCache: RolePermissionCache;
-  private readonly otpPort: DevicePairingOtpPort;
+  private readonly directory: BrandDirectory;
+  private readonly store: EffectivePermissionStore;
+  private readonly otpSender: PairingOtpSender;
+  private readonly crypto: CredentialCrypto;
   private readonly redis: RedisClientType;
 
   constructor(
-    lookup: IamLookupAdapter,
-    rolePermissionCache: RolePermissionCache,
-    otpPort: DevicePairingOtpPort,
+    directory: BrandDirectory,
+    store: EffectivePermissionStore,
+    otpSender: PairingOtpSender,
+    cryptoService: CredentialCrypto,
     redis: RedisClientType,
   ) {
-    this.lookup = lookup;
-    this.rolePermissionCache = rolePermissionCache;
-    this.otpPort = otpPort;
+    this.directory = directory;
+    this.store = store;
+    this.otpSender = otpSender;
+    this.crypto = cryptoService;
     this.redis = redis;
   }
 
@@ -105,7 +119,7 @@ export class RequestDevicePairingCommandHandler
       };
     }
 
-    const brand = await this.lookup.findBrandByHandleForPairing(cleanHandle);
+    const brand = await this.directory.findBrandByHandleForPairing(cleanHandle);
 
     if (!brand) {
       return {
@@ -124,7 +138,7 @@ export class RequestDevicePairingCommandHandler
 
   // Resolves target active branch by ID, slug key, or single-branch default
   private async resolveBranch(brandId: string, cmd: RequestDevicePairingCommand) {
-    const branches = await this.lookup.listActiveBranchesForPairing(brandId);
+    const branches = await this.directory.listActiveBranchesForPairing(brandId);
 
     if (branches.length === 0) {
       return {
@@ -176,7 +190,7 @@ export class RequestDevicePairingCommandHandler
 
   // Verifies authorizing staff exists, is assigned to the branch, and holds pos:devices:pair
   private async resolveAuthorizingStaff(brandId: string, branchId: string, rawIdentifier: string) {
-    const staff = await this.lookup.findStaffForPairing(brandId, rawIdentifier);
+    const staff = await this.directory.findStaffForPairing(brandId, rawIdentifier);
     if (!staff) {
       return {
         error: new DomainError(
@@ -187,7 +201,7 @@ export class RequestDevicePairingCommandHandler
       };
     }
 
-    const isAssigned = await this.lookup.isStaffAssignedToBranch(staff.id, branchId);
+    const isAssigned = await this.directory.isStaffAssignedToBranch(staff.id, branchId);
     if (!isAssigned) {
       return {
         error: new DomainError(
@@ -198,10 +212,7 @@ export class RequestDevicePairingCommandHandler
       };
     }
 
-    const permissions = await this.rolePermissionCache.getEffectivePermissionsForStaffBranch(
-      staff.id,
-      branchId,
-    );
+    const permissions = await this.store.getEffectivePermissionsForStaffBranch(staff.id, branchId);
     if (!permissions.includes('pos:devices:pair')) {
       return {
         error: new DomainError(
@@ -215,6 +226,35 @@ export class RequestDevicePairingCommandHandler
     return {
       staff,
     };
+  }
+
+  // Validates explicit 4-digit station number or auto-allocates lowest available station in branch
+  private async resolveStationNumber(
+    brandId: string,
+    branchId: string,
+    branchName: string,
+    requestedStation?: string,
+  ): Promise<Result<string>> {
+    const activeStations = await this.directory.listActiveStationNumbers(brandId, branchId);
+    const lowestAvailable = findLowestAvailableStationNumber(activeStations);
+    if (!requestedStation || requestedStation.trim().length === 0) {
+      return ok(lowestAvailable);
+    }
+
+    const stationRes = validateFourDigitStationNumber(requestedStation);
+    if (!stationRes.ok) return stationRes;
+
+    if (activeStations.includes(stationRes.value)) {
+      return err(
+        new DomainError(
+          'STATION_NUMBER_TAKEN',
+          `Station #${stationRes.value} is already active in ${branchName}. Choose another 4-digit number or leave blank for #${lowestAvailable}.`,
+          409,
+        ),
+      );
+    }
+
+    return ok(stationRes.value);
   }
 
   async execute(cmd: RequestDevicePairingCommand): Promise<Result<RequestDevicePairingResult>> {
@@ -250,9 +290,17 @@ export class RequestDevicePairingCommandHandler
     const { staff } = staffRes;
 
     const cleanLabel = cmd.terminalLabel.trim();
+    const stationRes = await this.resolveStationNumber(
+      brand.id,
+      branch.id,
+      branch.name,
+      cmd.stationNumber,
+    );
+    if (!stationRes.ok) return stationRes;
+    const resolvedStationNumber = stationRes.value;
 
     // Enforce unique active station name per branch before dispatching OTP
-    if (await this.lookup.isTerminalLabelTaken(brand.id, branch.id, cleanLabel)) {
+    if (await this.directory.isTerminalLabelTaken(brand.id, branch.id, cleanLabel)) {
       return err(
         new DomainError(
           'TERMINAL_LABEL_TAKEN',
@@ -262,24 +310,64 @@ export class RequestDevicePairingCommandHandler
       );
     }
 
+    return ok(
+      await this.createAndDispatchSession({
+        brand,
+        branch,
+        staff,
+        stationNumber: resolvedStationNumber,
+        cleanLabel,
+        cmd,
+      }),
+    );
+  }
+
+  // Persists the pending pairing session in Redis and dispatches the 6-digit OTP to the manager
+  private async createAndDispatchSession(params: {
+    readonly brand: {
+      readonly id: string;
+      readonly name: string;
+      readonly handle: string;
+    };
+    readonly branch: {
+      readonly id: string;
+      readonly name: string;
+      readonly branchKey: string;
+    };
+    readonly staff: {
+      readonly id: string;
+      readonly name: string;
+      readonly email: string | null;
+      readonly phoneNumber: string | null;
+    };
+    readonly stationNumber: string;
+    readonly cleanLabel: string;
+    readonly cmd: RequestDevicePairingCommand;
+  }): Promise<RequestDevicePairingResult> {
     const pairingSessionId = crypto.randomUUID();
-    const pairingCode = generatePairingCode();
-    const otpCode = generateSixDigitOtp();
-    const otpSalt = crypto.randomBytes(16).toString('hex');
-    const otpHash = hashOtpCode(otpCode, otpSalt);
+    const pairingCode = this.crypto.generatePairingCode();
+    const otpCode = this.crypto.generateSixDigitOtp();
+    const otpSalt = this.crypto.generateOtpSalt();
+    const otpHash = this.crypto.hashOtpCode(otpCode, otpSalt);
     const expiresAt = new Date(Date.now() + PAIRING_SESSION_TTL_MINUTES * 60_000).toISOString();
 
     const sessionRecord: PendingPairingSessionRecord = {
       pairingSessionId,
       pairingCode,
-      brandId: brand.id,
-      brandHandle: brand.handle,
-      branchId: branch.id,
-      branchName: branch.name,
-      branchKey: branch.branchKey,
-      initiatedByStaffId: staff.id,
-      terminalLabel: cleanLabel,
-      terminalMode: cmd.terminalMode ?? 'POS',
+      brandId: params.brand.id,
+      brandHandle: params.brand.handle,
+      branchId: params.branch.id,
+      branchName: params.branch.name,
+      branchKey: params.branch.branchKey,
+      initiatedByStaffId: params.staff.id,
+      stationNumber: params.stationNumber,
+      terminalLabel: params.cleanLabel,
+      terminalMode: params.cmd.terminalMode ?? 'POS',
+      hardwareId: params.cmd.hardwareId?.trim() || `web-${pairingSessionId}`,
+      hardwarePlatform: params.cmd.hardwarePlatform?.trim().toUpperCase() || 'WEB',
+      deviceModel: params.cmd.deviceModel?.trim() || null,
+      pairedIpAddress: params.cmd.clientIp?.trim() || null,
+      assetTag: params.cmd.assetTag?.trim() || null,
       otpSalt,
       otpHash,
       attemptCount: 0,
@@ -298,28 +386,29 @@ export class RequestDevicePairingCommandHandler
       EX: ttlSeconds,
     });
 
-    const delivery = await this.otpPort.sendPairingOtp({
-      brandId: brand.id,
-      brandHandle: brand.handle,
-      branchName: branch.name,
-      terminalLabel: cleanLabel,
-      recipientName: staff.name,
-      recipientPhone: staff.phoneNumber,
-      recipientEmail: staff.email,
+    const delivery = await this.otpSender.sendPairingOtp({
+      brandId: params.brand.id,
+      brandHandle: params.brand.handle,
+      branchName: params.branch.name,
+      terminalLabel: params.cleanLabel,
+      recipientName: params.staff.name,
+      recipientPhone: params.staff.phoneNumber,
+      recipientEmail: params.staff.email,
       otpCode,
       expiresInMinutes: PAIRING_SESSION_TTL_MINUTES,
     });
 
-    return ok({
+    return {
       pairingSessionId,
       pairingCode,
-      brandHandle: brand.handle,
-      brandName: brand.name,
-      branchId: branch.id,
-      branchName: branch.name,
+      stationNumber: params.stationNumber,
+      brandHandle: params.brand.handle,
+      brandName: params.brand.name,
+      branchId: params.branch.id,
+      branchName: params.branch.name,
       maskedDestination: delivery.maskedDestination,
       expiresAt,
       devOtpPreview: delivery.devOtpPreview,
-    });
+    };
   }
 }

@@ -1,4 +1,5 @@
 import * as crypto from 'node:crypto';
+import { type BackendEnvConfig, env } from '@/config/env';
 import type {
   DeliveryDispatchRequest,
   DeliveryDispatchResult,
@@ -14,10 +15,8 @@ const COURIER_EVENT_MAP: Record<string, OrderStatus> = {
   DELIVERY_FAILED: 'CANCELLED',
 };
 
-const DEFAULT_WEBHOOK_SECRET = 'dev_delivery_webhook_secret_change_in_prod';
-
-function getDeliveryWebhookSecret(): string {
-  return process.env.DELIVERY_WEBHOOK_SECRET?.trim() || DEFAULT_WEBHOOK_SECRET;
+function getDeliveryWebhookSecret(config: BackendEnvConfig = env): string {
+  return config.deliveryWebhookSecret;
 }
 
 export function signDeliveryWebhookPayload(rawBody: string): string {
@@ -39,8 +38,10 @@ function isValidWebhookSignature(rawBody: string, providedSig?: string): boolean
  */
 export class SimulatedCourierAdapter implements DeliveryProviderPort {
   public readonly providerCode: string;
+  private readonly config: BackendEnvConfig;
 
-  constructor(providerCode = 'stuart') {
+  constructor(config: BackendEnvConfig = env, providerCode = 'stuart') {
+    this.config = config;
     this.providerCode = providerCode;
   }
 
@@ -59,7 +60,7 @@ export class SimulatedCourierAdapter implements DeliveryProviderPort {
     return {
       providerCode: this.providerCode,
       externalDeliveryId: jobId,
-      trackingUrl: `https://fapp.local.${this.providerCode}/${jobId}`,
+      trackingUrl: `${this.config.courierTrackingBaseUrl}/${this.providerCode}/${jobId}`,
       estimatedPickupMinutes: 12,
       rawResponse,
     };

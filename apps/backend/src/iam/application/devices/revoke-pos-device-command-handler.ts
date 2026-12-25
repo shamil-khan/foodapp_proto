@@ -3,8 +3,8 @@ import type { AuthorizationPolicy, RequestContext } from '@/core/application/aut
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
+import type { BrandDirectory } from '@/iam/application/contracts/brand-directory';
 import { PosDeviceAggregate } from '@/iam/domain/pos-device-aggregate';
-import type { IamLookupAdapter } from '@/iam/infrastructure/iam-lookup-adapter';
 
 export interface RevokePosDeviceCommand extends Command {
   readonly deviceId: string;
@@ -14,27 +14,27 @@ export interface RevokePosDeviceCommand extends Command {
 export class RevokePosDeviceCommandHandler implements CommandHandler<RevokePosDeviceCommand> {
   private readonly rehydrator: AggregateRehydrator;
   private readonly committer: DomainEventCommitter;
-  private readonly lookup: IamLookupAdapter;
+  private readonly directory: BrandDirectory;
   private readonly authz: AuthorizationPolicy;
   private readonly request: RequestContext;
 
   constructor(
     rehydrator: AggregateRehydrator,
     committer: DomainEventCommitter,
-    lookup: IamLookupAdapter,
+    directory: BrandDirectory,
     authz: AuthorizationPolicy,
     request: RequestContext,
   ) {
     this.rehydrator = rehydrator;
     this.committer = committer;
-    this.lookup = lookup;
+    this.directory = directory;
     this.authz = authz;
     this.request = request;
   }
 
   async execute(cmd: RevokePosDeviceCommand): Promise<Result<void>> {
     // Load v0 baseline for seeded/projected terminal rows and replay PgEventStore events
-    const baseline = await this.lookup.loadDeviceBaseline(cmd.deviceId);
+    const baseline = await this.directory.loadDeviceBaseline(cmd.deviceId);
     const aggregate = await this.rehydrator.rehydrate(
       cmd.deviceId,
       PosDeviceAggregate.empty,

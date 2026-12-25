@@ -100,7 +100,7 @@ async function runSqlMigrations(dbUrl: string): Promise<void> {
       }
     }
 
-    console.log('Database setup and all 5 migration steps are complete.');
+    console.log(`Database setup and all ${files.length} migration steps are complete.`);
   } finally {
     await client.end();
   }

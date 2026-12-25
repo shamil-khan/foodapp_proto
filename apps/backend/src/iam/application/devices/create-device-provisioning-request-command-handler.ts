@@ -1,11 +1,11 @@
 import * as crypto from 'node:crypto';
-import type { DeviceProvisioningStatus, TerminalMode } from '@foodapp/db';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
+import type { DeviceProvisioningStatus, TerminalMode } from '@/core/domain/shared-types';
+import type { BrandDirectory } from '@/iam/application/contracts/brand-directory';
 import { DeviceProvisioningAggregate } from '@/iam/domain/pos-device-aggregate';
-import type { IamLookupAdapter } from '@/iam/infrastructure/iam-lookup-adapter';
 
 export interface CreateDeviceProvisioningRequestResult {
   readonly requestId: string;
@@ -28,18 +28,18 @@ export class CreateDeviceProvisioningRequestCommandHandler
     CommandHandler<CreateDeviceProvisioningRequestCommand, CreateDeviceProvisioningRequestResult>
 {
   private readonly committer: DomainEventCommitter;
-  private readonly lookup: IamLookupAdapter;
+  private readonly directory: BrandDirectory;
   private readonly authz: AuthorizationPolicy;
   private readonly request: RequestContext;
 
   constructor(
     committer: DomainEventCommitter,
-    lookup: IamLookupAdapter,
+    directory: BrandDirectory,
     authz: AuthorizationPolicy,
     request: RequestContext,
   ) {
     this.committer = committer;
-    this.lookup = lookup;
+    this.directory = directory;
     this.authz = authz;
     this.request = request;
   }
@@ -47,7 +47,7 @@ export class CreateDeviceProvisioningRequestCommandHandler
   async execute(
     cmd: CreateDeviceProvisioningRequestCommand,
   ): Promise<Result<CreateDeviceProvisioningRequestResult>> {
-    const branch = await this.lookup.findBranchWithBrand(cmd.branchId);
+    const branch = await this.directory.findBranchWithBrand(cmd.branchId);
     if (!branch) {
       return err(new DomainError('BRANCH_NOT_FOUND', 'Target branch not found.', 404));
     }

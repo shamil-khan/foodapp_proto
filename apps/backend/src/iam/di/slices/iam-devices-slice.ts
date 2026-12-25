@@ -6,6 +6,11 @@ import { CORE_TOKENS, type CoreWithBusDeps } from '@/core/di/core-tokens';
 import type { DomainEvent } from '@/core/domain/domain-event';
 import type { Result } from '@/core/domain/result';
 import {
+  type CheckStationAvailabilityQuery,
+  CheckStationAvailabilityQueryHandler,
+  type StationAvailabilityDto,
+} from '@/iam/application/devices/check-station-availability-query-handler';
+import {
   type CreateDeviceProvisioningRequestCommand,
   CreateDeviceProvisioningRequestCommandHandler,
   type CreateDeviceProvisioningRequestResult,
@@ -40,6 +45,10 @@ import {
   RevokePosDeviceCommandHandler,
 } from '@/iam/application/devices/revoke-pos-device-command-handler';
 import {
+  type UnpairPosDeviceCommand,
+  UnpairPosDeviceCommandHandler,
+} from '@/iam/application/devices/unpair-pos-device-command-handler';
+import {
   type VerifyDevicePairingOtpCommand,
   VerifyDevicePairingOtpCommandHandler,
   type VerifyDevicePairingOtpResult,
@@ -48,12 +57,14 @@ import { DeviceProvisioningFulfilledEventHandler } from '@/iam/application/event
 import { DeviceProvisioningRequestedEventHandler } from '@/iam/application/events/device-provisioning-requested-event-handler';
 import { PosDevicePairedEventHandler } from '@/iam/application/events/pos-device-paired-event-handler';
 import { PosDeviceRevokedEventHandler } from '@/iam/application/events/pos-device-revoked-event-handler';
+import { PosDeviceUnpairedEventHandler } from '@/iam/application/events/pos-device-unpaired-event-handler';
 import { IAM_AUTH_TOKENS, type IamAuthProvides } from '@/iam/di/slices/iam-auth-slice';
 import type {
   DeviceProvisioningFulfilledPayload,
   DeviceProvisioningRequestedPayload,
   PosDevicePairedPayload,
   PosDeviceRevokedPayload,
+  PosDeviceUnpairedPayload,
 } from '@/iam/domain/iam-events';
 import { FakeDevDevicePairingOtpAdapter } from '@/iam/infrastructure/fake-otp-adapter';
 import { PosDeviceController } from '@/iam/services/devices/pos-device-controller';
@@ -70,6 +81,7 @@ declare module '@/core/application/cqrs' {
       Result<VerifyDevicePairingOtpResult>
     >;
     RevokePosDevice: CommandSpec<RevokePosDeviceCommand, Result<void>>;
+    UnpairPosDevice: CommandSpec<UnpairPosDeviceCommand, Result<void>>;
     CreateDeviceProvisioningRequest: CommandSpec<
       CreateDeviceProvisioningRequestCommand,
       Result<CreateDeviceProvisioningRequestResult>
@@ -82,6 +94,7 @@ declare module '@/core/application/cqrs' {
 
   interface AppQueryMap {
     ResolveDeviceContext: QuerySpec<ResolveDeviceContextQuery, ResolvedDeviceGateStatus>;
+    CheckStationAvailability: QuerySpec<CheckStationAvailabilityQuery, StationAvailabilityDto>;
     ListBranchDevices: QuerySpec<ListBranchDevicesQuery, PosDeviceSummaryDto[]>;
     ListDeviceProvisioningRequests: QuerySpec<
       ListDeviceProvisioningRequestsQuery,
@@ -94,13 +107,16 @@ const IAM_DEVICES_TOKENS = {
   OTP_ADAPTER: 'devicePairingOtpAdapter',
   POS_DEVICE_PAIRED_EVENT_HANDLER: 'posDevicePairedEventHandler',
   POS_DEVICE_REVOKED_EVENT_HANDLER: 'posDeviceRevokedEventHandler',
+  POS_DEVICE_UNPAIRED_EVENT_HANDLER: 'posDeviceUnpairedEventHandler',
   DEVICE_PROVISIONING_REQUESTED_EVENT_HANDLER: 'deviceProvisioningRequestedEventHandler',
   DEVICE_PROVISIONING_FULFILLED_EVENT_HANDLER: 'deviceProvisioningFulfilledEventHandler',
   RESOLVE_DEVICE_CONTEXT_HANDLER: 'resolveDeviceContextQueryHandler',
+  CHECK_STATION_AVAILABILITY_HANDLER: 'checkStationAvailabilityQueryHandler',
   LIST_BRANCH_DEVICES_HANDLER: 'listBranchDevicesQueryHandler',
   REQUEST_DEVICE_PAIRING_HANDLER: 'requestDevicePairingCommandHandler',
   VERIFY_DEVICE_PAIRING_OTP_HANDLER: 'verifyDevicePairingOtpCommandHandler',
   REVOKE_POS_DEVICE_HANDLER: 'revokePosDeviceCommandHandler',
+  UNPAIR_POS_DEVICE_HANDLER: 'unpairPosDeviceCommandHandler',
   LIST_DEVICE_PROVISIONING_REQUESTS_HANDLER: 'listDeviceProvisioningRequestsQueryHandler',
   CREATE_DEVICE_PROVISIONING_REQUEST_HANDLER: 'createDeviceProvisioningRequestCommandHandler',
   FULFILL_DEVICE_PROVISIONING_REQUEST_HANDLER: 'fulfillDeviceProvisioningRequestCommandHandler',
@@ -111,6 +127,7 @@ export type IamDevicesProvides = {
   devicePairingOtpAdapter: Spec<FakeDevDevicePairingOtpAdapter, 'singleton'>;
   posDevicePairedEventHandler: Spec<PosDevicePairedEventHandler, 'singleton'>;
   posDeviceRevokedEventHandler: Spec<PosDeviceRevokedEventHandler, 'singleton'>;
+  posDeviceUnpairedEventHandler: Spec<PosDeviceUnpairedEventHandler, 'singleton'>;
   deviceProvisioningRequestedEventHandler: Spec<
     DeviceProvisioningRequestedEventHandler,
     'singleton'
@@ -120,6 +137,7 @@ export type IamDevicesProvides = {
     'singleton'
   >;
   resolveDeviceContextQueryHandler: Spec<ResolveDeviceContextQueryHandler, 'singleton'>;
+  checkStationAvailabilityQueryHandler: Spec<CheckStationAvailabilityQueryHandler, 'singleton'>;
   listBranchDevicesQueryHandler: WithRequirements<
     Spec<ListBranchDevicesQueryHandler, 'scoped'>,
     'request'
@@ -128,6 +146,10 @@ export type IamDevicesProvides = {
   verifyDevicePairingOtpCommandHandler: Spec<VerifyDevicePairingOtpCommandHandler, 'singleton'>;
   revokePosDeviceCommandHandler: WithRequirements<
     Spec<RevokePosDeviceCommandHandler, 'scoped'>,
+    'request'
+  >;
+  unpairPosDeviceCommandHandler: WithRequirements<
+    Spec<UnpairPosDeviceCommandHandler, 'scoped'>,
     'request'
   >;
   listDeviceProvisioningRequestsQueryHandler: WithRequirements<
@@ -150,7 +172,14 @@ export function registerIamDevicesBindings(
   container: Container<CoreWithBusDeps & IamAuthProvides>,
 ): Container<CoreWithBusDeps & IamAuthProvides & IamDevicesProvides> {
   return container
-    .registerClass(IAM_DEVICES_TOKENS.OTP_ADAPTER, FakeDevDevicePairingOtpAdapter, [], 'singleton')
+    .registerClass(
+      IAM_DEVICES_TOKENS.OTP_ADAPTER,
+      FakeDevDevicePairingOtpAdapter,
+      [
+        CORE_TOKENS.ENV,
+      ],
+      'singleton',
+    )
     .registerClass(
       IAM_DEVICES_TOKENS.POS_DEVICE_PAIRED_EVENT_HANDLER,
       PosDevicePairedEventHandler,
@@ -162,6 +191,14 @@ export function registerIamDevicesBindings(
     .registerClass(
       IAM_DEVICES_TOKENS.POS_DEVICE_REVOKED_EVENT_HANDLER,
       PosDeviceRevokedEventHandler,
+      [
+        CORE_TOKENS.UOW,
+      ],
+      'singleton',
+    )
+    .registerClass(
+      IAM_DEVICES_TOKENS.POS_DEVICE_UNPAIRED_EVENT_HANDLER,
+      PosDeviceUnpairedEventHandler,
       [
         CORE_TOKENS.UOW,
       ],
@@ -189,6 +226,16 @@ export function registerIamDevicesBindings(
       [
         CORE_TOKENS.READ_REPO,
         IAM_AUTH_TOKENS.AUTH_REPO,
+        IAM_AUTH_TOKENS.CREDENTIAL_CRYPTO,
+      ],
+      'singleton',
+    )
+    .registerClass(
+      IAM_DEVICES_TOKENS.CHECK_STATION_AVAILABILITY_HANDLER,
+      CheckStationAvailabilityQueryHandler,
+      [
+        IAM_AUTH_TOKENS.LOOKUP_ADAPTER,
+        CORE_TOKENS.REDIS,
       ],
       'singleton',
     )
@@ -199,6 +246,7 @@ export function registerIamDevicesBindings(
         CORE_TOKENS.READ_REPO,
         CORE_TOKENS.AUTHZ,
         CORE_TOKENS.REQUEST,
+        IAM_AUTH_TOKENS.ACTIVE_STAFF_TRACKER,
       ],
       'scoped',
     )
@@ -209,6 +257,7 @@ export function registerIamDevicesBindings(
         IAM_AUTH_TOKENS.LOOKUP_ADAPTER,
         IAM_AUTH_TOKENS.ROLE_PERMISSION_CACHE,
         IAM_DEVICES_TOKENS.OTP_ADAPTER,
+        IAM_AUTH_TOKENS.CREDENTIAL_CRYPTO,
         CORE_TOKENS.REDIS,
       ],
       'singleton',
@@ -219,6 +268,7 @@ export function registerIamDevicesBindings(
       [
         CORE_TOKENS.COMMITTER,
         IAM_AUTH_TOKENS.LOOKUP_ADAPTER,
+        IAM_AUTH_TOKENS.CREDENTIAL_CRYPTO,
         CORE_TOKENS.REDIS,
       ],
       'singleton',
@@ -226,6 +276,18 @@ export function registerIamDevicesBindings(
     .registerClass(
       IAM_DEVICES_TOKENS.REVOKE_POS_DEVICE_HANDLER,
       RevokePosDeviceCommandHandler,
+      [
+        CORE_TOKENS.REHYDRATOR,
+        CORE_TOKENS.COMMITTER,
+        IAM_AUTH_TOKENS.LOOKUP_ADAPTER,
+        CORE_TOKENS.AUTHZ,
+        CORE_TOKENS.REQUEST,
+      ],
+      'scoped',
+    )
+    .registerClass(
+      IAM_DEVICES_TOKENS.UNPAIR_POS_DEVICE_HANDLER,
+      UnpairPosDeviceCommandHandler,
       [
         CORE_TOKENS.REHYDRATOR,
         CORE_TOKENS.COMMITTER,
@@ -263,6 +325,7 @@ export function registerIamDevicesBindings(
         CORE_TOKENS.REHYDRATOR,
         CORE_TOKENS.COMMITTER,
         IAM_AUTH_TOKENS.LOOKUP_ADAPTER,
+        IAM_AUTH_TOKENS.CREDENTIAL_CRYPTO,
         CORE_TOKENS.AUTHZ,
         CORE_TOKENS.REQUEST,
       ],
@@ -275,6 +338,8 @@ export function registerIamDevicesBindings(
         CORE_TOKENS.COMMAND_BUS,
         CORE_TOKENS.QUERY_BUS,
         CORE_TOKENS.REQUEST,
+        IAM_AUTH_TOKENS.ACTIVE_STAFF_TRACKER,
+        IAM_AUTH_TOKENS.LOOKUP_ADAPTER,
       ],
       'scoped',
     );
@@ -294,6 +359,9 @@ export function registerIamDevicesCommands(
     c.get(IAM_DEVICES_TOKENS.VERIFY_DEVICE_PAIRING_OTP_HANDLER),
   );
   commandBus.register('RevokePosDevice', c.get(IAM_DEVICES_TOKENS.REVOKE_POS_DEVICE_HANDLER), {
+    requiredPermission: 'pos:devices:pair',
+  });
+  commandBus.register('UnpairPosDevice', c.get(IAM_DEVICES_TOKENS.UNPAIR_POS_DEVICE_HANDLER), {
     requiredPermission: 'pos:devices:pair',
   });
   commandBus.register(
@@ -321,6 +389,10 @@ export function registerIamDevicesQueries(
     'ResolveDeviceContext',
     c.get(IAM_DEVICES_TOKENS.RESOLVE_DEVICE_CONTEXT_HANDLER),
   );
+  queryBus.register(
+    'CheckStationAvailability',
+    c.get(IAM_DEVICES_TOKENS.CHECK_STATION_AVAILABILITY_HANDLER),
+  );
   queryBus.register('ListBranchDevices', c.get(IAM_DEVICES_TOKENS.LIST_BRANCH_DEVICES_HANDLER), {
     requiredPermission: 'pos:devices:pair',
   });
@@ -344,6 +416,11 @@ export function registerIamDevicesSubscribers(
     scope
       .get(IAM_DEVICES_TOKENS.POS_DEVICE_REVOKED_EVENT_HANDLER)
       .execute(event as DomainEvent<PosDeviceRevokedPayload>),
+  );
+  bus.subscribe('PosDeviceUnpaired', (event) =>
+    scope
+      .get(IAM_DEVICES_TOKENS.POS_DEVICE_UNPAIRED_EVENT_HANDLER)
+      .execute(event as DomainEvent<PosDeviceUnpairedPayload>),
   );
   bus.subscribe('DeviceProvisioningRequested', (event) =>
     scope

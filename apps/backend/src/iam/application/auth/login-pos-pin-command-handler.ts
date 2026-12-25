@@ -1,16 +1,16 @@
-import type { redisClient } from '@foodapp/db';
+import { env } from '@/config/env';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
+import type { RedisClientType } from '@/core/di/core-tokens';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
-import { type PosStaffSessionClaims, resolveActiveShiftBranch } from '@/iam/domain/auth-actor';
+import type { CredentialCrypto } from '@/iam/application/contracts/credential-crypto';
+import type { EffectivePermissionStore } from '@/iam/application/contracts/effective-permission-store';
+import type { IdentityDirectory } from '@/iam/application/contracts/identity-directory';
 import {
-  validateNumericPin,
-  validateStaffCode,
-  verifyNumericPin,
-} from '@/iam/domain/device-pairing';
-import type { IamAuthRepository } from '@/iam/infrastructure/iam-auth-repository';
-import type { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
-
-type RedisClientType = typeof redisClient;
+  buildPosStaffSessionClaims,
+  type PosStaffSessionClaims,
+  resolveActiveShiftBranch,
+} from '@/iam/domain/auth-actor';
+import { validateNumericPin, validateStaffCode } from '@/iam/domain/device-pairing';
 
 const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCKOUT_SECONDS = 15 * 60;
@@ -26,17 +26,20 @@ export interface LoginPosPinCommand extends Command<PosStaffSessionClaims> {
 export class LoginPosPinCommandHandler
   implements CommandHandler<LoginPosPinCommand, PosStaffSessionClaims>
 {
-  private readonly authRepo: IamAuthRepository;
-  private readonly rolePermissionCache: RolePermissionCache;
+  private readonly directory: IdentityDirectory;
+  private readonly store: EffectivePermissionStore;
+  private readonly crypto: CredentialCrypto;
   private readonly redis: RedisClientType;
 
   constructor(
-    authRepo: IamAuthRepository,
-    rolePermissionCache: RolePermissionCache,
+    directory: IdentityDirectory,
+    store: EffectivePermissionStore,
+    crypto: CredentialCrypto,
     redis: RedisClientType,
   ) {
-    this.authRepo = authRepo;
-    this.rolePermissionCache = rolePermissionCache;
+    this.directory = directory;
+    this.store = store;
+    this.crypto = crypto;
     this.redis = redis;
   }
 
@@ -91,13 +94,13 @@ export class LoginPosPinCommandHandler
     const lockError = await this.checkPinLockout(cmd.brandId, codeRes.value);
     if (lockError) return err(lockError);
 
-    const brand = await this.authRepo.findBrandById(cmd.brandId);
+    const brand = await this.directory.findBrandById(cmd.brandId);
     if (!brand?.isActiveOverride) {
       return err(new DomainError('TENANT_SUSPENDED', 'Brand account is suspended.', 403));
     }
 
     // findBrandStaffByCode filters deletedAt IS NULL via .activeOnly()
-    const staff = await this.authRepo.findBrandStaffByCode(brand.id, codeRes.value);
+    const staff = await this.directory.findBrandStaffByCode(brand.id, codeRes.value);
     if (!staff) {
       return err(await this.recordFailedPinAttempt(brand.id, codeRes.value));
     }
@@ -112,7 +115,7 @@ export class LoginPosPinCommandHandler
       );
     }
 
-    if (!verifyNumericPin(pinRes.value, staff.pinHash)) {
+    if (!this.crypto.verifyNumericPin(pinRes.value, staff.pinHash)) {
       return err(await this.recordFailedPinAttempt(brand.id, codeRes.value));
     }
 
@@ -120,7 +123,7 @@ export class LoginPosPinCommandHandler
     await this.redis.del(this.pinAttemptKey(brand.id, codeRes.value));
 
     // Verify staff member holds an assignment on the paired terminal branch
-    const assignedBranches = await this.authRepo.findAssignedBranchesForStaff(brand.id, staff.id);
+    const assignedBranches = await this.directory.findAssignedBranchesForStaff(brand.id, staff.id);
     const branchRes = resolveActiveShiftBranch({
       assignedBranches,
       requestedBranchId: cmd.activeBranchId,
@@ -129,28 +132,25 @@ export class LoginPosPinCommandHandler
     if (!branchRes.ok) return branchRes;
 
     const activeBranch = branchRes.value;
-    const effectivePermissions =
-      await this.rolePermissionCache.getEffectivePermissionsForStaffBranch(
-        staff.id,
-        activeBranch.branchId,
-      );
+    const effectivePermissions = await this.store.getEffectivePermissionsForStaffBranch(
+      staff.id,
+      activeBranch.branchId,
+    );
 
-    const displayEmail =
-      staff.email ??
-      `${staff.username ?? staff.staffCode ?? staff.id.slice(0, 8)}@${brand.handle}.staff.local`;
-
-    return ok({
-      staffId: staff.id,
-      brandId: staff.brandId,
-      brandHandle: brand.handle,
-      activeBranchId: activeBranch.branchId,
-      activeBranchKey: activeBranch.branchKey,
-      roleId: activeBranch.roleId,
-      roleName: activeBranch.roleName,
-      name: staff.name,
-      email: displayEmail,
-      permissions: effectivePermissions,
-      assignedBranches,
-    });
+    return ok(
+      buildPosStaffSessionClaims({
+        staffId: staff.id,
+        brandId: staff.brandId,
+        brandHandle: brand.handle,
+        activeBranch,
+        name: staff.fullName,
+        explicitEmail: staff.email,
+        username: staff.username,
+        staffCode: staff.staffCode,
+        permissions: effectivePermissions,
+        assignedBranches,
+        syntheticEmailDomain: env.syntheticEmailDomain,
+      }),
+    );
   }
 }

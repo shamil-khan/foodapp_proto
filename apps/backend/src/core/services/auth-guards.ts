@@ -9,6 +9,7 @@ import {
 import type { Context, MiddlewareHandler } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
+import { isDevicePairingGateEnforced } from '@/config/env';
 import type { AppEnv } from '@/container';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
 
@@ -236,11 +237,7 @@ function isDevicePairingEnforcementActive(c: Context<AppEnv>): boolean {
   if (overrideHeader === 'true' || overrideHeader === '1') return true;
   if (overrideHeader === 'false' || overrideHeader === '0') return false;
 
-  const envFlag = process.env.POS_ENFORCE_DEVICE_PAIRING?.trim().toLowerCase();
-  if (envFlag === 'true' || envFlag === '1') return true;
-  if (envFlag === 'false' || envFlag === '0') return false;
-
-  return process.env.NODE_ENV === 'production';
+  return isDevicePairingGateEnforced();
 }
 
 function extractPosHostHandle(rawHost?: string | null): string | null {
@@ -320,16 +317,31 @@ class PairedTerminalPolicy extends BaseGuardPolicy {
   ): Promise<GuardOutcome> {
     const uow = httpContext.var.di.get('uow');
     const rCols = BrandTable.cols;
-    const brand = await uow.queryOne(
-      sqlSelect(BrandTable)
-        .select([
-          rCols.handle,
-          rCols.isActiveOverride,
-        ])
-        .whereEq(rCols.id, device.brandId)
-        .activeOnly()
-        .compile(),
-    );
+    const bCols = BrandBranchTable.cols;
+
+    const [brand, branch] = await Promise.all([
+      uow.queryOne(
+        sqlSelect(BrandTable)
+          .select([
+            rCols.handle,
+            rCols.isActiveOverride,
+          ])
+          .whereEq(rCols.id, device.brandId)
+          .activeOnly()
+          .compile(),
+      ),
+      uow.queryOne(
+        sqlSelect(BrandBranchTable)
+          .select([
+            bCols.isActive,
+          ])
+          .whereEq(bCols.id, device.branchId)
+          .whereEq(bCols.brandId, device.brandId)
+          .activeOnly()
+          .compile(),
+      ),
+    ]);
+
     if (!brand?.isActiveOverride) {
       return deny(403, 'DEVICE_SUSPENDED', 'Brand tenant is inactive or suspended.');
     }
@@ -352,17 +364,6 @@ class PairedTerminalPolicy extends BaseGuardPolicy {
       );
     }
 
-    const bCols = BrandBranchTable.cols;
-    const branch = await uow.queryOne(
-      sqlSelect(BrandBranchTable)
-        .select([
-          bCols.isActive,
-        ])
-        .whereEq(bCols.id, device.branchId)
-        .whereEq(bCols.brandId, device.brandId)
-        .activeOnly()
-        .compile(),
-    );
     if (!branch?.isActive) {
       return deny(403, 'DEVICE_SUSPENDED', 'Assigned terminal branch is inactive.');
     }

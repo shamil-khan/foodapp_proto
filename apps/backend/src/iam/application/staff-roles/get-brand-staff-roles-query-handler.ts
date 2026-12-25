@@ -1,8 +1,8 @@
 import {
+  type BrandPermission,
   StaffRolePermissionTable,
   StaffRoleTable,
   sqlSelect,
-  type TenantPermission,
 } from '@foodapp/db';
 import type { AuthorizationPolicy } from '@/core/application/authorization';
 import type { Query, QueryHandler } from '@/core/application/cqrs';
@@ -15,7 +15,7 @@ export interface StaffRoleWithRightsDto {
   readonly name: string;
   readonly description: string | null;
   readonly isSystemRole: boolean;
-  readonly permissions: readonly TenantPermission[];
+  readonly permissions: readonly BrandPermission[];
 }
 
 export interface GetBrandStaffRolesQuery extends Query<StaffRoleWithRightsDto[]> {
@@ -35,9 +35,19 @@ export class GetBrandStaffRolesQueryHandler
   }
 
   async execute(query: GetBrandStaffRolesQuery): Promise<StaffRoleWithRightsDto[]> {
-    const access = this.authz.assertBrandAccess(query.brandId, 'staff:roles:manage');
-    if (!access.ok) {
-      throw new DomainError(access.error.code, access.error.message, 403);
+    // Align with HTTP route guard so staff managers (holding staff:manage without
+    // staff:roles:manage) can still load selectable roles when onboarding/editing team members.
+    const tenantAccess = this.authz.assertBrandAccess(query.brandId);
+    if (!tenantAccess.ok) {
+      throw new DomainError(tenantAccess.error.code, tenantAccess.error.message, 403);
+    }
+
+    const permAccess = this.authz.assertAnyPermission([
+      'staff:roles:manage',
+      'staff:manage',
+    ]);
+    if (!permAccess.ok) {
+      throw new DomainError(permAccess.error.code, permAccess.error.message, 403);
     }
 
     const rCols = StaffRoleTable.cols;
@@ -73,10 +83,10 @@ export class GetBrandStaffRolesQueryHandler
 
     const permRows = await this.readRepo.findMany(permsQuery);
 
-    const permsByRole = new Map<string, TenantPermission[]>();
+    const permsByRole = new Map<string, BrandPermission[]>();
     for (const row of permRows) {
       const list = permsByRole.get(row.staffRoleId) ?? [];
-      list.push(row.permission as TenantPermission);
+      list.push(row.permission as BrandPermission);
       permsByRole.set(row.staffRoleId, list);
     }
 

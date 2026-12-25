@@ -64,10 +64,26 @@ export class RedisIdempotencyStore implements IdempotencyStorePort {
   }
 }
 
+// Recursively canonicalizes JSON object keys so nested payloads hash deterministically
+function canonicalizeJson(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map((item) => canonicalizeJson(item));
+  }
+  if (typeof value === 'object' && value !== null) {
+    const record = value as Record<string, unknown>;
+    const sorted: Record<string, unknown> = {};
+    for (const key of Object.keys(record).sort()) {
+      sorted[key] = canonicalizeJson(record[key]);
+    }
+    return sorted;
+  }
+  return value;
+}
+
 function hashRequestPayload(rawBody: string): string {
   try {
     const parsed = JSON.parse(rawBody) as unknown;
-    const canonical = JSON.stringify(parsed, Object.keys(parsed as Record<string, unknown>).sort());
+    const canonical = JSON.stringify(canonicalizeJson(parsed));
     return crypto.createHash('sha256').update(canonical).digest('hex');
   } catch {
     return crypto.createHash('sha256').update(rawBody).digest('hex');

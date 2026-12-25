@@ -12,43 +12,17 @@ import {
   type UnitOfWork,
   UserTable,
 } from '@foodapp/db';
+import type {
+  AuthBrandRecord,
+  AuthStaffRecord,
+  CustomerUserRecord,
+  IdentityDirectory,
+  PlatformAdminUserRecord,
+} from '@/iam/application/contracts/identity-directory';
 import type { StaffAssignedBranchDto } from '@/iam/domain/auth-actor';
 
-export interface CustomerUserRecord {
-  readonly id: string;
-  readonly name: string;
-  readonly email: string;
-  readonly phoneNumber: string | null;
-  readonly role: string;
-}
-
-export interface PlatformAdminUserRecord {
-  readonly id: string;
-  readonly email: string;
-  readonly name: string;
-  readonly role: string;
-  readonly banned: boolean | null;
-}
-
-export interface AuthBrandRecord {
-  readonly id: string;
-  readonly handle: string;
-  readonly isActiveOverride: boolean;
-}
-
-export interface AuthStaffRecord {
-  readonly id: string;
-  readonly brandId: string;
-  readonly staffCode: string | null;
-  readonly username: string | null;
-  readonly name: string;
-  readonly email: string | null;
-  readonly passwordHash: string;
-  readonly pinHash: string | null;
-}
-
 // Pure persistence & data-access repository for customer, POS staff, and platform admin auth
-export class IamAuthRepository {
+export class IamAuthRepository implements IdentityDirectory {
   private readonly uow: UnitOfWork;
 
   constructor(uow: UnitOfWork) {
@@ -190,12 +164,13 @@ export class IamAuthRepository {
         sCols.brandId,
         sCols.staffCode,
         sCols.username,
-        sCols.name,
+        sCols.fullName,
         sCols.email,
         sCols.passwordHash,
         sCols.pinHash,
       ])
       .whereEq(sCols.brandId, brandId)
+      .whereNull(sCols.suspendedAt)
       .activeOnly();
 
     if (identifier.includes('@')) {
@@ -217,13 +192,14 @@ export class IamAuthRepository {
           sCols.brandId,
           sCols.staffCode,
           sCols.username,
-          sCols.name,
+          sCols.fullName,
           sCols.email,
           sCols.passwordHash,
           sCols.pinHash,
         ])
         .whereEq(sCols.brandId, brandId)
         .whereEq(sCols.staffCode, staffCode)
+        .whereNull(sCols.suspendedAt)
         .activeOnly()
         .compile(),
     );
@@ -239,13 +215,14 @@ export class IamAuthRepository {
           sCols.brandId,
           sCols.staffCode,
           sCols.username,
-          sCols.name,
+          sCols.fullName,
           sCols.email,
           sCols.passwordHash,
           sCols.pinHash,
         ])
         .whereEq(sCols.id, staffId)
         .whereEq(sCols.brandId, brandId)
+        .whereNull(sCols.suspendedAt)
         .activeOnly()
         .compile(),
     );

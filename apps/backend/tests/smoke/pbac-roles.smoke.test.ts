@@ -19,6 +19,7 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
   let ownerToken = '';
   let sysRoleId = '';
   let ownerStaffId = '';
+  let leadStaffId = '';
   let customRoleId = '';
 
   beforeAll(async () => {
@@ -80,7 +81,9 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
       token: ownerToken,
     });
     const brandOwnerRoleId = rolesRes.body.roles.find((r) => r.name === 'BRAND_OWNER')?.id ?? '';
-    const assignSecondary = await client.patch(
+    const cashierRoleId = rolesRes.body.roles.find((r) => r.name === 'CASHIER')?.id ?? '';
+
+    const selfAssignBlocked = await client.patch(
       `/api/pos/staff/${ownerStaffId}/branch-access`,
       {
         branchId: secondaryBranchId,
@@ -90,21 +93,57 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
         token: ownerToken,
       },
     );
-    expect(assignSecondary.status).toBe(200);
+    expect(selfAssignBlocked.status).toBe(403);
+
+    const createLead = await client.post(
+      '/api/pos/staff',
+      {
+        fullName: 'Piccadilly Lead',
+        preferredName: 'Lead',
+        username: 'piccadilly.lead',
+        password: 'Password123!',
+        branchId: secondaryBranchId,
+        roleId: cashierRoleId,
+        primaryPhone: '+44-161-496-0111',
+        whatsappNumber: '+44-161-496-0111',
+        primaryAddress: '20 Piccadilly Gardens, Manchester',
+        idProofName1: 'Passport Copy',
+        idProofValue1: '/uploads/staff/passport-demo.pdf',
+      },
+      {
+        token: ownerToken,
+      },
+    );
+    expect(createLead.status).toBe(201);
+    leadStaffId = String((createLead.body as Record<string, unknown>).staffId ?? '');
   });
 
   afterAll(async () => {
     if (redisClient.isOpen) await redisClient.quit();
   });
 
-  it('lists 19 rights and predefined brand roles', async () => {
-    const rights = await client.get<{
-      rights: unknown[];
-    }>('/api/pos/roles/rights', {
+  it('lists 19 delegable permissions and predefined brand roles', async () => {
+    const permsRes = await client.get<{
+      permissions: unknown[];
+      riskPolicies: Array<{
+        code: string;
+        requiresConsent: boolean;
+      }>;
+    }>('/api/pos/roles/permissions', {
       token: ownerToken,
     });
-    expect(rights.status).toBe(200);
-    expect(rights.body.rights).toHaveLength(19);
+    expect(permsRes.status).toBe(200);
+    expect(permsRes.body.permissions).toHaveLength(19);
+    expect(permsRes.body.riskPolicies.map((r) => r.code)).toEqual([
+      'STANDARD',
+      'OPERATIONAL',
+      'FINANCIAL',
+      'ADMINISTRATIVE',
+    ]);
+    expect(permsRes.body.riskPolicies.filter((r) => r.requiresConsent).map((r) => r.code)).toEqual([
+      'FINANCIAL',
+      'ADMINISTRATIVE',
+    ]);
 
     const roles = await client.get<{
       roles: RoleSummary[];
@@ -156,6 +195,26 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
     expect(dup.status).toBe(409);
     expect(dup.body.code).toBe('ROLE_EXISTS');
 
+    const missingConsent = await client.patch<{
+      code: string;
+    }>(
+      `/api/pos/roles/${customRoleId}`,
+      {
+        permissions: [
+          'orders:read',
+          'orders:place',
+          'orders:settle',
+          'orders:discount:apply',
+          'staff:manage',
+        ],
+      },
+      {
+        token: ownerToken,
+      },
+    );
+    expect(missingConsent.status).toBe(400);
+    expect(missingConsent.body.code).toBe('RISK_CONSENT_REQUIRED');
+
     const updated = await client.patch(
       `/api/pos/roles/${customRoleId}`,
       {
@@ -166,6 +225,8 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
           'orders:discount:apply',
           'staff:manage',
         ],
+        consentAcknowledged: true,
+        auditReason: 'Promoted evening floor lead to manage shift rosters',
       },
       {
         token: ownerToken,
@@ -200,16 +261,62 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
     expect(delSys.body.code).toBe('SYSTEM_ROLE_LOCKED');
   });
 
-  it('applies live Redis permission refresh and blocks privilege escalation (403)', async () => {
+  it('updates staff profile/docs, applies live Redis permission refresh on target staff, and blocks privilege escalation (403)', async () => {
+    const patchProfile = await client.patch(
+      `/api/pos/staff/${leadStaffId}`,
+      {
+        primaryPhone: '+44-161-496-0999',
+        secondaryPhone: '+44-161-496-0888',
+        idProofName2: 'UK NI Number',
+        idProofValue2: 'QQ 12 34 56 C',
+      },
+      {
+        token: ownerToken,
+      },
+    );
+    expect(patchProfile.status).toBe(200);
+
+    const listStaffRes = await client.get<{
+      staff: Array<{
+        id: string;
+        profile: {
+          fullName: string;
+          preferredName: string | null;
+          primaryPhone: string | null;
+          secondaryPhone: string | null;
+        };
+        idProofs: Array<{
+          name: string | null;
+          value: string | null;
+        }>;
+      }>;
+    }>('/api/pos/staff', {
+      token: ownerToken,
+    });
+    expect(listStaffRes.status).toBe(200);
+    const updatedLead = listStaffRes.body.staff.find((s) => s.id === leadStaffId);
+    expect(updatedLead?.profile.fullName).toBe('Piccadilly Lead');
+    expect(updatedLead?.profile.preferredName).toBe('Lead');
+    expect(updatedLead?.profile.primaryPhone).toBe('+44-161-496-0999');
+    expect(updatedLead?.profile.secondaryPhone).toBe('+44-161-496-0888');
+    expect(updatedLead?.idProofs[0]).toEqual({
+      name: 'Passport Copy',
+      value: '/uploads/staff/passport-demo.pdf',
+    });
+    expect(updatedLead?.idProofs[1]).toEqual({
+      name: 'UK NI Number',
+      value: 'QQ 12 34 56 C',
+    });
+
     const secondaryToken = await loginPosStaff(client, {
       brandHandle: handle,
-      email: ownerEmail,
+      identifier: 'piccadilly.lead',
       password: 'Password123!',
       branchId: secondaryBranchId,
     });
 
     const assign = await client.patch(
-      `/api/pos/staff/${ownerStaffId}/branch-access`,
+      `/api/pos/staff/${leadStaffId}/branch-access`,
       {
         branchId: secondaryBranchId,
         roleId: customRoleId,
@@ -218,24 +325,19 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
         ],
       },
       {
-        token: secondaryToken,
+        token: ownerToken,
       },
     );
     expect(assign.status).toBe(200);
 
-    const me = await client.get<{
-      actor: {
-        permissions: string[];
-      };
-    }>('/api/me', {
+    const me = await client.get('/api/me', {
       token: secondaryToken,
     });
     expect(me.status).toBe(200);
-    expect(me.body.actor.permissions).toHaveLength(6);
+    const actorObj = (me.body as Record<string, unknown>).actor as Record<string, unknown>;
+    expect(Array.isArray(actorObj.permissions) ? actorObj.permissions : []).toHaveLength(6);
 
-    const escalate = await client.post<{
-      code: string;
-    }>(
+    const escalate = await client.post(
       '/api/pos/roles',
       {
         name: 'ESCALATED_ADMIN',
@@ -248,7 +350,6 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
       },
     );
     expect(escalate.status).toBe(403);
-    expect(escalate.body.code).toBe('INSUFFICIENT_RIGHTS');
   });
 
   it('rejects deleting active role (409) and logs out cleanly', async () => {

@@ -1,0 +1,67 @@
+# FoodApp (`fapp`) — Ubiquitous Language & Data Dictionary
+
+> **Enforcement:** Enforced automatically in `@foodapp/backend` via `tests/unit/architecture.context-isolation.spec.ts` (`STRICT_LANGUAGE_CONTEXTS`) and `docs/uprotocol.md` / `docs/be-protocol.md`. Never introduce banned legacy words (`Governance`, `Tenant`, standalone `OWNER`, `GUARDRAILED`, `ROUTINE`, `GOVERNANCE`) into domain models, contracts, schemas, or new code.
+
+---
+
+## 1. Core Domain Entities & Principals (`KEEP` List)
+
+| Canonical Term                         | Context   | Definition & Architectural Role                                                                                                                                                     | Banned Legacy Synonyms |
+| :------------------------------------- | :-------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------- |
+| **`Brand`**                            | `brand`   | Top-level merchant organization (`"Brand"` table, identified by `brandId` and unique URL `handle`).                                                                                 | `Tenant`               |
+| **`BrandBranch`**                      | `brand`   | Physical storefront, home kitchen, or cloud kitchen location belonging to a `Brand` (`"BrandBranch"`, identified by `branchId`, `cityKey`, `branchKey`).                            | `Store`, `Outlet`      |
+| **`BrandOwner`** (`BRAND_OWNER`)       | `iam`     | Single legal & billing principal per `Brand` holding `brand:ownership` (`BRAND_OWNER_ROLE_NAME`).                                                                                   | Standalone `OWNER`     |
+| **`BrandAdmin`** (`BRAND_ADMIN`)       | `iam`     | Delegated brand executive holding all 19 assignable brand permissions; managed/suspended only by `BrandOwner` or `PlatformAdmin`.                                                   | `TenantAdmin`          |
+| **`BrandStaff`**                       | `iam`     | Staff member employed by a `Brand` (`"BrandStaff"`), assigned branch roles (`StaffBranchAssignment`) and optional direct rules (`StaffDirectPermission`).                           | `Employee`, `Operator` |
+| **`StaffRole`**                        | `iam`     | Predefined system role (`isSystemRole = true`) or brand-scoped custom PBAC role (`"StaffRole"`).                                                                                    | `PermissionGroup`      |
+| **`StaffDirectPermission`**            | `iam`     | Per-staff, per-branch explicit `ALLOW` or `DENY` rule (`"StaffDirectPermission"`) with optional `[validFrom, expiresAt)` window (`DENY` always wins).                               | `DirectRight`          |
+| **`PosTerminalDevice`**                | `iam`     | Paired or pre-provisioned POS/KDS/Kiosk terminal hardware (`"PosTerminalDevice"`) bound to a `BrandBranch` with a 4-digit `stationNumber` (`0001`–`9999`).                          | `PosMachine`           |
+| **`DeviceProvisioningRequest`**        | `iam`     | Branch hardware provisioning order (`"DeviceProvisioningRequest"`) fulfilled by `PlatformAdmin` into `PRE_PROVISIONED` terminals.                                                   | `HardwareTicket`       |
+| **`Customer`** (`CUSTOMER`)            | `iam`     | Storefront consumer user (`"User"` with `role = 'CUSTOMER'`) owning `CustomerAddress`, `CustomerSavedSearch`, and `CustomerFavorite`.                                               | `GuestUser`            |
+| **`PlatformAdmin`** (`PLATFORM_ADMIN`) | `iam`     | Platform operator (`"User"` with `role = 'PLATFORM_ADMIN'`) requiring an approved, unexpired `SupportTicket` to mutate brand/branch data.                                           | `SuperAdmin`           |
+| **`SupportTicket`**                    | `support` | Brand-authorized Just-In-Time (JIT) elevation grant (`"SupportTicket"`) scoped to a `Brand`/`BrandBranch`, `scopePermission`, and expiry window, logged in `SupportTicketAuditLog`. | `ImpersonationGrant`   |
+| **`PricingPolicy`**                    | `catalog` | Brand-level or branch-level menu pricing workflow and floor discount/refund policy (`"PricingPolicy"`).                                                                             | `PricingGovernance`    |
+| **`Category` & `MenuItem`**            | `catalog` | Brand-wide (`branchId = null`) or branch-local (`branchId != null`) catalog taxonomy and items (`"Category"`, `"MenuItem"`, `"ItemModifier"`).                                      | `Product`, `Dish`      |
+| **`BranchMenuOverride`**               | `catalog` | Per-branch inclusion (`OPT_OUT_DEFAULT` / `OPT_IN_ONLY`), stock availability, and price override proposal (`"BranchMenuOverride"`).                                                 | `BranchItemMap`        |
+| **`MenuSnapshot`**                     | `catalog` | Compiled, SHA-256 versioned storefront menu read projection per `BrandBranch` (`"MenuSnapshot"`).                                                                                   | `MenuCache`            |
+| **`Order` & `OrderLineItem`**          | `orders`  | Multi-channel order (`DINE_IN`, `TAKEAWAY`, `ONLINE_DELIVERY`, `POS`) with frozen price, VAT, allergen, and modifier snapshots (`"Order"`, `"OrderLineItem"`).                      | `Basket`, `CartOrder`  |
+| **`LoyaltyProgramPolicy`**             | `loyalty` | Platform-scoped or merchant-scoped loyalty maturation, expiry, and conversion rules (`"LoyaltyProgramPolicy"`).                                                                     | `LoyaltyGovernance`    |
+| **`LoyaltyLedger`**                    | `loyalty` | Append-only double-state points ledger (`HELD`, `RELEASED`, `REDEEMED`, `PENDING_MATURATION`, `AVAILABLE`, `AUDIT_HOLD`, `FROZEN`, `EXPIRED`, `REVOKED`).                           | `PointsBalance`        |
+| **`FinancialLedger`**                  | `billing` | Double-entry accounting journal (`SUM(debit) === SUM(credit)`) recording clearing, merchant payable, commission, VAT, and refunds (`"FinancialLedger"`).                            | `TransactionLog`       |
+| **`MerchantSettlement`**               | `billing` | Periodic B2B payout statement netting `grossOnlinePayable` against `cashCommissionReceivable` and `loyaltyFeeOffset` (`"MerchantSettlement"`).                                      | `PayoutBatch`          |
+
+---
+
+## 2. Permission Risk Level Taxonomy (`PermissionRiskLevel`)
+
+| Tier  | Canonical Code       | Label                      | Consent & Audit Reason Required | Scope                                                                                                                                                                                                  |
+| :---- | :------------------- | :------------------------- | :------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1** | **`STANDARD`**       | Standard Operations        | No                              | Daily counter/floor order-taking (`orders:read`, `orders:place`, `orders:settle`).                                                                                                                     |
+| **2** | **`OPERATIONAL`**    | Operational Controls       | No                              | Store, menu & floor controls bounded by caps (`branch:settings:manage`, `branch:status:manage`, `branch:whitelist:manage`, `catalog:menu:manage`, `orders:discount:apply`).                            |
+| **3** | **`FINANCIAL`**      | Financial & Revenue Impact | Yes                             | Pricing, comps, refunds & ledger (`catalog:price:update`, `catalog:price:approve`, `orders:comp:waive`, `orders:refund`, `ledger:read`).                                                               |
+| **4** | **`ADMINISTRATIVE`** | Administrative & Security  | Yes                             | Structural, team & security administration (`brand:ownership`, `brand:branches:create`, `brand:support:authorize`, `pricing:policy:manage`, `staff:roles:manage`, `staff:manage`, `pos:devices:pair`). |
+
+_(Banned legacy codes: `ROUTINE`, `GUARDRAILED`, `GOVERNANCE`.)_
+
+---
+
+## 3. Architectural Layer & Contract Terminology
+
+| Layer / Concept             | Canonical Path / Naming Rule                                                                                                                                                                                                                                                     | Banned Legacy Terms                                                     |
+| :-------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :---------------------------------------------------------------------- |
+| **Domain Layer**            | `apps/backend/src/<ctx>/domain/**` — imports **only** `@/core/domain/*` (including `@/core/domain/shared-types`) and sibling `domain/*` files.                                                                                                                                   | `@foodapp/db`, `node:crypto`, `process.env`, `iam-types.ts`             |
+| **Outbound Contracts**      | `apps/backend/src/<ctx>/application/contracts/<capability>.ts` — plain TypeScript capability nouns (`BrandDirectory`, `IdentityDirectory`, `CredentialCrypto`, `EffectivePermissionStore`, `BrandBootstrap`, `BrandEntitlements`, `PairingOtpSender`, `TerminalSessionTracker`). | `application/ports/*`, `*Port` suffix, `I<Name>Repo`                    |
+| **Handler Injected Fields** | Concise domain nouns: `boot`, `directory`, `store`, `crypto`, `entitlements`, `otpSender`, `tracker`.                                                                                                                                                                            | `onboardingAdapter`, `authRepo`, `lookup`, `permissionCache`, `otpPort` |
+| **Domain Policy Functions** | `assertRoleRiskPolicy`, `assertStaffPermissionRiskPolicy`, `assertBrandOwnerRolePolicy`, `assertStaffLifecycleRankPolicy`.                                                                                                                                                       | `assertRoleRiskGovernance`, `*Governance*` in domain rules              |
+
+---
+
+## 4. Context Purification Status (`TODO` Tracker)
+
+- [x] **`iam`** — Purified (`domain/` zero `@foodapp/db` & zero `node:crypto`, `application/contracts/*` suffix-free, `STRICT_ONION_CONTEXTS` + `STRICT_LANGUAGE_CONTEXTS` enforced in `architecture.context-isolation.spec.ts`).
+- [ ] **`brand`** — Migrate `domain/**` to `@/core/domain/shared-types`, extract `application/contracts/*`, rename `Tenant`/`Governance` terms, and add `'brand'` to `STRICT_ONION_CONTEXTS` & `STRICT_LANGUAGE_CONTEXTS`.
+- [ ] **`support`** — Migrate `domain/**` to `@/core/domain/shared-types`, extract `application/contracts/*`, and add `'support'` to `STRICT_ONION_CONTEXTS` & `STRICT_LANGUAGE_CONTEXTS`.
+- [ ] **`catalog`** — Migrate `domain/**` to `@/core/domain/shared-types`, extract `application/contracts/*`, and add `'catalog'` to `STRICT_ONION_CONTEXTS` & `STRICT_LANGUAGE_CONTEXTS`.
+- [ ] **`loyalty`** — Migrate `domain/**` to `@/core/domain/shared-types`, extract `application/contracts/*`, align `LoyaltyPolicy` naming, and add `'loyalty'` to `STRICT_ONION_CONTEXTS` & `STRICT_LANGUAGE_CONTEXTS`.
+- [ ] **`billing`** — Migrate `domain/**` to `@/core/domain/shared-types`, extract `application/contracts/*`, and add `'billing'` to `STRICT_ONION_CONTEXTS` & `STRICT_LANGUAGE_CONTEXTS`.
+- [ ] **`orders`** — Migrate `domain/**` to `@/core/domain/shared-types`, extract `application/contracts/*`, and add `'orders'` to `STRICT_ONION_CONTEXTS` & `STRICT_LANGUAGE_CONTEXTS`.

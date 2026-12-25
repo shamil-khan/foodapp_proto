@@ -155,7 +155,7 @@ export function CatalogItemCard({
 
   const canUpdateOverride = authStore.hasAnyPermission(
     'catalog:price:update',
-    'catalog:items:manage',
+    'catalog:menu:manage',
     'platform:support:catalog-override',
   );
 

@@ -4,6 +4,8 @@ import { admin, bearer, phoneNumber } from 'better-auth/plugins';
 import { createAccessControl } from 'better-auth/plugins/access';
 import { adminAc, defaultStatements } from 'better-auth/plugins/admin/access';
 import { getAllowedOrigins } from '@/config/cors';
+import { env } from '@/config/env';
+import { buildCustomerSessionClaims } from '@/iam/domain/auth-actor';
 import { AppLogger } from '@/logger';
 
 const bootstrapLog = new AppLogger('better-auth');
@@ -90,7 +92,13 @@ export const auth = betterAuth({
         bootstrapLog.info`[SMS OTP Showcase] Sending code ${code} to ${mobile}`;
       },
       signUpOnVerification: {
-        getTempEmail: (mobile) => `${mobile.replace(/[^0-9]/g, '')}@phone.fapp.local`,
+        getTempEmail: (mobile) =>
+          buildCustomerSessionClaims({
+            customerId: 'temp',
+            phoneNumber: mobile,
+            name: 'temp',
+            syntheticEmailDomain: env.syntheticEmailDomain,
+          }).email,
         getTempName: (mobile) => `User ${mobile.slice(-4)}`,
       },
     }),

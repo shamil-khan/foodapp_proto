@@ -1,4 +1,5 @@
 import type { ErrorHandler } from 'hono';
+import { env } from '@/config/env';
 import type { AppEnv } from '@/container';
 import { DomainError } from '@/core/domain/result';
 import { AppError } from '@/errors';
@@ -34,7 +35,7 @@ export const globalErrorHandler: ErrorHandler<AppEnv> = async (err, c) => {
     log.info`Operational warning caught [${code}]: ${err.message}`;
   } else {
     log.error`CRITICAL UNCAUGHT EXCEPTION: ${err.stack || err.message}`;
-    if (process.env.NODE_ENV === 'development') {
+    if (env.isDevelopment) {
       message = err.message;
     }
   }

@@ -1,7 +1,8 @@
+import { type BackendEnvConfig, env } from '@/config/env';
 import type {
   DevicePairingOtpPayload,
-  DevicePairingOtpPort,
-} from '@/iam/application/device-pairing-port';
+  PairingOtpSender,
+} from '@/iam/application/contracts/pairing-otp-sender';
 import { AppLogger } from '@/logger';
 
 function maskPhone(phone: string): string {
@@ -17,8 +18,13 @@ function maskEmail(email: string): string {
   return `${visible}***@${domain}`;
 }
 
-export class FakeDevDevicePairingOtpAdapter implements DevicePairingOtpPort {
+export class FakeDevDevicePairingOtpAdapter implements PairingOtpSender {
   private readonly log = new AppLogger('device-pairing-otp');
+  private readonly config: BackendEnvConfig;
+
+  constructor(config: BackendEnvConfig = env) {
+    this.config = config;
+  }
 
   async sendPairingOtp(payload: DevicePairingOtpPayload): Promise<{
     readonly maskedDestination: string;
@@ -33,10 +39,9 @@ export class FakeDevDevicePairingOtpAdapter implements DevicePairingOtpPort {
     this.log
       .info`[DEV OTP] Brand=${payload.brandHandle} Branch="${payload.branchName}" Terminal="${payload.terminalLabel}" Recipient="${payload.recipientName}" (${maskedDestination}) OTP=${payload.otpCode} (expires in ${payload.expiresInMinutes}m)`;
 
-    const isProd = process.env.NODE_ENV === 'production';
     return {
       maskedDestination,
-      devOtpPreview: isProd ? undefined : payload.otpCode,
+      devOtpPreview: this.config.isProduction ? undefined : payload.otpCode,
     };
   }
 }

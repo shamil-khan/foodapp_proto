@@ -1,8 +1,8 @@
-import { CUSTOMER_PERMISSIONS } from '@foodapp/db';
+import { type BackendEnvConfig, env } from '@/config/env';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
-import type { CustomerSessionClaims } from '@/iam/domain/auth-actor';
-import type { IamAuthRepository } from '@/iam/infrastructure/iam-auth-repository';
+import type { IdentityDirectory } from '@/iam/application/contracts/identity-directory';
+import { buildCustomerSessionClaims, type CustomerSessionClaims } from '@/iam/domain/auth-actor';
 
 export interface LoginCustomerPhoneCommand extends Command<CustomerSessionClaims> {
   readonly phoneNumber: string;
@@ -13,15 +13,17 @@ export interface LoginCustomerPhoneCommand extends Command<CustomerSessionClaims
 export class LoginCustomerPhoneCommandHandler
   implements CommandHandler<LoginCustomerPhoneCommand, CustomerSessionClaims>
 {
-  private readonly authRepo: IamAuthRepository;
+  private readonly directory: IdentityDirectory;
+  private readonly config: BackendEnvConfig;
 
-  constructor(authRepo: IamAuthRepository) {
-    this.authRepo = authRepo;
+  constructor(directory: IdentityDirectory, config: BackendEnvConfig = env) {
+    this.directory = directory;
+    this.config = config;
   }
 
   async execute(cmd: LoginCustomerPhoneCommand): Promise<Result<CustomerSessionClaims>> {
     // Disallow unverified phone shortcut in production
-    if (process.env.NODE_ENV === 'production') {
+    if (this.config.isProduction) {
       return err(
         new DomainError(
           'OTP_VERIFICATION_REQUIRED',
@@ -38,7 +40,7 @@ export class LoginCustomerPhoneCommandHandler
     }
 
     // Return existing customer record if phone number is already registered
-    const existing = await this.authRepo.findUserByPhone(normalizedPhone);
+    const existing = await this.directory.findUserByPhone(normalizedPhone);
 
     if (existing) {
       if (existing.role !== 'CUSTOMER') {
@@ -50,31 +52,37 @@ export class LoginCustomerPhoneCommandHandler
           ),
         );
       }
-      return ok({
-        customerId: existing.id,
-        phoneNumber: existing.phoneNumber ?? normalizedPhone,
-        name: existing.name,
-        permissions: CUSTOMER_PERMISSIONS,
-      });
+      return ok(
+        buildCustomerSessionClaims({
+          customerId: existing.id,
+          phoneNumber: existing.phoneNumber ?? normalizedPhone,
+          explicitEmail: existing.email,
+          name: existing.name,
+          syntheticEmailDomain: this.config.syntheticEmailDomain,
+        }),
+      );
     }
 
     // Auto-provision a synthetic prototype customer record for local/dev evaluation
     const displayName = cmd.name?.trim() || `Guest ${digits.slice(-4)}`;
-    const syntheticEmail = `${digits}@phone.foodapp.local`;
-    const createdId = await this.authRepo.createPrototypeCustomer({
-      email: syntheticEmail,
+    const draftClaims = buildCustomerSessionClaims({
+      customerId: 'pending',
+      phoneNumber: normalizedPhone,
+      name: displayName,
+      syntheticEmailDomain: this.config.syntheticEmailDomain,
+    });
+    const createdId = await this.directory.createPrototypeCustomer({
+      email: draftClaims.email,
       name: displayName,
       phoneNumber: normalizedPhone,
     });
-    if (!createdId) {
-      throw new Error('Failed to create prototype customer account');
-    }
-
+    if (!createdId) throw new Error('Failed to create prototype customer account');
     return ok({
       customerId: createdId,
-      phoneNumber: normalizedPhone,
-      name: displayName,
-      permissions: CUSTOMER_PERMISSIONS,
+      phoneNumber: draftClaims.phoneNumber,
+      email: draftClaims.email,
+      name: draftClaims.name,
+      permissions: draftClaims.permissions,
     });
   }
 }

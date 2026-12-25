@@ -54,7 +54,7 @@ async function resolveBaseActorContext(
       roleName: posClaims.roleName,
       permissions: resolveDefaultPermissionsForActor({
         actorSource: 'POS_STAFF',
-        resolvedTenantPermissions: livePermissions,
+        resolvedBrandPermissions: livePermissions,
       }),
     };
   }

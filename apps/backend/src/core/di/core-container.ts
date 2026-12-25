@@ -1,6 +1,7 @@
 import { dbReader, redisClient, unitOfWork } from '@foodapp/db';
 import { Container } from '@inferdi/inferdi';
 import { withContext } from '@logtape/logtape';
+import { env } from '@/config/env';
 import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import { AuthorizationPolicy, type RequestContext } from '@/core/application/authorization';
 import { type EventBus, InMemoryEventBus } from '@/core/application/event-bus';
@@ -50,6 +51,7 @@ export const coreContainer: Container<CoreDeps> = new Container()
     request: RequestContext;
     log: AppLogger;
   }>()
+  .registerValue(CORE_TOKENS.ENV, env)
   .registerValue(CORE_TOKENS.READ_DB, dbReader)
   .registerValue(CORE_TOKENS.UOW, unitOfWork)
   .registerClass(

@@ -45,17 +45,18 @@ You are a Senior Frontend & Mobile Architect specialized in React 19, TypeScript
 2. **Styling & Tokens:** Follow `aria-luma` pill/rounded aesthetics (`rounded-3xl`, `rounded-4xl`, `rounded-full`) and semantic CSS tokens (`bg-background`, `text-foreground`, `bg-muted`, `border-border`).
 3. **`erasableSyntaxOnly: true` & `verbatimModuleSyntax: true`:** NEVER use TypeScript `enum`, `namespace`, or constructor parameter properties (`constructor(private x: string)`); use `as const` union objects and explicit `import type { ... }`.
 4. **Logging & Biome Formatting:** Never leave raw `console.log`; use `import { logger } from '@/logger'` (`logger.debug`, `logger.info`, `logger.warning`, `logger.error` — LogTape uses `'warning'`, NOT `'warn'`). Use single quotes (`'`) and run `pnpm --filter @foodapp/frontend fixed`.
-5. **Code Comments & Preservation:** Preserve existing identifiers, parameter names, and code comments unless fixing an explicit naming rule violation or removing obsolete code; add concise `//` inline comments explaining intent (avoid verbose JSDoc blocks).
+5. **Code Comments & Preservation:** Avoid renaming existing variables, parameter names, or artifacts unless explicitly instructed or fixing a naming rule violation. Never remove existing code comments (revise them to match updated code if needed). Code comments are critical—add brief, non-bloated single-line (`//`) or multiline (`/* ... */` or stacked `//`) comments wherever helpful to explain code flow, complex logic, edge cases, invariants, or `TODO` markers.
 
 ---
 
 ## 4. Offline-First POS, Streaming & Capacitor Compatibility Rules
 
-1. **Cross-Platform & Tenant-Isolated Storage:** Never call `window.localStorage` directly; use `appStorage` (`@capacitor/preferences` on native, `localStorage` on Web). Namespace POS IndexedDB databases per `brandHandle` (`foodapp-pos-offline-{brandHandle}`) so multi-brand shared devices never collide offline queues or cached menus.
-2. **Offline-First Queries, Client IDs & Batch Sync:** Configure TanStack Query with `networkMode: 'offlineFirst'` and skip retries on `400`/`401`/`403`/`404`/`409`. Generate offline order/cart IDs client-side via `crypto.randomUUID()` and flush queued POS orders via `POST /api/pos/orders/sync` on `online` recovery.
-3. **Authenticated `fetch` SSE Streaming:** Use `fetch` + `ReadableStream` (`subscribeOrderStream`) with `Authorization: Bearer`, `Last-Event-ID`, `AbortController`, and exponential backoff (`1.5s` → `15s`) instead of native `EventSource`.
-4. **Multi-Tenant Host & Terminal Lock Guards:** Resolve tenant context from `pos-{brand}.*` subdomains and `/api/pos/device/context`, enforcing terminal lock redirects in `__root.tsx` (`beforeLoad`) and gating dev shortcuts behind `import.meta.env.DEV`.
-5. **Native API Guards, Base URLs, Safe-Area & SW Isolation:** Guard native plugins with `Capacitor.isNativePlatform()` + Web fallback; prefix non-localhost requests with `import.meta.env.VITE_API_URL`; apply `pt-[env(safe-area-inset-top)]` / `pb-[env(safe-area-inset-bottom)]`; and keep `VitePWA` disabled when `CAPACITOR_BUILD=true`.
+1. **Centralized Typed Environment & Dev Gate (`env` & `IS_DEV_DEBUG`):** Never read `import.meta.env.*` directly inside routes, components, stores, or API clients. Register every environment variable once in `apps/frontend/src/lib/env.ts` (`env`) and gate all dev/debug UI or shortcuts behind `IS_DEV_DEBUG` (`apps/frontend/src/lib/dev-env.ts`).
+2. **Cross-Platform & Tenant-Isolated Storage:** Never call `window.localStorage` directly; use `appStorage` (`@capacitor/preferences` on native, `localStorage` on Web). Namespace POS IndexedDB databases per `brandHandle` (`foodapp-pos-offline-{brandHandle}`) so multi-brand shared devices never collide offline queues or cached menus.
+3. **Offline-First Queries, Client IDs & Batch Sync:** Configure TanStack Query with `networkMode: 'offlineFirst'` and skip retries on `400`/`401`/`403`/`404`/`409`. Generate offline order/cart IDs client-side via `crypto.randomUUID()` and flush queued POS orders via `POST /api/pos/orders/sync` on `online` recovery.
+4. **Authenticated `fetch` SSE Streaming:** Use `fetch` + `ReadableStream` (`subscribeOrderStream`) with `Authorization: Bearer`, `Last-Event-ID`, `AbortController`, and exponential backoff (`1.5s` → `15s`) instead of native `EventSource`.
+5. **Multi-Tenant Host & Terminal Lock Guards:** Resolve tenant context from `pos-{brand}.*` subdomains and `/api/pos/device/context`, enforcing terminal lock redirects in `__root.tsx` (`beforeLoad`) and gating dev shortcuts behind `IS_DEV_DEBUG`.
+6. **Native API Guards, Base URLs, Safe-Area & SW Isolation:** Guard native plugins with `Capacitor.isNativePlatform()` + Web fallback; prefix non-localhost requests with `env.apiUrl`; apply `pt-[env(safe-area-inset-top)]` / `pb-[env(safe-area-inset-bottom)]`; and keep `VitePWA` disabled when `CAPACITOR_BUILD=true`.
 
 ---
 

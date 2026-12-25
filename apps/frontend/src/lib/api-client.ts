@@ -1,5 +1,6 @@
 import createClient, { type Middleware } from 'openapi-fetch';
 import type { paths } from '@/api/schema.generated';
+import { env, IS_DEV_DEBUG } from '@/lib/env';
 import { logger } from '@/logger';
 import { authStore } from './auth-store';
 
@@ -33,20 +34,25 @@ export class ApiClientError extends Error {
  * original Host header and shares `HttpOnly` `pos_device_token` cookies cleanly.
  */
 function resolveApiBaseUrl(): string {
-  if (import.meta.env.DEV && typeof window !== 'undefined') {
+  if (IS_DEV_DEBUG && typeof window !== 'undefined') {
     const host = window.location.hostname.toLowerCase();
     if (host === 'localhost' || host.endsWith('.localhost')) {
       return '';
     }
   }
-  const configured = import.meta.env.VITE_API_URL?.trim();
-  if (configured && configured !== 'http:') {
-    return configured.replace(/\/$/, '');
-  }
-  return 'http://localhost:3000';
+  return env.apiUrl;
 }
 
 export const API_BASE_URL = resolveApiBaseUrl();
+
+// Resolves relative /uploads/... asset paths against API_BASE_URL when running outside Vite proxy
+export function resolveAssetUrl(rawUrl: string | null | undefined): string {
+  if (!rawUrl) return '';
+  if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://') || rawUrl.startsWith('blob:')) {
+    return rawUrl;
+  }
+  return API_BASE_URL ? `${API_BASE_URL}${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}` : rawUrl;
+}
 
 const requestPayloads = new WeakMap<Request, unknown>();
 

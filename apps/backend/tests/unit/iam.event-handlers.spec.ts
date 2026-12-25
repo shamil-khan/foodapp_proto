@@ -2,10 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { InMemoryEventBus } from '@/core/application/event-bus';
 import { BrandCompensationEventHandler } from '@/iam/application/events/brand-compensation-event-handler';
 import { BrandOnboardingEventHandler } from '@/iam/application/events/brand-onboarding-event-handler';
+import { CustomerAddressDeletedEventHandler } from '@/iam/application/events/customer-address-deleted-event-handler';
+import { CustomerAddressSavedEventHandler } from '@/iam/application/events/customer-address-saved-event-handler';
 import { CustomerFavoriteToggledEventHandler } from '@/iam/application/events/customer-favorite-toggled-event-handler';
+import { CustomerSearchSavedEventHandler } from '@/iam/application/events/customer-search-saved-event-handler';
+import { DeviceProvisioningRequestedEventHandler } from '@/iam/application/events/device-provisioning-requested-event-handler';
 import { PosDevicePairedEventHandler } from '@/iam/application/events/pos-device-paired-event-handler';
+import { PosDeviceRevokedEventHandler } from '@/iam/application/events/pos-device-revoked-event-handler';
+import { PosDeviceUnpairedEventHandler } from '@/iam/application/events/pos-device-unpaired-event-handler';
+import { PosStaffProvisionedEventHandler } from '@/iam/application/events/pos-staff-provisioned-event-handler';
+import { StaffOffboardedEventHandler } from '@/iam/application/events/staff-offboarded-event-handler';
 import { StaffPinConfiguredEventHandler } from '@/iam/application/events/staff-pin-configured-event-handler';
+import { StaffReinstatedEventHandler } from '@/iam/application/events/staff-reinstated-event-handler';
 import { StaffRoleCreatedEventHandler } from '@/iam/application/events/staff-role-created-event-handler';
+import { StaffSuspendedEventHandler } from '@/iam/application/events/staff-suspended-event-handler';
 import { createFakeUnitOfWork } from '../helpers/fake-uow';
 import { SEED_IDS } from '../helpers/test-fixtures';
 
@@ -13,7 +23,6 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
   it('claims consumerScopedEventId once and skips duplicate StaffRoleCreated, PosDevicePaired, and CustomerFavoriteToggled deliveries', async () => {
     const claimed = new Set<string>();
     let sqlWrites = 0;
-
     const uow = createFakeUnitOfWork({
       queryOne: async (compiled) => {
         if (compiled.text.includes('"ProcessedEvent"')) {
@@ -55,6 +64,7 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
         brandId: SEED_IDS.PIZZA_HUT_BRAND,
       },
     };
+
     await roleHandler.execute(roleEvent);
     await roleHandler.execute(roleEvent);
     expect(sqlWrites).toBe(3);
@@ -72,17 +82,24 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
         brandId: SEED_IDS.PIZZA_HUT_BRAND,
         branchId: SEED_IDS.CLIFTON_BRANCH,
         deviceCode: 'TRM-8821A',
+        stationNumber: '0003',
         terminalLabel: 'Counter 3',
         terminalMode: 'POS' as const,
         tokenHash: 'hash-abc',
         pairedByStaffId: SEED_IDS.TOM_STAFF,
         isRebind: false,
+        hardwareId: 'hw-test-0003',
+        hardwarePlatform: 'WEB',
+        deviceModel: 'Vitest Virtual Terminal',
+        pairedIpAddress: '127.0.0.1',
+        assetTag: 'ASSET-0003',
       },
       metadata: {
         actorId: SEED_IDS.TOM_STAFF,
         brandId: SEED_IDS.PIZZA_HUT_BRAND,
       },
     };
+
     await deviceHandler.execute(deviceEvent);
     await deviceHandler.execute(deviceEvent);
     expect(sqlWrites).toBe(4);
@@ -112,6 +129,7 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
         actorId: SEED_IDS.CUSTOMER_ALICE,
       },
     };
+
     await favHandler.execute(favEvent);
     await favHandler.execute(favEvent);
     expect(sqlWrites).toBe(5);
@@ -124,6 +142,7 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
         eventId: 'claim-pin-1',
       }),
     });
+
     const fakeRedis = {
       isOpen: true,
       connect: async () => {},
@@ -208,6 +227,7 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
     await regHandler.execute(regEvent);
     shouldFail = true;
     await regHandler.execute(regEvent);
+
     await compHandler.execute({
       eventId: 'evt-comp-1',
       aggregateId: 'brand-new-1',
@@ -230,5 +250,280 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
       'BrandOnboardingStepFailed',
     ]);
     expect(purged).toBe(true);
+  });
+
+  it('projects StaffSuspended and StaffReinstated idempotently and invalidates branch permission caches', async () => {
+    const claimed = new Set<string>();
+    const invalidated: string[] = [];
+    const executedSql: string[] = [];
+
+    const uow = createFakeUnitOfWork({
+      queryOne: async (compiled) => {
+        if (compiled.text.includes('"ProcessedEvent"')) {
+          const claimId = String(compiled.params?.[0] ?? '');
+          if (claimed.has(claimId)) return null;
+          claimed.add(claimId);
+          return {
+            eventId: claimId,
+          };
+        }
+        return null;
+      },
+      queryMany: async () => [
+        {
+          branchId: SEED_IDS.CLIFTON_BRANCH,
+        },
+        {
+          branchId: SEED_IDS.EDGBASTON_BRANCH,
+        },
+      ],
+      execute: async (compiled) => {
+        executedSql.push(compiled.text);
+        return 1;
+      },
+    });
+
+    const fakeCache = {
+      invalidateStaffBranch: async (staffId: string, branchId: string) => {
+        invalidated.push(`${staffId}:${branchId}`);
+      },
+    };
+
+    const suspendHandler = new StaffSuspendedEventHandler(uow, fakeCache as never);
+    const suspendEvent = {
+      eventId: 'evt-susp-1',
+      aggregateId: SEED_IDS.MAX_STAFF,
+      aggregateType: 'StaffMemberAggregate',
+      eventType: 'StaffSuspended',
+      version: 2,
+      occurredAt: new Date(),
+      payload: {
+        staffId: SEED_IDS.MAX_STAFF,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        suspendedByActorId: SEED_IDS.TOM_STAFF,
+        suspensionReason: 'Extended leave of absence',
+        suspendedAt: new Date().toISOString(),
+      },
+      metadata: {
+        actorId: SEED_IDS.TOM_STAFF,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+      },
+    };
+
+    await suspendHandler.execute(suspendEvent);
+    await suspendHandler.execute(suspendEvent);
+
+    const reinstateHandler = new StaffReinstatedEventHandler(uow, fakeCache as never);
+    const reinstateEvent = {
+      eventId: 'evt-reinstate-1',
+      aggregateId: SEED_IDS.MAX_STAFF,
+      aggregateType: 'StaffMemberAggregate',
+      eventType: 'StaffReinstated',
+      version: 3,
+      occurredAt: new Date(),
+      payload: {
+        staffId: SEED_IDS.MAX_STAFF,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        reinstatedByActorId: SEED_IDS.TOM_STAFF,
+        auditReason: 'Returned to duty',
+        reinstatedAt: new Date().toISOString(),
+      },
+      metadata: {
+        actorId: SEED_IDS.TOM_STAFF,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+      },
+    };
+
+    await reinstateHandler.execute(reinstateEvent);
+    await reinstateHandler.execute(reinstateEvent);
+
+    const softDeleteHandler = new StaffOffboardedEventHandler(uow, fakeCache as never);
+    await softDeleteHandler.execute({
+      eventId: 'evt-del-1',
+      aggregateId: SEED_IDS.MAX_STAFF,
+      aggregateType: 'StaffMemberAggregate',
+      eventType: 'StaffOffboarded',
+      version: 4,
+      occurredAt: new Date(),
+      payload: {
+        staffId: SEED_IDS.MAX_STAFF,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        offboardedByActorId: SEED_IDS.TOM_STAFF,
+        offboardedAt: new Date().toISOString(),
+      },
+      metadata: {
+        actorId: SEED_IDS.TOM_STAFF,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+      },
+    });
+
+    expect(
+      executedSql.some(
+        (q) =>
+          q.includes('"BrandStaff"') &&
+          q.includes('"suspendedAt"') &&
+          q.includes('"suspensionReason"'),
+      ),
+    ).toBe(true);
+    expect(executedSql.some((q) => q.includes('"BrandStaff"') && q.includes('"deletedAt"'))).toBe(
+      true,
+    );
+    expect(invalidated).toHaveLength(6);
+
+    // Additional IAM event handlers: PosStaffProvisioned, PosDeviceRevoked, PosDeviceUnpaired, DeviceProvisioningRequested, CustomerAddress/Search
+    const provHandler = new PosStaffProvisionedEventHandler(uow);
+    await provHandler.execute({
+      eventId: 'evt-prov-cov-1',
+      aggregateId: 'staff-new-cov',
+      aggregateType: 'StaffMemberAggregate',
+      eventType: 'PosStaffProvisioned',
+      version: 1,
+      occurredAt: new Date(),
+      payload: {
+        staffId: 'staff-new-cov',
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        fullName: 'New Staff',
+        preferredName: null,
+        username: 'new.staff',
+        email: 'new@pizza-hut.com',
+        primaryPhone: null,
+        secondaryPhone: null,
+        whatsappNumber: null,
+        passwordHash: 'salt:hash',
+        staffCode: '188',
+        pinHash: 'scrypt$s$h',
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        roleId: 'role-1',
+        primaryAddress: null,
+        secondaryAddress: null,
+        avatarUrl: null,
+        idProofs: [],
+        designation: 'Cashier',
+      },
+      metadata: {
+        actorId: SEED_IDS.TOM_STAFF,
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+      },
+    });
+
+    await new PosDeviceRevokedEventHandler(uow).execute({
+      eventId: 'evt-dev-rev-cov-1',
+      aggregateId: 'dev-1',
+      aggregateType: 'PosDeviceAggregate',
+      eventType: 'PosDeviceRevoked',
+      version: 2,
+      occurredAt: new Date(),
+      payload: {
+        deviceId: 'dev-1',
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        revokedByStaffId: SEED_IDS.TOM_STAFF,
+        revokedAt: new Date().toISOString(),
+      },
+      metadata: {
+        actorId: SEED_IDS.TOM_STAFF,
+      },
+    });
+
+    await new PosDeviceUnpairedEventHandler(uow).execute({
+      eventId: 'evt-dev-unpair-cov-1',
+      aggregateId: 'dev-1',
+      aggregateType: 'PosDeviceAggregate',
+      eventType: 'PosDeviceUnpaired',
+      version: 3,
+      occurredAt: new Date(),
+      payload: {
+        deviceId: 'dev-1',
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        unpairedByStaffId: SEED_IDS.TOM_STAFF,
+        unpairedAt: new Date().toISOString(),
+      },
+      metadata: {
+        actorId: SEED_IDS.TOM_STAFF,
+      },
+    });
+
+    await new DeviceProvisioningRequestedEventHandler(uow).execute({
+      eventId: 'evt-dev-req-cov-1',
+      aggregateId: 'req-1',
+      aggregateType: 'DeviceProvisioningAggregate',
+      eventType: 'DeviceProvisioningRequested',
+      version: 1,
+      occurredAt: new Date(),
+      payload: {
+        requestId: 'req-1',
+        brandId: SEED_IDS.PIZZA_HUT_BRAND,
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        requestedByStaffId: SEED_IDS.TOM_STAFF,
+        quantity: 2,
+        terminalMode: 'POS',
+        hardwareNotes: null,
+        shippingAddress: '42 Whiteladies Rd',
+      },
+      metadata: {
+        actorId: SEED_IDS.TOM_STAFF,
+      },
+    });
+
+    await new CustomerAddressSavedEventHandler(uow).execute({
+      eventId: 'evt-addr-save-cov-1',
+      aggregateId: SEED_IDS.CUSTOMER_ALICE,
+      aggregateType: 'CustomerPreferencesAggregate',
+      eventType: 'CustomerAddressSaved',
+      version: 1,
+      occurredAt: new Date(),
+      payload: {
+        userId: SEED_IDS.CUSTOMER_ALICE,
+        addressId: 'addr-1',
+        label: 'Home',
+        recipientName: 'Alice',
+        city: 'Bristol',
+        county: null,
+        postcodeSector: 'BS8',
+        streetAddress: '12 Clifton Rd',
+        isDefault: true,
+      },
+      metadata: {
+        actorId: SEED_IDS.CUSTOMER_ALICE,
+      },
+    });
+
+    await new CustomerAddressDeletedEventHandler(uow).execute({
+      eventId: 'evt-addr-del-cov-1',
+      aggregateId: SEED_IDS.CUSTOMER_ALICE,
+      aggregateType: 'CustomerPreferencesAggregate',
+      eventType: 'CustomerAddressDeleted',
+      version: 2,
+      occurredAt: new Date(),
+      payload: {
+        userId: SEED_IDS.CUSTOMER_ALICE,
+        addressId: 'addr-1',
+      },
+      metadata: {
+        actorId: SEED_IDS.CUSTOMER_ALICE,
+      },
+    });
+
+    await new CustomerSearchSavedEventHandler(uow).execute({
+      eventId: 'evt-search-save-cov-1',
+      aggregateId: SEED_IDS.CUSTOMER_ALICE,
+      aggregateType: 'CustomerPreferencesAggregate',
+      eventType: 'CustomerSearchSaved',
+      version: 3,
+      occurredAt: new Date(),
+      payload: {
+        userId: SEED_IDS.CUSTOMER_ALICE,
+        searchType: 'DISH',
+        queryText: 'Margherita',
+        city: 'Bristol',
+        county: null,
+        postcodeSector: null,
+        tag: null,
+      },
+      metadata: {
+        actorId: SEED_IDS.CUSTOMER_ALICE,
+      },
+    });
   });
 });

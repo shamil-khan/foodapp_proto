@@ -1,14 +1,14 @@
 import {
+  BRAND_OWNER_PERMISSIONS,
   CUSTOMER_PERMISSIONS,
   type Permission,
   type PermissionEffect,
   PLATFORM_ADMIN_PERMISSIONS,
-  TENANT_PERMISSIONS,
-} from '@foodapp/db';
+} from '@/core/domain/shared-types';
 
-// Canonical whitelist of all actor-isolated permissions across tenant, customer, and platform scopes
+// Canonical whitelist of all actor-isolated permissions across brand, customer, and platform scopes
 const ALLOWED_PERMISSION_SET = new Set<string>(
-  (TENANT_PERMISSIONS as readonly string[])
+  (BRAND_OWNER_PERMISSIONS as readonly string[])
     .concat(CUSTOMER_PERMISSIONS)
     .concat(PLATFORM_ADMIN_PERMISSIONS),
 );
@@ -40,7 +40,6 @@ function isRuleActiveAt(rule: DirectPermissionPolicyRule, at: Date): boolean {
  * - Rules outside `[validFrom, expiresAt)` at `now` are ignored.
  * - Unrecognized permission strings are stripped against `ALLOWED_PERMISSION_SET`.
  */
-// Computes effective branch permissions: (Role Permissions ∪ Active Direct ALLOWs) \ Active Direct DENYs
 export function evaluateEffectivePermissions(params: {
   readonly rolePermissions: readonly Permission[];
   readonly directRules: readonly DirectPermissionPolicyRule[];

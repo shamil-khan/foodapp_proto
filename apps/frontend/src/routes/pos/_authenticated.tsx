@@ -19,7 +19,8 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import type { Permission } from '@/api/models.generated';
+import { useState, useSyncExternalStore } from 'react';
+import type { Permission } from '@/api/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,124 +31,149 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
-import { api } from '@/lib/api-client';
+import { useBrandStaffQuery } from '@/features/pos-team/api/pos-team-api';
+import { api, resolveAssetUrl } from '@/lib/api-client';
+import { API_ROUTES } from '@/lib/api-routes';
+import { APP_ROUTES, type PosStaticRoutePath } from '@/lib/app-routes';
 import { ActorSource, type AuthSession, authStore } from '@/lib/auth-store';
+import { type AccessSpec, AccessSpecs, canAccessSpec, PERMISSIONS } from '@/lib/permissions';
 import { usePosOfflineSync } from '@/lib/use-pos-sync';
 
 interface PosNavItem {
-  readonly to:
-    | '/pos'
-    | '/pos/register'
-    | '/pos/orders'
-    | '/pos/kds'
-    | '/pos/kiosk'
-    | '/pos/branches'
-    | '/pos/catalog'
-    | '/pos/team'
-    | '/pos/billing'
-    | '/pos/support';
+  readonly to: PosStaticRoutePath;
   readonly label: string;
   readonly shortLabel: string;
   readonly icon: LucideIcon;
-  readonly isVisible: () => boolean;
+  readonly accessSpec: AccessSpec;
 }
 
 const POS_NAV_ITEMS: readonly PosNavItem[] = [
   {
-    to: '/pos',
+    to: APP_ROUTES.POS.HOME,
     label: 'Overview',
     shortLabel: 'Home',
     icon: LayoutDashboard,
-    isVisible: () => true,
+    accessSpec: AccessSpecs.always(),
   },
   {
-    to: '/pos/register',
+    to: APP_ROUTES.POS.REGISTER,
     label: 'POS Register',
     shortLabel: 'Register',
     icon: Calculator,
-    isVisible: () => authStore.hasPermission('orders:place'),
+    accessSpec: AccessSpecs.has(PERMISSIONS.ORDERS_PLACE),
   },
   {
-    to: '/pos/orders',
+    to: APP_ROUTES.POS.ORDERS,
     label: 'Orders Board',
     shortLabel: 'Orders',
     icon: ClipboardList,
-    isVisible: () => authStore.hasPermission('orders:read'),
+    accessSpec: AccessSpecs.has(PERMISSIONS.ORDERS_READ),
   },
   {
-    to: '/pos/kds',
+    to: APP_ROUTES.POS.KDS,
     label: 'Kitchen Display',
     shortLabel: 'KDS',
     icon: ChefHat,
-    isVisible: () => authStore.hasPermission('orders:read'),
+    accessSpec: AccessSpecs.has(PERMISSIONS.ORDERS_READ),
   },
   {
-    to: '/pos/kiosk',
+    to: APP_ROUTES.POS.KIOSK,
     label: 'Self-Order Kiosk',
     shortLabel: 'Kiosk',
     icon: MonitorSmartphone,
-    isVisible: () => true,
+    accessSpec: AccessSpecs.always(),
   },
   {
-    to: '/pos/branches',
+    to: APP_ROUTES.POS.BRANCHES,
     label: 'Brand Branches',
     shortLabel: 'Branches',
     icon: Building2,
-    isVisible: () => authStore.hasAnyPermission('branch:status:manage', 'brand:branches:create'),
+    accessSpec: AccessSpecs.anyOf([
+      PERMISSIONS.BRANCH_STATUS_MANAGE,
+      PERMISSIONS.BRAND_BRANCHES_CREATE,
+    ]),
   },
   {
-    to: '/pos/catalog',
+    to: APP_ROUTES.POS.CATALOG,
     label: 'Menu & Pricing',
     shortLabel: 'Catalog',
     icon: BookOpen,
-    isVisible: () =>
-      authStore.hasAnyPermission(
-        'catalog:items:manage',
-        'catalog:price:update',
-        'catalog:price:approve',
-        'pricing:policy:manage',
-      ),
+    accessSpec: AccessSpecs.anyOf([
+      PERMISSIONS.CATALOG_MENU_MANAGE,
+      PERMISSIONS.CATALOG_PRICE_UPDATE,
+      PERMISSIONS.CATALOG_PRICE_APPROVE,
+      PERMISSIONS.PRICING_POLICY_MANAGE,
+    ]),
   },
   {
-    to: '/pos/team',
+    to: APP_ROUTES.POS.TEAM.ROOT,
     label: 'Team & Roles',
     shortLabel: 'Team',
     icon: Users,
-    isVisible: () =>
-      authStore.hasAnyPermission('staff:roles:manage', 'staff:manage', 'pos:devices:pair'),
+    accessSpec: AccessSpecs.anyOf([
+      PERMISSIONS.STAFF_ROLES_MANAGE,
+      PERMISSIONS.STAFF_MANAGE,
+      PERMISSIONS.POS_DEVICES_PAIR,
+    ]),
   },
   {
-    to: '/pos/billing',
+    to: APP_ROUTES.POS.BILLING,
     label: 'Ledger & Payouts',
     shortLabel: 'Billing',
     icon: Receipt,
-    isVisible: () => authStore.hasPermission('ledger:read'),
+    accessSpec: AccessSpecs.has(PERMISSIONS.LEDGER_READ),
   },
   {
-    to: '/pos/support',
+    to: APP_ROUTES.POS.SUPPORT,
     label: 'JIT Support',
     shortLabel: 'Support',
     icon: LifeBuoy,
-    isVisible: () => authStore.hasPermission('brand:support:authorize'),
+    accessSpec: AccessSpecs.has(PERMISSIONS.BRAND_SUPPORT_AUTHORIZE),
   },
 ];
 
+function haveSamePermissions(a: readonly Permission[], b: readonly Permission[]): boolean {
+  if (a.length !== b.length) return false;
+  const setB = new Set(b);
+  return a.every((perm) => setB.has(perm));
+}
+
 export const Route = createFileRoute('/pos/_authenticated')({
   beforeLoad: async ({ context }) => {
-    const session = context.auth.getSession();
+    let session = context.auth.getSession();
 
     if (!session || session.actorSource !== ActorSource.POS_STAFF || !session.brandId) {
       throw redirect({
-        to: '/pos/login',
+        to: APP_ROUTES.POS.LOGIN,
       });
     }
 
     if (navigator.onLine) {
       try {
-        await api.GET('/api/me');
+        const { data } = await api.GET(API_ROUTES.AUTH.ME);
+        const liveActor = data?.actor;
+        if (liveActor) {
+          const livePerms = liveActor.permissions as Permission[];
+          const isDifferent =
+            !haveSamePermissions(session.permissions, livePerms) ||
+            session.role !== liveActor.roleName ||
+            session.roleId !== liveActor.roleId ||
+            session.name !== liveActor.name;
+          if (isDifferent) {
+            const refreshedSession: AuthSession = {
+              ...session,
+              name: liveActor.name,
+              role: liveActor.roleName,
+              roleId: liveActor.roleId,
+              permissions: livePerms,
+            };
+            await authStore.setSession(refreshedSession);
+            session = refreshedSession;
+          }
+        }
       } catch {
         throw redirect({
-          to: '/pos/login',
+          to: APP_ROUTES.POS.LOGIN,
         });
       }
     }
@@ -164,7 +190,7 @@ function PosMobileLeftDrawer(props: {
   readonly navItems: readonly PosNavItem[];
   readonly onSwitchBranch: (branchId: string) => void;
   readonly onEndShift: () => void;
-  readonly onUnlockDevice: () => void;
+  readonly onRequestExitTerminal: () => void;
   readonly canUnlockDevice: boolean;
 }) {
   return (
@@ -235,7 +261,7 @@ function PosMobileLeftDrawer(props: {
               variant='ghost'
               size='sm'
               className='w-full gap-2 text-muted-foreground'
-              onPress={props.onUnlockDevice}>
+              onPress={props.onRequestExitTerminal}>
               <DoorOpen className='size-3.5' />
               <span>Exit Terminal Mode</span>
             </Button>
@@ -246,17 +272,66 @@ function PosMobileLeftDrawer(props: {
   );
 }
 
+function TopBarStaffAvatar(props: {
+  readonly staffId: string;
+  readonly name: string;
+  readonly role: string;
+  readonly avatarUrl?: string | null;
+  readonly canOpenProfile: boolean;
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const resolvedSrc = resolveAssetUrl(props.avatarUrl);
+  const initials = (props.name || 'ST').slice(0, 2).toUpperCase();
+  const badge = (
+    <span
+      title={`${props.name} (${props.role})`}
+      className='inline-flex items-center gap-2 rounded-full border border-border bg-background/80 p-0.5 pr-0.5 text-xs transition-colors hover:bg-background lg:pr-2.5'>
+      {resolvedSrc && !imgFailed ? (
+        <img
+          key={resolvedSrc}
+          src={resolvedSrc}
+          alt={props.name}
+          onError={() => setImgFailed(true)}
+          className='size-6 shrink-0 rounded-full object-cover'
+        />
+      ) : (
+        <span className='flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/15 font-semibold text-[10px] text-primary'>
+          {initials}
+        </span>
+      )}
+      <span className='hidden truncate font-medium text-foreground lg:inline'>{props.name}</span>
+    </span>
+  );
+
+  if (!props.canOpenProfile) return badge;
+  return (
+    <Link
+      to={APP_ROUTES.POS.TEAM.STAFF_DETAIL}
+      params={{
+        staffId: props.staffId,
+      }}
+      aria-label={`${props.name} profile`}>
+      {badge}
+    </Link>
+  );
+}
+
 function AuthenticatedPosLayout() {
-  const { session } = Route.useRouteContext();
+  const { session: routeSession } = Route.useRouteContext();
+  const liveSession = useSyncExternalStore(authStore.subscribe, authStore.getSession);
+  const session = liveSession ?? routeSession;
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const [confirmExitTerminal, setConfirmExitTerminal] = useState(false);
+  const [isUnpairing, setIsUnpairing] = useState(false);
+
   const { isOnline, isSyncing, pendingCount, flushPending } = usePosOfflineSync(
     session.activeBranchId,
   );
 
   const switchBranchMutation = useMutation({
     mutationFn: async (targetBranchId: string) => {
-      const { data } = await api.POST('/api/pos/auth/switch-branch', {
+      const { data } = await api.POST(API_ROUTES.AUTH.POS_SWITCH_BRANCH, {
         body: {
           targetBranchId,
         },
@@ -267,8 +342,17 @@ function AuthenticatedPosLayout() {
     onSuccess: async (res) => {
       const s = res.staff;
       await authStore.setSession({
-        ...session,
         token: res.token,
+        actorSource: session.actorSource,
+        actorId: session.actorId,
+        name: session.name,
+        email: session.email,
+        phoneNumber: session.phoneNumber,
+        currencyCode: session.currencyCode,
+        activeSupportTicketId: session.activeSupportTicketId,
+        activeSupportBrandId: session.activeSupportBrandId,
+        brandId: session.brandId,
+        brandHandle: session.brandHandle,
         activeBranchId: s.activeBranchId,
         activeBranchKey: s.activeBranchKey,
         roleId: s.roleId,
@@ -279,40 +363,48 @@ function AuthenticatedPosLayout() {
       await qc.invalidateQueries();
     },
   });
-
   const handleEndShift = async () => {
     try {
-      await api.POST('/api/pos/auth/logout');
+      await api.POST(API_ROUTES.AUTH.POS_LOGOUT);
     } catch {
       // Ignore network errors when locking shift offline
     } finally {
       await authStore.clearSession();
       await navigate({
-        to: '/pos/login',
+        to: APP_ROUTES.POS.LOGIN,
         replace: true,
       });
     }
   };
 
-  const handleUnlockDevice = async () => {
-    const confirmed = window.confirm(
-      'Unpair this device from the branch? A manager OTP will be required to pair it again.',
-    );
-    if (!confirmed) return;
+  const handleConfirmExitTerminal = async () => {
+    setIsUnpairing(true);
     try {
-      await api.POST('/api/pos/device/unpair');
+      await api.POST(API_ROUTES.DEVICES.UNPAIR);
     } catch {
       // Clear local terminal state even if offline
+    } finally {
+      setIsUnpairing(false);
+      setConfirmExitTerminal(false);
     }
     await authStore.unlockTerminal();
     await navigate({
-      to: '/pos/login',
+      to: APP_ROUTES.POS.LOGIN,
       replace: true,
     });
   };
 
-  const visibleNavItems = POS_NAV_ITEMS.filter((item) => item.isVisible());
-  const canUnlockDevice = authStore.hasPermission('pos:devices:pair');
+  const canManageStaff = canAccessSpec(AccessSpecs.has(PERMISSIONS.STAFF_MANAGE));
+  const staffQuery = useBrandStaffQuery(canManageStaff, true);
+  const currentStaffMember = (staffQuery.data ?? []).find(
+    (m) =>
+      m.id === session.actorId ||
+      (Boolean(session.email) && m.profile.email?.toLowerCase() === session.email.toLowerCase()) ||
+      m.profile.fullName.trim().toLowerCase() === session.name.trim().toLowerCase(),
+  );
+  const currentStaffAvatar = currentStaffMember?.profile.avatarUrl ?? session.avatarUrl ?? null;
+  const visibleNavItems = POS_NAV_ITEMS.filter((item) => canAccessSpec(item.accessSpec));
+  const canUnlockDevice = canAccessSpec(AccessSpecs.has(PERMISSIONS.POS_DEVICES_PAIR));
 
   return (
     <div className='flex min-h-dvh flex-col'>
@@ -323,7 +415,7 @@ function AuthenticatedPosLayout() {
             navItems={visibleNavItems}
             onSwitchBranch={(id) => switchBranchMutation.mutate(id)}
             onEndShift={() => void handleEndShift()}
-            onUnlockDevice={() => void handleUnlockDevice()}
+            onRequestExitTerminal={() => setConfirmExitTerminal(true)}
             canUnlockDevice={canUnlockDevice}
           />
 
@@ -384,9 +476,13 @@ function AuthenticatedPosLayout() {
             </Button>
           )}
 
-          <span className='hidden text-muted-foreground text-xs lg:inline'>
-            {session.name} ({session.role})
-          </span>
+          <TopBarStaffAvatar
+            staffId={currentStaffMember?.id ?? session.actorId}
+            name={session.name}
+            role={session.role}
+            avatarUrl={currentStaffAvatar}
+            canOpenProfile={canManageStaff}
+          />
 
           <Button
             variant='outline'
@@ -402,13 +498,34 @@ function AuthenticatedPosLayout() {
               variant='ghost'
               size='xs'
               className='hidden gap-1 md:inline-flex'
-              onPress={() => void handleUnlockDevice()}>
+              onPress={() => setConfirmExitTerminal(true)}>
               <DoorOpen className='size-3' />
               <span className='hidden xl:inline'>Exit Terminal</span>
             </Button>
           )}
         </div>
       </header>
+
+      {confirmExitTerminal && (
+        <div className='flex flex-wrap items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs'>
+          <span className='font-medium text-destructive'>
+            Unpair this device from the branch? Its station number will be released and a manager
+            OTP will be required to re-pair.
+          </span>
+          <div className='flex items-center gap-2'>
+            <Button size='xs' variant='outline' onPress={() => setConfirmExitTerminal(false)}>
+              Cancel
+            </Button>
+            <Button
+              size='xs'
+              variant='destructive'
+              isDisabled={isUnpairing}
+              onPress={() => void handleConfirmExitTerminal()}>
+              {isUnpairing ? 'Unpairing...' : 'Confirm Unpair'}
+            </Button>
+          </div>
+        </div>
+      )}
 
       <main className='flex-1 p-3 sm:p-4'>
         <Outlet />

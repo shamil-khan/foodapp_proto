@@ -1,5 +1,6 @@
-import type { Permission } from '@foodapp/db';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
+import { CUSTOMER_PERMISSIONS, type Permission } from '@/core/domain/shared-types';
+import { SyntheticEmail } from '@/iam/domain/synthetic-email';
 
 export type ActorSource = 'ANONYMOUS' | 'CUSTOMER' | 'POS_STAFF' | 'PLATFORM_STAFF';
 
@@ -31,6 +32,7 @@ export interface PosStaffSessionClaims {
 export interface CustomerSessionClaims {
   readonly customerId: string;
   readonly phoneNumber: string;
+  readonly email: string;
   readonly name: string;
   readonly permissions: readonly Permission[];
 }
@@ -82,4 +84,86 @@ export function resolveActiveShiftBranch(params: {
   }
 
   return ok(chosen);
+}
+
+export function buildCustomerSessionClaims(params: {
+  readonly customerId: string;
+  readonly phoneNumber: string;
+  readonly explicitEmail?: string | null;
+  readonly name: string;
+  readonly syntheticEmailDomain: string;
+}): CustomerSessionClaims {
+  const email =
+    params.explicitEmail?.trim() ||
+    SyntheticEmail.forCustomerPhone(params.phoneNumber, params.syntheticEmailDomain).value;
+  return {
+    customerId: params.customerId,
+    phoneNumber: params.phoneNumber,
+    email,
+    name: params.name,
+    permissions: CUSTOMER_PERMISSIONS,
+  };
+}
+
+export function buildPosStaffSessionClaims(params: {
+  readonly staffId: string;
+  readonly brandId: string;
+  readonly brandHandle: string;
+  readonly activeBranch: StaffAssignedBranchDto;
+  readonly name: string;
+  readonly explicitEmail?: string | null;
+  readonly username?: string | null;
+  readonly staffCode?: string | null;
+  readonly permissions: readonly Permission[];
+  readonly assignedBranches: readonly StaffAssignedBranchDto[];
+  readonly syntheticEmailDomain: string;
+}): PosStaffSessionClaims {
+  const email = SyntheticEmail.forBranchStaff(
+    params.explicitEmail,
+    params.username ?? params.staffCode,
+    params.staffId,
+    params.brandHandle,
+    params.syntheticEmailDomain,
+  ).value;
+  return {
+    staffId: params.staffId,
+    brandId: params.brandId,
+    brandHandle: params.brandHandle,
+    activeBranchId: params.activeBranch.branchId,
+    activeBranchKey: params.activeBranch.branchKey,
+    roleId: params.activeBranch.roleId,
+    roleName: params.activeBranch.roleName,
+    name: params.name,
+    email,
+    permissions: params.permissions,
+    assignedBranches: params.assignedBranches,
+  };
+}
+
+export function resolveStaffActorEmail(params: {
+  readonly explicitEmail?: string | null;
+  readonly username?: string | null;
+  readonly staffId: string;
+  readonly syntheticEmailDomain: string;
+}): string {
+  return SyntheticEmail.forStaffActor(
+    params.explicitEmail,
+    params.username,
+    params.staffId,
+    params.syntheticEmailDomain,
+  ).value;
+}
+
+export function resolveBrandOwnerEmail(params: {
+  readonly explicitEmail?: string;
+  readonly username?: string;
+  readonly ownerStaffId: string;
+  readonly syntheticEmailDomain: string;
+}): string {
+  return SyntheticEmail.forBrandOwner(
+    params.explicitEmail,
+    params.username,
+    params.ownerStaffId,
+    params.syntheticEmailDomain,
+  ).value;
 }

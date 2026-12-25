@@ -1,19 +1,20 @@
 import * as crypto from 'node:crypto';
-import type { redisClient, TerminalMode } from '@foodapp/db';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
+import type { RedisClientType } from '@/core/di/core-tokens';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
+import type { TerminalMode } from '@/core/domain/shared-types';
+import type { BrandDirectory } from '@/iam/application/contracts/brand-directory';
+import type { CredentialCrypto } from '@/iam/application/contracts/credential-crypto';
 import type { PendingPairingSessionRecord } from '@/iam/application/devices/request-device-pairing-command-handler';
-import { normalizePairingCode, verifyOtpCode } from '@/iam/domain/device-pairing';
+import { normalizePairingCode } from '@/iam/domain/device-pairing';
 import { PosDeviceAggregate } from '@/iam/domain/pos-device-aggregate';
-import type { IamLookupAdapter } from '@/iam/infrastructure/iam-lookup-adapter';
-
-type RedisClientType = typeof redisClient;
 
 export interface VerifyDevicePairingOtpResult {
   readonly rawDeviceToken: string;
   readonly deviceId: string;
   readonly deviceCode: string;
+  readonly stationNumber: string;
   readonly terminalLabel: string;
   readonly terminalMode: TerminalMode;
   readonly brandId: string;
@@ -35,12 +36,19 @@ export class VerifyDevicePairingOtpCommandHandler
   implements CommandHandler<VerifyDevicePairingOtpCommand, VerifyDevicePairingOtpResult>
 {
   private readonly committer: DomainEventCommitter;
-  private readonly lookup: IamLookupAdapter;
+  private readonly directory: BrandDirectory;
+  private readonly crypto: CredentialCrypto;
   private readonly redis: RedisClientType;
 
-  constructor(committer: DomainEventCommitter, lookup: IamLookupAdapter, redis: RedisClientType) {
+  constructor(
+    committer: DomainEventCommitter,
+    directory: BrandDirectory,
+    cryptoService: CredentialCrypto,
+    redis: RedisClientType,
+  ) {
     this.committer = committer;
-    this.lookup = lookup;
+    this.directory = directory;
+    this.crypto = cryptoService;
     this.redis = redis;
   }
 
@@ -96,7 +104,7 @@ export class VerifyDevicePairingOtpCommandHandler
       );
     }
 
-    if (!verifyOtpCode(cmd.otpCode, session.otpSalt, session.otpHash)) {
+    if (!this.crypto.verifyOtpCode(cmd.otpCode, session.otpSalt, session.otpHash)) {
       const nextAttempts = session.attemptCount + 1;
       if (nextAttempts >= session.maxAttempts) {
         await this.deletePairingCodeLookup(session);
@@ -119,8 +127,14 @@ export class VerifyDevicePairingOtpCommandHandler
         branchName: session.branchName,
         branchKey: session.branchKey,
         initiatedByStaffId: session.initiatedByStaffId,
+        stationNumber: session.stationNumber,
         terminalLabel: session.terminalLabel,
         terminalMode: session.terminalMode,
+        hardwareId: session.hardwareId,
+        hardwarePlatform: session.hardwarePlatform,
+        deviceModel: session.deviceModel,
+        pairedIpAddress: session.pairedIpAddress,
+        assetTag: session.assetTag,
         otpSalt: session.otpSalt,
         otpHash: session.otpHash,
         attemptCount: nextAttempts,
@@ -140,14 +154,31 @@ export class VerifyDevicePairingOtpCommandHandler
     // OTP verified and already consumed atomically; remove secondary pairingCode index
     await this.deletePairingCodeLookup(session);
 
-    const sameDevice = await this.lookup.findSamePhysicalDevice(
+    const sameDevice = await this.directory.findSamePhysicalDevice(
       session.brandId,
       session.branchId,
       cmd.currentDeviceToken,
     );
 
     if (
-      await this.lookup.isTerminalLabelTaken(
+      await this.directory.isStationNumberTaken(
+        session.brandId,
+        session.branchId,
+        session.stationNumber,
+        sameDevice?.id,
+      )
+    ) {
+      return err(
+        new DomainError(
+          'STATION_NUMBER_TAKEN',
+          `Station #${session.stationNumber} was claimed by another terminal before verification finished.`,
+          409,
+        ),
+      );
+    }
+
+    if (
+      await this.directory.isTerminalLabelTaken(
         session.brandId,
         session.branchId,
         session.terminalLabel,
@@ -164,16 +195,26 @@ export class VerifyDevicePairingOtpCommandHandler
     }
 
     const deviceId = sameDevice ? sameDevice.id : crypto.randomUUID();
+    const rawDeviceToken = this.crypto.generateDeviceSecretToken();
+    const tokenHash = this.crypto.hashDeviceSecretToken(rawDeviceToken);
+    const deviceCode = sameDevice?.deviceCode ?? this.crypto.generateDeviceCode();
     const pairRes = PosDeviceAggregate.pair(
       deviceId,
       {
         brandId: session.brandId,
         branchId: session.branchId,
-        existingDeviceCode: sameDevice?.deviceCode,
+        deviceCode,
+        tokenHash,
+        stationNumber: session.stationNumber,
         terminalLabel: session.terminalLabel,
         terminalMode: session.terminalMode,
         pairedByStaffId: session.initiatedByStaffId,
         isRebind: Boolean(sameDevice),
+        hardwareId: session.hardwareId,
+        hardwarePlatform: session.hardwarePlatform,
+        deviceModel: session.deviceModel,
+        pairedIpAddress: session.pairedIpAddress,
+        assetTag: session.assetTag,
       },
       {
         actorId: session.initiatedByStaffId,
@@ -183,13 +224,14 @@ export class VerifyDevicePairingOtpCommandHandler
     if (!pairRes.ok) return pairRes;
 
     // Commit PosDevicePaired event & notify PosDevicePairedEventHandler
-    await this.committer.commit(pairRes.value.aggregate);
+    await this.committer.commit(pairRes.value);
 
-    const snap = pairRes.value.aggregate.snapshot;
+    const snap = pairRes.value.snapshot;
     return ok({
-      rawDeviceToken: pairRes.value.rawDeviceToken,
+      rawDeviceToken,
       deviceId: snap.id,
       deviceCode: snap.deviceCode,
+      stationNumber: snap.stationNumber,
       terminalLabel: snap.terminalLabel,
       terminalMode: snap.terminalMode,
       brandId: snap.brandId,

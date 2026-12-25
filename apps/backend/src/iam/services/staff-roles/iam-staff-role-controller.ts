@@ -1,22 +1,40 @@
-import type { TenantPermission } from '@foodapp/db';
+import type { BrandOwnerPermission, BrandPermission } from '@foodapp/db';
+import '@/iam/di/slices/iam-staff-roles-slice';
 import type { Context } from 'hono';
+import type { FileStoragePort } from '@/config/storage';
 import type { AppEnv, RequestContext } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
 import { DomainError } from '@/core/domain/result';
 import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 import type { DirectPermissionRuleInput } from '@/iam/application/staff-roles/assign-staff-branch-access-command-handler';
-import type { BrandStaffAssignmentDto } from '@/iam/application/staff-roles/list-pos-staff-query-handler';
+import type {
+  StaffDirectRuleSummaryDto,
+  StaffIdProofItemDto,
+  StaffProfileSummaryDto,
+} from '@/iam/application/staff-roles/list-pos-staff-query-handler';
+import type { StaffIdProofInput } from '@/iam/domain/iam-events';
+
+export interface PosStaffHttpAssignmentDto {
+  readonly branchId: string;
+  readonly roleId: string;
+  readonly isPrimary: boolean;
+  readonly directRules: StaffDirectRuleSummaryDto[];
+}
 
 export interface PosStaffHttpItemDto {
   readonly id: string;
-  readonly name: string;
   readonly staffCode: string | null;
   readonly hasPinConfigured: boolean;
   readonly username: string | null;
-  readonly email: string | null;
-  readonly phoneNumber: string | null;
   readonly roleId: string | null;
-  readonly assignments: BrandStaffAssignmentDto[];
+  readonly isOwner: boolean;
+  readonly isBrandAdmin: boolean;
+  readonly isSuspended: boolean;
+  readonly suspendedAt: string | null;
+  readonly suspensionReason: string | null;
+  readonly profile: StaffProfileSummaryDto;
+  readonly idProofs: StaffIdProofItemDto[];
+  readonly assignments: PosStaffHttpAssignmentDto[];
 }
 
 export interface PosStaffListHttpDto {
@@ -29,22 +47,85 @@ export interface StaffRoleHttpItemDto {
   readonly name: string;
   readonly description: string | null;
   readonly isSystemRole: boolean;
-  readonly permissions: TenantPermission[];
+  readonly permissions: BrandOwnerPermission[];
 }
 
 export interface StaffRolesListHttpDto {
   readonly roles: StaffRoleHttpItemDto[];
 }
 
+interface StaffIdProofPatchFields {
+  readonly idProofName1?: string | null;
+  readonly idProofValue1?: string | null;
+  readonly idProofName2?: string | null;
+  readonly idProofValue2?: string | null;
+  readonly idProofName3?: string | null;
+  readonly idProofValue3?: string | null;
+  readonly idProofName4?: string | null;
+  readonly idProofValue4?: string | null;
+  readonly idProofName5?: string | null;
+  readonly idProofValue5?: string | null;
+}
+
+// Translates individual HTTP idProofName1..5 / idProofValue1..5 fields into a sparse positional array
+function buildPositionalIdProofs(
+  body: StaffIdProofPatchFields,
+): readonly (StaffIdProofInput | undefined)[] | undefined {
+  const pairs: readonly (readonly [
+    string | null | undefined,
+    string | null | undefined,
+  ])[] = [
+    [
+      body.idProofName1,
+      body.idProofValue1,
+    ],
+    [
+      body.idProofName2,
+      body.idProofValue2,
+    ],
+    [
+      body.idProofName3,
+      body.idProofValue3,
+    ],
+    [
+      body.idProofName4,
+      body.idProofValue4,
+    ],
+    [
+      body.idProofName5,
+      body.idProofValue5,
+    ],
+  ];
+
+  let hasAny = false;
+  const result = pairs.map(([name, value]) => {
+    if (name === undefined && value === undefined) return undefined;
+    hasAny = true;
+    return {
+      name,
+      value,
+    };
+  });
+
+  return hasAny ? result : undefined;
+}
+
 // HTTP adapter for brand RBAC roles, assignable rights catalog, and POS staff management
 export class IamStaffRoleController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
+  private readonly fileStorage: FileStoragePort;
   private readonly request: RequestContext;
 
-  constructor(commandBus: CommandBus, queryBus: QueryBus, request: RequestContext) {
+  constructor(
+    commandBus: CommandBus,
+    queryBus: QueryBus,
+    fileStorage: FileStoragePort,
+    request: RequestContext,
+  ) {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
+    this.fileStorage = fileStorage;
     this.request = request;
   }
 
@@ -52,6 +133,7 @@ export class IamStaffRoleController {
     c: Context<AppEnv>,
     query: {
       brandId?: string;
+      includeSuspended?: 'true' | 'false';
     },
   ) {
     const brandId = query.brandId ?? this.request.brandId;
@@ -68,20 +150,46 @@ export class IamStaffRoleController {
     try {
       const staff = await this.queryBus.ask('ListPosStaff', {
         brandId,
+        includeSuspended: query.includeSuspended === 'true',
       });
+
       const responseBody: PosStaffListHttpDto = {
         staff: staff.map((s) => ({
           id: s.id,
-          name: s.name,
           staffCode: s.staffCode,
           hasPinConfigured: s.hasPinConfigured,
           username: s.username,
-          email: s.email,
-          phoneNumber: s.phoneNumber,
           roleId: s.roleId,
-          assignments: Array.from(s.assignments),
+          isOwner: s.isOwner,
+          isBrandAdmin: s.isBrandAdmin,
+          isSuspended: s.isSuspended,
+          suspendedAt: s.suspendedAt,
+          suspensionReason: s.suspensionReason,
+          profile: {
+            fullName: s.profile.fullName,
+            preferredName: s.profile.preferredName,
+            email: s.profile.email,
+            primaryPhone: s.profile.primaryPhone,
+            secondaryPhone: s.profile.secondaryPhone,
+            whatsappNumber: s.profile.whatsappNumber,
+            primaryAddress: s.profile.primaryAddress,
+            secondaryAddress: s.profile.secondaryAddress,
+            avatarUrl: s.profile.avatarUrl,
+            designation: s.profile.designation,
+          },
+          idProofs: s.idProofs.map((p) => ({
+            name: p.name,
+            value: p.value,
+          })),
+          assignments: s.assignments.map((a) => ({
+            branchId: a.branchId,
+            roleId: a.roleId,
+            isPrimary: a.isPrimary,
+            directRules: Array.from(a.directRules),
+          })),
         })),
       };
+
       return c.json(responseBody, 200);
     } catch (error) {
       if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
@@ -93,14 +201,23 @@ export class IamStaffRoleController {
     c: Context<AppEnv>,
     body: {
       brandId?: string;
-      name: string;
+      fullName: string;
+      preferredName?: string | null;
       username: string;
       password: string;
+      email?: string | null;
+      primaryPhone?: string | null;
+      secondaryPhone?: string | null;
+      whatsappNumber?: string | null;
+      primaryAddress?: string | null;
+      secondaryAddress?: string | null;
+      avatarUrl?: string | null;
       staffCode?: string;
       pin?: string;
       branchId: string;
       roleId: string;
-    },
+      designation?: string | null;
+    } & StaffIdProofPatchFields,
   ) {
     const brandId = body.brandId ?? this.request.brandId;
     if (!brandId) {
@@ -115,24 +232,114 @@ export class IamStaffRoleController {
 
     const result = await this.commandBus.dispatch('CreatePosStaff', {
       brandId,
-      name: body.name,
+      fullName: body.fullName,
+      preferredName: body.preferredName,
       username: body.username,
+      email: body.email,
+      primaryPhone: body.primaryPhone,
+      secondaryPhone: body.secondaryPhone,
+      whatsappNumber: body.whatsappNumber,
       password: body.password,
       staffCode: body.staffCode,
       pin: body.pin,
       branchId: body.branchId,
       roleId: body.roleId,
+      primaryAddress: body.primaryAddress,
+      secondaryAddress: body.secondaryAddress,
+      avatarUrl: body.avatarUrl,
+      idProofs: buildPositionalIdProofs(body),
+      designation: body.designation,
     });
+
     if (!result.ok) return mapDomainErrorToHttp(c, result.error);
     return c.json(result.value, 201);
   }
 
-  async listAssignablePermissions(c: Context<AppEnv>) {
-    try {
-      const data = await this.queryBus.ask('GetAssignablePermissions', {});
+  async updatePosStaffProfile(
+    c: Context<AppEnv>,
+    params: {
+      staffId: string;
+    },
+    body: {
+      fullName?: string;
+      preferredName?: string | null;
+      email?: string | null;
+      primaryPhone?: string | null;
+      secondaryPhone?: string | null;
+      whatsappNumber?: string | null;
+      primaryAddress?: string | null;
+      secondaryAddress?: string | null;
+      avatarUrl?: string | null;
+      designation?: string | null;
+    } & StaffIdProofPatchFields,
+  ) {
+    const result = await this.commandBus.dispatch('UpdatePosStaffProfile', {
+      staffId: params.staffId,
+      fullName: body.fullName,
+      preferredName: body.preferredName,
+      email: body.email,
+      primaryPhone: body.primaryPhone,
+      secondaryPhone: body.secondaryPhone,
+      whatsappNumber: body.whatsappNumber,
+      primaryAddress: body.primaryAddress,
+      secondaryAddress: body.secondaryAddress,
+      avatarUrl: body.avatarUrl,
+      idProofs: buildPositionalIdProofs(body),
+      designation: body.designation,
+    });
+
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
+    return c.json(
+      {
+        success: true as const,
+      },
+      200,
+    );
+  }
+
+  async uploadStaffDocument(c: Context<AppEnv>) {
+    const formBody = await c.req.parseBody();
+    const rawFile = formBody.file;
+
+    if (!(rawFile instanceof File)) {
       return c.json(
         {
-          rights: Array.from(data.rights),
+          code: 'MISSING_FILE',
+          error: 'Multipart field "file" is required.',
+        },
+        400,
+      );
+    }
+
+    const saved = await this.fileStorage.uploadStaffFile(rawFile);
+    if (!saved.ok) return mapDomainErrorToHttp(c, saved.error);
+    return c.json(saved.value, 201);
+  }
+
+  async deleteStaffDocument(
+    c: Context<AppEnv>,
+    body: {
+      url: string;
+    },
+  ) {
+    await this.fileStorage.deleteStaffFile(body.url);
+    return c.json(
+      {
+        success: true as const,
+      },
+      200,
+    );
+  }
+
+  async listAssignablePermissions(c: Context<AppEnv>) {
+    try {
+      const data = await this.queryBus.ask('GetAssignablePermissions', {
+        brandId: this.request.brandId ?? undefined,
+      });
+      return c.json(
+        {
+          permissions: Array.from(data.permissions),
+          riskPolicies: Array.from(data.riskPolicies),
           catalog: Array.from(data.catalog),
         },
         200,
@@ -164,6 +371,7 @@ export class IamStaffRoleController {
       const roles = await this.queryBus.ask('GetBrandStaffRoles', {
         brandId,
       });
+
       const responseBody: StaffRolesListHttpDto = {
         roles: roles.map((r) => ({
           id: r.id,
@@ -174,6 +382,7 @@ export class IamStaffRoleController {
           permissions: Array.from(r.permissions),
         })),
       };
+
       return c.json(responseBody, 200);
     } catch (error) {
       if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
@@ -187,7 +396,9 @@ export class IamStaffRoleController {
       brandId?: string;
       name: string;
       description?: string;
-      permissions: TenantPermission[];
+      permissions: BrandPermission[];
+      consentAcknowledged?: boolean;
+      auditReason?: string;
     },
   ) {
     const brandId = body.brandId ?? this.request.brandId;
@@ -206,7 +417,10 @@ export class IamStaffRoleController {
       name: body.name,
       description: body.description,
       permissions: body.permissions,
+      consentAcknowledged: body.consentAcknowledged,
+      auditReason: body.auditReason,
     });
+
     if (!result.ok) return mapDomainErrorToHttp(c, result.error);
     return c.json(result.value, 201);
   }
@@ -219,7 +433,9 @@ export class IamStaffRoleController {
     body: {
       name?: string;
       description?: string | null;
-      permissions: TenantPermission[];
+      permissions: BrandPermission[];
+      consentAcknowledged?: boolean;
+      auditReason?: string | null;
     },
   ) {
     const result = await this.commandBus.dispatch('UpdateStaffRole', {
@@ -227,7 +443,10 @@ export class IamStaffRoleController {
       name: body.name,
       description: body.description,
       permissions: body.permissions,
+      consentAcknowledged: body.consentAcknowledged,
+      auditReason: body.auditReason,
     });
+
     if (!result.ok) return mapDomainErrorToHttp(c, result.error);
     return c.json(
       {
@@ -246,6 +465,7 @@ export class IamStaffRoleController {
     const result = await this.commandBus.dispatch('DeleteStaffRole', {
       roleId: params.roleId,
     });
+
     if (!result.ok) return mapDomainErrorToHttp(c, result.error);
     return c.json(
       {
@@ -263,9 +483,11 @@ export class IamStaffRoleController {
     body: {
       branchId?: string;
       roleId: string;
-      directPermissions?: TenantPermission[];
+      directPermissions?: BrandPermission[];
       directRules?: DirectPermissionRuleInput[];
       isPrimary?: boolean;
+      consentAcknowledged?: boolean;
+      auditReason?: string;
     },
   ) {
     const branchId = body.branchId ?? this.request.branchId;
@@ -286,7 +508,74 @@ export class IamStaffRoleController {
       directPermissions: body.directPermissions,
       directRules: body.directRules,
       isPrimary: body.isPrimary,
+      consentAcknowledged: body.consentAcknowledged,
+      auditReason: body.auditReason,
     });
+
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
+    return c.json(
+      {
+        success: true as const,
+      },
+      200,
+    );
+  }
+
+  async suspendPosStaff(
+    c: Context<AppEnv>,
+    params: {
+      staffId: string;
+    },
+    body: {
+      suspensionReason: string;
+    },
+  ) {
+    const result = await this.commandBus.dispatch('SuspendPosStaff', {
+      staffId: params.staffId,
+      suspensionReason: body.suspensionReason,
+    });
+
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
+    return c.json(
+      {
+        success: true as const,
+      },
+      200,
+    );
+  }
+
+  async offboardPosStaff(
+    c: Context<AppEnv>,
+    params: {
+      staffId: string;
+    },
+  ) {
+    const result = await this.commandBus.dispatch('OffboardPosStaff', {
+      staffId: params.staffId,
+    });
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
+    return c.json(
+      {
+        success: true as const,
+      },
+      200,
+    );
+  }
+
+  async reinstatePosStaff(
+    c: Context<AppEnv>,
+    params: {
+      staffId: string;
+    },
+    body?: {
+      auditReason?: string;
+    },
+  ) {
+    const result = await this.commandBus.dispatch('ReinstatePosStaff', {
+      staffId: params.staffId,
+      auditReason: body?.auditReason,
+    });
+
     if (!result.ok) return mapDomainErrorToHttp(c, result.error);
     return c.json(
       {

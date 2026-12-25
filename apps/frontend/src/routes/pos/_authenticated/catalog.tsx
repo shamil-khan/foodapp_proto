@@ -18,7 +18,7 @@ export const Route = createFileRoute('/pos/_authenticated/catalog')({
   beforeLoad: () => {
     if (
       !authStore.hasAnyPermission(
-        'catalog:items:manage',
+        'catalog:menu:manage',
         'catalog:price:update',
         'catalog:price:approve',
         'pricing:policy:manage',

@@ -1,8 +1,14 @@
-import * as crypto from 'node:crypto';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
+import {
+  BRAND_PERMISSION_REGISTRY,
+  type BrandOwnerPermission,
+  PERMISSION_RISK_METADATA,
+  type PermissionRiskMetadata,
+} from '@/core/domain/shared-types';
 
 const POS_HOST_PATTERN = /^pos-([a-z0-9-]+)\./i;
-const PAIRING_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+export const PAIRING_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 /**
  * Extracts `brandHandle` from `pos-{brandHandle}.{domain}` or `pos-{brandHandle}.localhost:5173`.
@@ -16,13 +22,6 @@ export function resolvePosHostBrandHandle(rawHostHeader?: string | null): string
   return match?.[1] ? match[1].toLowerCase() : null;
 }
 
-export function generatePairingCode(): string {
-  const pick = () => PAIRING_ALPHABET[crypto.randomInt(0, PAIRING_ALPHABET.length)] ?? '2';
-  const left = `${pick()}${pick()}${pick()}`;
-  const right = `${pick()}${pick()}${pick()}`;
-  return `${left}-${right}`;
-}
-
 export function normalizePairingCode(rawCode: string): string {
   const clean = rawCode
     .trim()
@@ -32,34 +31,6 @@ export function normalizePairingCode(rawCode: string): string {
     return `${clean.slice(0, 3)}-${clean.slice(3, 6)}`;
   }
   return rawCode.trim().toUpperCase();
-}
-
-export function generateDeviceCode(): string {
-  const num = crypto.randomInt(1000, 9999);
-  const suffix = PAIRING_ALPHABET[crypto.randomInt(0, PAIRING_ALPHABET.length)] ?? 'A';
-  return `TRM-${num}${suffix}`;
-}
-
-export function generateDeviceSecretToken(): string {
-  return crypto.randomBytes(32).toString('hex');
-}
-
-export function hashDeviceSecretToken(rawToken: string): string {
-  return crypto.createHash('sha256').update(rawToken).digest('hex');
-}
-
-export function generateSixDigitOtp(): string {
-  return String(crypto.randomInt(100000, 1000000));
-}
-
-export function hashOtpCode(otp: string, salt: string): string {
-  return crypto.createHash('sha256').update(`${salt}:${otp.trim()}`).digest('hex');
-}
-
-export function verifyOtpCode(otp: string, salt: string, expectedHash: string): boolean {
-  const actual = Buffer.from(hashOtpCode(otp, salt), 'hex');
-  const expected = Buffer.from(expectedHash, 'hex');
-  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
 export function validateStaffCode(rawCode: string): Result<string> {
@@ -84,25 +55,6 @@ export function validateNumericPin(rawPin: string): Result<string> {
     );
   }
   return ok(clean);
-}
-
-export function hashNumericPin(plainPin: string): string {
-  const salt = crypto.randomBytes(8).toString('hex');
-  const derived = crypto.scryptSync(plainPin.trim(), salt, 64).toString('hex');
-  return `scrypt$${salt}$${derived}`;
-}
-
-export function verifyNumericPin(plainPin: string, storedHash: string | null): boolean {
-  const clean = plainPin.trim();
-  if (!/^[0-9]{4,6}$/.test(clean) || !storedHash) return false;
-  const parts = storedHash.split('$');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
-  const salt = parts[1] ?? '';
-  const expectedHex = parts[2] ?? '';
-  const expectedBuf = Buffer.from(expectedHex, 'hex');
-  if (expectedBuf.length === 0) return false;
-  const actualBuf = crypto.scryptSync(clean, salt, expectedBuf.length);
-  return actualBuf.length === expectedBuf.length && crypto.timingSafeEqual(actualBuf, expectedBuf);
 }
 
 function ipv4ToUint32(ip: string): number | null {
@@ -158,4 +110,122 @@ export function isIpInCidrList(
     .filter(Boolean);
   if (entries.length === 0) return true;
   return entries.some((entry) => matchesSingleCidr(clientIp, entry));
+}
+
+// Checks whether every character in a string is an ASCII decimal digit ('0'..'9') without regex
+export function isAsciiDigitString(raw: string): boolean {
+  if (raw.length === 0) return false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const code = raw.charCodeAt(i);
+    if (code < 48 || code > 57) return false;
+  }
+  return true;
+}
+
+// Formats an integer 1..9999 into a 4-digit zero-padded station number ('0001'..'9999')
+export function formatStationNumber(num: number): string {
+  return String(num).padStart(4, '0');
+}
+
+// Validates a 4-digit branch station number ('0001'..'9999') deterministically without regex
+export function validateFourDigitStationNumber(raw: string): Result<string> {
+  const clean = raw.trim();
+  if (clean.length !== 4 || !isAsciiDigitString(clean)) {
+    return err(
+      new DomainError(
+        'INVALID_STATION_NUMBER',
+        'Station number must be exactly 4 digits between 0001 and 9999.',
+        400,
+      ),
+    );
+  }
+  const numeric = Number.parseInt(clean, 10);
+  if (!Number.isInteger(numeric) || numeric < 1 || numeric > 9999) {
+    return err(
+      new DomainError(
+        'INVALID_STATION_NUMBER',
+        'Station number must be between 0001 and 9999.',
+        400,
+      ),
+    );
+  }
+  return ok(clean);
+}
+
+// Finds the lowest unused 4-digit station number ('0001'..'9999') for a branch
+export function findLowestAvailableStationNumber(activeStationNumbers: readonly string[]): string {
+  const taken = new Set<string>(activeStationNumbers);
+  for (let n = 1; n <= 9999; n += 1) {
+    const candidate = formatStationNumber(n);
+    if (!taken.has(candidate)) {
+      return candidate;
+    }
+  }
+  return '9999';
+}
+
+export interface RiskPolicyLookupEntry {
+  readonly code: string;
+  readonly label: string;
+  readonly description: string;
+  readonly requiresConsent: boolean;
+  readonly requiresAuditReason: boolean;
+  readonly sortOrder: number;
+}
+
+// Builds a fallback risk policy map from static metadata when DB lookup rows are omitted
+export function buildDefaultRiskPolicyMap(): ReadonlyMap<string, RiskPolicyLookupEntry> {
+  const map = new Map<string, RiskPolicyLookupEntry>();
+  const entries = Object.values(PERMISSION_RISK_METADATA) as PermissionRiskMetadata[];
+  for (const item of entries) {
+    map.set(item.code, {
+      code: item.code,
+      label: item.label,
+      description: item.description,
+      requiresConsent: item.requiresConsent,
+      requiresAuditReason: item.requiresAuditReason,
+      sortOrder: item.sortOrder,
+    });
+  }
+  return map;
+}
+
+// Resolves risk policy metadata for a single brand permission against live or default tiers
+export function resolvePermissionRiskPolicy(
+  permission: BrandOwnerPermission,
+  riskPolicies?: ReadonlyMap<string, RiskPolicyLookupEntry>,
+): RiskPolicyLookupEntry {
+  const def = BRAND_PERMISSION_REGISTRY[permission];
+  const map = riskPolicies ?? buildDefaultRiskPolicyMap();
+  const found = map.get(def.riskLevel);
+  if (found) return found;
+  const fallback = PERMISSION_RISK_METADATA[def.riskLevel];
+  return {
+    code: fallback.code,
+    label: fallback.label,
+    description: fallback.description,
+    requiresConsent: fallback.requiresConsent,
+    requiresAuditReason: fallback.requiresAuditReason,
+    sortOrder: fallback.sortOrder,
+  };
+}
+
+// Returns permissions from a newly granted set that require explicit manager risk consent
+export function extractConsentRequiredPermissions(
+  permissions: readonly BrandOwnerPermission[],
+  riskPolicies?: ReadonlyMap<string, RiskPolicyLookupEntry>,
+): BrandOwnerPermission[] {
+  return permissions.filter(
+    (perm) => resolvePermissionRiskPolicy(perm, riskPolicies).requiresConsent,
+  );
+}
+
+// Returns permissions from a newly granted set that require an audit reason
+export function extractAuditReasonRequiredPermissions(
+  permissions: readonly BrandOwnerPermission[],
+  riskPolicies?: ReadonlyMap<string, RiskPolicyLookupEntry>,
+): BrandOwnerPermission[] {
+  return permissions.filter(
+    (perm) => resolvePermissionRiskPolicy(perm, riskPolicies).requiresAuditReason,
+  );
 }

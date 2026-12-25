@@ -1,8 +1,9 @@
 import {
+  BRAND_OWNER_PERMISSIONS,
+  BRAND_PERMISSIONS,
   CUSTOMER_PERMISSIONS,
   type Permission,
   PLATFORM_ADMIN_PERMISSIONS,
-  TENANT_PERMISSIONS,
 } from '@foodapp/db';
 import { createRoute, z } from '@hono/zod-openapi';
 import {
@@ -61,14 +62,18 @@ const ConflictResponse = {
 } as const;
 
 // Combined non-empty permission tuple built without spread operators for Zod enum validation
-const ALL_PERMISSIONS_TUPLE = (TENANT_PERMISSIONS as readonly Permission[])
+const ALL_PERMISSIONS_TUPLE = (BRAND_OWNER_PERMISSIONS as readonly Permission[])
   .concat(CUSTOMER_PERMISSIONS)
   .concat(PLATFORM_ADMIN_PERMISSIONS) as unknown as readonly [
   Permission,
   ...Permission[],
 ];
 
-export const TenantPermissionSchema = z.enum(TENANT_PERMISSIONS).openapi('TenantPermission');
+export const BrandPermissionSchema = z.enum(BRAND_PERMISSIONS).openapi('BrandPermission');
+
+export const BrandOwnerPermissionSchema = z
+  .enum(BRAND_OWNER_PERMISSIONS)
+  .openapi('BrandOwnerPermission');
 
 export const PermissionSchema = z.enum(ALL_PERMISSIONS_TUPLE).openapi('Permission');
 
@@ -196,6 +201,8 @@ export const ActiveActorProfileSchema = z
       'PLATFORM_STAFF',
     ]),
     name: z.string(),
+    fullName: z.string().optional(),
+    preferredName: z.string().nullable().optional(),
     email: z.email(),
     roleName: z.string(),
     brandId: z.uuid().optional(),

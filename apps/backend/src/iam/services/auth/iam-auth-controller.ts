@@ -11,7 +11,9 @@ import type {
   StaffAssignedBranchDto,
 } from '@/iam/domain/auth-actor';
 import { resolvePosHostBrandHandle } from '@/iam/domain/device-pairing';
+import { PosDeviceCookieService } from '@/iam/infrastructure/pos-device-cookie';
 import { AppUserTokenService, PosTokenService } from '@/iam/infrastructure/pos-token-service';
+import type { TerminalActiveStaffTracker } from '@/iam/infrastructure/terminal-active-staff-tracker';
 
 export interface CustomerPhoneAuthHttpDto {
   readonly success: true;
@@ -62,16 +64,24 @@ export interface CurrentActorHttpDto {
 
 // HTTP adapter for customer phone login, platform admin login, POS staff login, and actor profile
 export class IamAuthController {
+  private readonly deviceCookieService = new PosDeviceCookieService();
   private readonly posTokenService = new PosTokenService();
   private readonly appUserTokenService = new AppUserTokenService();
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
   private readonly request: RequestContext;
+  private readonly activeStaffTracker?: TerminalActiveStaffTracker;
 
-  constructor(commandBus: CommandBus, queryBus: QueryBus, request: RequestContext) {
+  constructor(
+    commandBus: CommandBus,
+    queryBus: QueryBus,
+    request: RequestContext,
+    activeStaffTracker?: TerminalActiveStaffTracker,
+  ) {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
     this.request = request;
+    this.activeStaffTracker = activeStaffTracker;
   }
 
   // Serializes POS staff session claims explicitly without spread operators
@@ -112,7 +122,7 @@ export class IamAuthController {
     const token = await this.appUserTokenService.issueUserToken({
       userId: claims.customerId,
       actorSource: 'CUSTOMER',
-      email: `${claims.phoneNumber.replace(/[^0-9]/g, '')}@phone.foodapp.local`,
+      email: claims.email,
       name: claims.name,
     });
     const responseBody: CustomerPhoneAuthHttpDto = {
@@ -205,6 +215,22 @@ export class IamAuthController {
     if (!result.ok) return mapDomainErrorToHttp(c, result.error);
 
     const token = await this.posTokenService.issueShiftSession(c, result.value);
+    const rawDeviceToken = this.deviceCookieService.getDeviceToken(c);
+    if (rawDeviceToken && this.activeStaffTracker) {
+      const deviceCtx = await this.queryBus.ask('ResolveDeviceContext', {
+        hostHeader,
+        rawDeviceToken,
+      });
+      if (deviceCtx.status === 'PAIRED') {
+        await this.activeStaffTracker.recordSignIn(deviceCtx.deviceId, {
+          staffId: result.value.staffId,
+          fullName: result.value.name,
+          roleName: result.value.roleName,
+          staffCode: null,
+          signedInAt: new Date().toISOString(),
+        });
+      }
+    }
     return c.json(this.formatPosAuthResponse(token, result.value), 200);
   }
 
@@ -223,7 +249,18 @@ export class IamAuthController {
     return c.json(this.formatPosAuthResponse(token, result.value), 200);
   }
 
-  logoutPosStaff(c: Context<AppEnv>) {
+  async logoutPosStaff(c: Context<AppEnv>) {
+    const rawDeviceToken = this.deviceCookieService.getDeviceToken(c);
+    if (rawDeviceToken && this.activeStaffTracker) {
+      const hostHeader = c.req.header('x-forwarded-host') ?? c.req.header('host') ?? null;
+      const deviceCtx = await this.queryBus.ask('ResolveDeviceContext', {
+        hostHeader,
+        rawDeviceToken,
+      });
+      if (deviceCtx.status === 'PAIRED') {
+        await this.activeStaffTracker.clearDevice(deviceCtx.deviceId);
+      }
+    }
     this.posTokenService.clearShiftSession(c);
     return c.json(
       {
@@ -249,6 +286,8 @@ export class IamAuthController {
         id: profile.id,
         source: profile.source,
         name: profile.name,
+        fullName: profile.fullName,
+        preferredName: profile.preferredName,
         email: profile.email,
         roleName: profile.roleName,
         brandId: profile.brandId,

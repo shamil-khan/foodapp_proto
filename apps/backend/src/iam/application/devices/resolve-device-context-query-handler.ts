@@ -7,12 +7,9 @@ import {
 } from '@foodapp/db';
 import type { Query, QueryHandler } from '@/core/application/cqrs';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
-import {
-  hashDeviceSecretToken,
-  isIpInCidrList,
-  resolvePosHostBrandHandle,
-} from '@/iam/domain/device-pairing';
-import type { IamAuthRepository } from '@/iam/infrastructure/iam-auth-repository';
+import type { CredentialCrypto } from '@/iam/application/contracts/credential-crypto';
+import type { IdentityDirectory } from '@/iam/application/contracts/identity-directory';
+import { isIpInCidrList, resolvePosHostBrandHandle } from '@/iam/domain/device-pairing';
 
 export type ResolvedDeviceGateStatus =
   | {
@@ -54,11 +51,17 @@ export class ResolveDeviceContextQueryHandler
   implements QueryHandler<ResolveDeviceContextQuery, ResolvedDeviceGateStatus>
 {
   private readonly readRepo: ReadRepository;
-  private readonly authRepo: IamAuthRepository;
+  private readonly directory: IdentityDirectory;
+  private readonly crypto: CredentialCrypto;
 
-  constructor(readRepo: ReadRepository, authRepo: IamAuthRepository) {
+  constructor(
+    readRepo: ReadRepository,
+    directory: IdentityDirectory,
+    cryptoService: CredentialCrypto,
+  ) {
     this.readRepo = readRepo;
-    this.authRepo = authRepo;
+    this.directory = directory;
+    this.crypto = cryptoService;
   }
 
   async execute(query: ResolveDeviceContextQuery): Promise<ResolvedDeviceGateStatus> {
@@ -72,7 +75,7 @@ export class ResolveDeviceContextQueryHandler
       };
     }
 
-    const tokenHash = hashDeviceSecretToken(query.rawDeviceToken.trim());
+    const tokenHash = this.crypto.hashDeviceSecretToken(query.rawDeviceToken.trim());
     const dCols = PosTerminalDeviceTable.cols;
     const device = await this.readRepo.findOne(
       sqlSelect(PosTerminalDeviceTable)
@@ -174,7 +177,7 @@ export class ResolveDeviceContextQueryHandler
     }
 
     // Record heartbeat timestamp and transition PRE_PROVISIONED terminals to ACTIVE on first check-in
-    await this.authRepo.markDeviceSeen(
+    await this.directory.markDeviceSeen(
       device.id,
       device.status,
       device.pairedByStaffId ?? device.id,

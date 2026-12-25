@@ -114,49 +114,21 @@
         "type": "string",
         "enum": ["POS", "KDS", "KIOSK"]
       },
-      "RequestDevicePairingResponse": {
+      "StationAvailabilityResponse": {
         "type": "object",
         "properties": {
-          "pairingSessionId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "pairingCode": {
-            "type": "string"
-          },
-          "brandHandle": {
-            "type": "string"
-          },
-          "brandName": {
-            "type": "string"
-          },
           "branchId": {
             "type": "string",
             "format": "uuid"
           },
-          "branchName": {
+          "nextAvailableStationNumber": {
             "type": "string"
           },
-          "maskedDestination": {
-            "type": "string"
-          },
-          "expiresAt": {
-            "type": "string"
-          },
-          "devOtpPreview": {
-            "type": "string"
+          "isRequestedAvailable": {
+            "type": "boolean"
           }
         },
-        "required": [
-          "pairingSessionId",
-          "pairingCode",
-          "brandHandle",
-          "brandName",
-          "branchId",
-          "branchName",
-          "maskedDestination",
-          "expiresAt"
-        ]
+        "required": ["branchId", "nextAvailableStationNumber", "isRequestedAvailable"]
       },
       "ValidationErrorResponse": {
         "type": "object",
@@ -201,6 +173,54 @@
         },
         "required": ["error"]
       },
+      "RequestDevicePairingResponse": {
+        "type": "object",
+        "properties": {
+          "pairingSessionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "pairingCode": {
+            "type": "string"
+          },
+          "stationNumber": {
+            "type": "string"
+          },
+          "brandHandle": {
+            "type": "string"
+          },
+          "brandName": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "maskedDestination": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "devOtpPreview": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pairingSessionId",
+          "pairingCode",
+          "stationNumber",
+          "brandHandle",
+          "brandName",
+          "branchId",
+          "branchName",
+          "maskedDestination",
+          "expiresAt"
+        ]
+      },
       "RequestDevicePairingBody": {
         "type": "object",
         "properties": {
@@ -225,6 +245,12 @@
             "maxLength": 120,
             "example": "101"
           },
+          "stationNumber": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 4,
+            "example": "0002"
+          },
           "terminalLabel": {
             "type": "string",
             "minLength": 2,
@@ -233,6 +259,22 @@
           },
           "terminalMode": {
             "$ref": "#/components/schemas/TerminalMode"
+          },
+          "hardwareId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "hardwarePlatform": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "deviceModel": {
+            "type": ["string", "null"],
+            "maxLength": 120
+          },
+          "assetTag": {
+            "type": ["string", "null"],
+            "maxLength": 64
           }
         },
         "required": ["staffIdentifier", "terminalLabel"]
@@ -249,6 +291,9 @@
             "format": "uuid"
           },
           "deviceCode": {
+            "type": "string"
+          },
+          "stationNumber": {
             "type": "string"
           },
           "terminalLabel": {
@@ -279,6 +324,7 @@
           "success",
           "deviceId",
           "deviceCode",
+          "stationNumber",
           "terminalLabel",
           "terminalMode",
           "brandId",
@@ -331,6 +377,11 @@
             "maxLength": 120,
             "default": "101"
           },
+          "stationNumber": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 4
+          },
           "terminalLabel": {
             "type": "string",
             "minLength": 2,
@@ -339,6 +390,22 @@
           },
           "terminalMode": {
             "$ref": "#/components/schemas/TerminalMode"
+          },
+          "hardwareId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "hardwarePlatform": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "deviceModel": {
+            "type": ["string", "null"],
+            "maxLength": 120
+          },
+          "assetTag": {
+            "type": ["string", "null"],
+            "maxLength": 64
           }
         }
       },
@@ -468,12 +535,13 @@
       "Permission": {
         "type": "string",
         "enum": [
+          "brand:ownership",
           "brand:branches:create",
           "brand:support:authorize",
           "branch:settings:manage",
           "branch:status:manage",
           "branch:whitelist:manage",
-          "catalog:items:manage",
+          "catalog:menu:manage",
           "catalog:price:update",
           "catalog:price:approve",
           "pricing:policy:manage",
@@ -530,6 +598,110 @@
         },
         "required": ["pin"]
       },
+      "PosDeviceSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "deviceCode": {
+            "type": "string"
+          },
+          "stationNumber": {
+            "type": "string"
+          },
+          "terminalLabel": {
+            "type": "string"
+          },
+          "terminalMode": {
+            "$ref": "#/components/schemas/TerminalMode"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PRE_PROVISIONED", "ACTIVE", "REVOKED"]
+          },
+          "pairedByStaffId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "hardwarePlatform": {
+            "type": "string"
+          },
+          "deviceModel": {
+            "type": ["string", "null"]
+          },
+          "pairedIpAddress": {
+            "type": ["string", "null"]
+          },
+          "assetTag": {
+            "type": ["string", "null"]
+          },
+          "pairedAt": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "type": ["string", "null"]
+          },
+          "revokedAt": {
+            "type": ["string", "null"]
+          },
+          "revokedBy": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "activeStaff": {
+            "type": ["object", "null"],
+            "properties": {
+              "staffId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "fullName": {
+                "type": "string"
+              },
+              "roleName": {
+                "type": "string"
+              },
+              "staffCode": {
+                "type": ["string", "null"]
+              },
+              "signedInAt": {
+                "type": "string"
+              }
+            },
+            "required": ["staffId", "fullName", "roleName", "staffCode", "signedInAt"]
+          }
+        },
+        "required": [
+          "id",
+          "brandId",
+          "branchId",
+          "deviceCode",
+          "stationNumber",
+          "terminalLabel",
+          "terminalMode",
+          "status",
+          "pairedByStaffId",
+          "hardwarePlatform",
+          "deviceModel",
+          "pairedIpAddress",
+          "assetTag",
+          "pairedAt",
+          "lastSeenAt",
+          "revokedAt",
+          "revokedBy",
+          "activeStaff"
+        ]
+      },
       "CreateDeviceProvisioningRequestBody": {
         "type": "object",
         "properties": {
@@ -562,6 +734,118 @@
         },
         "required": ["branchId", "shippingAddress"]
       },
+      "DeviceProvisioningRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requestedByStaffId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "terminalMode": {
+            "$ref": "#/components/schemas/TerminalMode"
+          },
+          "hardwareNotes": {
+            "type": ["string", "null"]
+          },
+          "shippingAddress": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["REQUESTED", "PRE_PROVISIONED", "SHIPPED", "ACTIVATED", "CANCELLED"]
+          },
+          "fulfilledByPlatformUserId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "brandId",
+          "branchId",
+          "requestedByStaffId",
+          "quantity",
+          "terminalMode",
+          "hardwareNotes",
+          "shippingAddress",
+          "status",
+          "fulfilledByPlatformUserId",
+          "createdAt"
+        ]
+      },
+      "FulfillDeviceProvisioningResponse": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brandHandle": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "deviceId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "deviceCode": {
+                  "type": "string"
+                },
+                "stationNumber": {
+                  "type": "string"
+                },
+                "rawDeviceToken": {
+                  "type": "string"
+                },
+                "terminalLabel": {
+                  "type": "string"
+                },
+                "terminalMode": {
+                  "$ref": "#/components/schemas/TerminalMode"
+                }
+              },
+              "required": [
+                "deviceId",
+                "deviceCode",
+                "stationNumber",
+                "rawDeviceToken",
+                "terminalLabel",
+                "terminalMode"
+              ]
+            }
+          }
+        },
+        "required": ["requestId", "brandHandle", "branchId", "branchName", "devices"]
+      },
       "FulfillDeviceProvisioningBody": {
         "type": "object",
         "properties": {
@@ -572,24 +856,152 @@
           }
         }
       },
-      "CustomerPhoneLoginBody": {
+      "CustomerPreferencesSnapshot": {
         "type": "object",
         "properties": {
-          "phoneNumber": {
-            "type": "string",
-            "minLength": 7,
-            "maxLength": 30,
-            "example": "+447700900123"
+          "addresses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "recipientName": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": "string"
+                },
+                "county": {
+                  "type": ["string", "null"]
+                },
+                "postcodeSector": {
+                  "type": "string"
+                },
+                "streetAddress": {
+                  "type": "string"
+                },
+                "isDefault": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "recipientName",
+                "city",
+                "county",
+                "postcodeSector",
+                "streetAddress",
+                "isDefault"
+              ]
+            }
           },
-          "name": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 100
+          "savedSearches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "searchType": {
+                  "type": "string"
+                },
+                "queryText": {
+                  "type": "string"
+                },
+                "city": {
+                  "type": ["string", "null"]
+                },
+                "county": {
+                  "type": ["string", "null"]
+                },
+                "postcodeSector": {
+                  "type": ["string", "null"]
+                },
+                "tag": {
+                  "type": ["string", "null"]
+                },
+                "lastUsedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "searchType",
+                "queryText",
+                "city",
+                "county",
+                "postcodeSector",
+                "tag",
+                "lastUsedAt"
+              ]
+            }
+          },
+          "favorites": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "targetType": {
+                  "type": "string"
+                },
+                "targetId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "titleSnapshot": {
+                  "type": "string"
+                },
+                "subtitleSnapshot": {
+                  "type": ["string", "null"]
+                },
+                "imageUrlSnapshot": {
+                  "type": ["string", "null"]
+                },
+                "brandHandle": {
+                  "type": ["string", "null"]
+                },
+                "branchId": {
+                  "type": ["string", "null"],
+                  "format": "uuid"
+                },
+                "cityKey": {
+                  "type": ["string", "null"]
+                },
+                "branchKey": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": [
+                "id",
+                "targetType",
+                "targetId",
+                "titleSnapshot",
+                "subtitleSnapshot",
+                "imageUrlSnapshot",
+                "brandHandle",
+                "branchId",
+                "cityKey",
+                "branchKey"
+              ]
+            }
           }
         },
-        "required": ["phoneNumber"]
+        "required": ["addresses", "savedSearches", "favorites"]
       },
-      "TenantPermission": {
+      "BrandPermission": {
         "type": "string",
         "enum": [
           "brand:branches:create",
@@ -597,7 +1009,110 @@
           "branch:settings:manage",
           "branch:status:manage",
           "branch:whitelist:manage",
-          "catalog:items:manage",
+          "catalog:menu:manage",
+          "catalog:price:update",
+          "catalog:price:approve",
+          "pricing:policy:manage",
+          "orders:read",
+          "orders:place",
+          "orders:settle",
+          "orders:discount:apply",
+          "orders:comp:waive",
+          "orders:refund",
+          "ledger:read",
+          "staff:roles:manage",
+          "staff:manage",
+          "pos:devices:pair"
+        ]
+      },
+      "PermissionRiskPolicy": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "requiresConsent": {
+            "type": "boolean"
+          },
+          "requiresAuditReason": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "description",
+          "requiresConsent",
+          "requiresAuditReason",
+          "sortOrder"
+        ]
+      },
+      "BrandPermissionCatalogEntry": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/BrandOwnerPermission"
+          },
+          "group": {
+            "type": "string",
+            "enum": ["BRAND_BRANCH", "CATALOG_PRICING", "POS_ORDERS", "LEDGER_TEAM"]
+          },
+          "label": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "riskLevel": {
+            "type": "string"
+          },
+          "isOwnerOnly": {
+            "type": "boolean"
+          },
+          "riskLabel": {
+            "type": "string"
+          },
+          "riskDescription": {
+            "type": "string"
+          },
+          "requiresConsent": {
+            "type": "boolean"
+          },
+          "requiresAuditReason": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "group",
+          "label",
+          "description",
+          "riskLevel",
+          "riskLabel",
+          "riskDescription",
+          "requiresConsent",
+          "requiresAuditReason"
+        ]
+      },
+      "BrandOwnerPermission": {
+        "type": "string",
+        "enum": [
+          "brand:ownership",
+          "brand:branches:create",
+          "brand:support:authorize",
+          "branch:settings:manage",
+          "branch:status:manage",
+          "branch:whitelist:manage",
+          "catalog:menu:manage",
           "catalog:price:update",
           "catalog:price:approve",
           "pricing:policy:manage",
@@ -636,7 +1151,7 @@
           "permissions": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TenantPermission"
+              "$ref": "#/components/schemas/BrandOwnerPermission"
             }
           }
         },
@@ -662,9 +1177,16 @@
           "permissions": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TenantPermission"
+              "$ref": "#/components/schemas/BrandPermission"
             },
             "minItems": 1
+          },
+          "consentAcknowledged": {
+            "type": "boolean"
+          },
+          "auditReason": {
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": ["name", "permissions"]
@@ -684,30 +1206,247 @@
           "permissions": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TenantPermission"
+              "$ref": "#/components/schemas/BrandPermission"
             },
             "minItems": 1
+          },
+          "consentAcknowledged": {
+            "type": "boolean"
+          },
+          "auditReason": {
+            "type": ["string", "null"],
+            "maxLength": 500
           }
         },
         "required": ["permissions"]
       },
+      "BrandStaffItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "staffCode": {
+            "type": ["string", "null"]
+          },
+          "hasPinConfigured": {
+            "type": "boolean"
+          },
+          "username": {
+            "type": ["string", "null"]
+          },
+          "roleId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "isOwner": {
+            "type": "boolean"
+          },
+          "isBrandAdmin": {
+            "type": "boolean"
+          },
+          "isSuspended": {
+            "type": "boolean"
+          },
+          "suspendedAt": {
+            "type": ["string", "null"]
+          },
+          "suspensionReason": {
+            "type": ["string", "null"]
+          },
+          "profile": {
+            "type": "object",
+            "properties": {
+              "fullName": {
+                "type": "string"
+              },
+              "preferredName": {
+                "type": ["string", "null"]
+              },
+              "email": {
+                "type": ["string", "null"]
+              },
+              "primaryPhone": {
+                "type": ["string", "null"]
+              },
+              "secondaryPhone": {
+                "type": ["string", "null"]
+              },
+              "whatsappNumber": {
+                "type": ["string", "null"]
+              },
+              "primaryAddress": {
+                "type": ["string", "null"]
+              },
+              "secondaryAddress": {
+                "type": ["string", "null"]
+              },
+              "avatarUrl": {
+                "type": ["string", "null"]
+              },
+              "designation": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": [
+              "fullName",
+              "preferredName",
+              "email",
+              "primaryPhone",
+              "secondaryPhone",
+              "whatsappNumber",
+              "primaryAddress",
+              "secondaryAddress",
+              "avatarUrl",
+              "designation"
+            ]
+          },
+          "idProofs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": ["string", "null"]
+                },
+                "value": {
+                  "type": ["string", "null"]
+                }
+              },
+              "required": ["name", "value"]
+            }
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "branchId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "roleId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "isPrimary": {
+                  "type": "boolean"
+                },
+                "directRules": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "permission": {
+                        "$ref": "#/components/schemas/BrandPermission"
+                      },
+                      "effect": {
+                        "type": "string",
+                        "enum": ["ALLOW", "DENY"]
+                      }
+                    },
+                    "required": ["permission", "effect"]
+                  }
+                }
+              },
+              "required": ["branchId", "roleId", "isPrimary", "directRules"]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "staffCode",
+          "hasPinConfigured",
+          "username",
+          "roleId",
+          "isOwner",
+          "isBrandAdmin",
+          "isSuspended",
+          "suspendedAt",
+          "suspensionReason",
+          "profile",
+          "idProofs",
+          "assignments"
+        ]
+      },
       "CreatePosStaffBody": {
         "type": "object",
         "properties": {
+          "idProofName1": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "idProofValue1": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "idProofName2": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "idProofValue2": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "idProofName3": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "idProofValue3": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "idProofName4": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "idProofValue4": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "idProofName5": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "idProofValue5": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
           "brandId": {
             "type": "string",
             "format": "uuid"
           },
-          "name": {
+          "fullName": {
             "type": "string",
             "minLength": 2,
             "maxLength": 100
+          },
+          "preferredName": {
+            "type": ["string", "null"],
+            "maxLength": 60
           },
           "username": {
             "type": "string",
             "minLength": 2,
             "maxLength": 40,
             "pattern": "^[a-z0-9._-]+$/i"
+          },
+          "email": {
+            "type": ["string", "null"],
+            "format": "email"
+          },
+          "primaryPhone": {
+            "type": ["string", "null"],
+            "maxLength": 30
+          },
+          "secondaryPhone": {
+            "type": ["string", "null"],
+            "maxLength": 30
+          },
+          "whatsappNumber": {
+            "type": ["string", "null"],
+            "maxLength": 30
           },
           "password": {
             "type": "string",
@@ -731,9 +1470,111 @@
           "roleId": {
             "type": "string",
             "format": "uuid"
+          },
+          "primaryAddress": {
+            "type": ["string", "null"],
+            "maxLength": 300
+          },
+          "secondaryAddress": {
+            "type": ["string", "null"],
+            "maxLength": 300
+          },
+          "avatarUrl": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "designation": {
+            "type": ["string", "null"],
+            "maxLength": 80
           }
         },
-        "required": ["name", "username", "password", "branchId", "roleId"]
+        "required": ["fullName", "username", "password", "branchId", "roleId"]
+      },
+      "UpdatePosStaffProfileBody": {
+        "type": "object",
+        "properties": {
+          "idProofName1": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "idProofValue1": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "idProofName2": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "idProofValue2": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "idProofName3": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "idProofValue3": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "idProofName4": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "idProofValue4": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "idProofName5": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "idProofValue5": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          },
+          "preferredName": {
+            "type": ["string", "null"],
+            "maxLength": 60
+          },
+          "email": {
+            "type": ["string", "null"],
+            "format": "email"
+          },
+          "primaryPhone": {
+            "type": ["string", "null"],
+            "maxLength": 30
+          },
+          "secondaryPhone": {
+            "type": ["string", "null"],
+            "maxLength": 30
+          },
+          "whatsappNumber": {
+            "type": ["string", "null"],
+            "maxLength": 30
+          },
+          "primaryAddress": {
+            "type": ["string", "null"],
+            "maxLength": 300
+          },
+          "secondaryAddress": {
+            "type": ["string", "null"],
+            "maxLength": 300
+          },
+          "avatarUrl": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "designation": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          }
+        }
       },
       "AssignStaffBranchAccessBody": {
         "type": "object",
@@ -749,7 +1590,7 @@
           "directPermissions": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/TenantPermission"
+              "$ref": "#/components/schemas/BrandPermission"
             }
           },
           "directRules": {
@@ -760,6 +1601,13 @@
           },
           "isPrimary": {
             "type": "boolean"
+          },
+          "consentAcknowledged": {
+            "type": "boolean"
+          },
+          "auditReason": {
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": ["roleId"]
@@ -768,7 +1616,7 @@
         "type": "object",
         "properties": {
           "permission": {
-            "$ref": "#/components/schemas/TenantPermission"
+            "$ref": "#/components/schemas/BrandPermission"
           },
           "effect": {
             "type": "string",
@@ -789,6 +1637,114 @@
           }
         },
         "required": ["permission"]
+      },
+      "SuspendPosStaffBody": {
+        "type": "object",
+        "properties": {
+          "suspensionReason": {
+            "type": "string",
+            "minLength": 5,
+            "maxLength": 500
+          }
+        },
+        "required": ["suspensionReason"]
+      },
+      "ReinstatePosStaffBody": {
+        "type": "object",
+        "properties": {
+          "auditReason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "CustomerPhoneAuthResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [true]
+          },
+          "token": {
+            "type": "string"
+          },
+          "customer": {
+            "type": "object",
+            "properties": {
+              "customerId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "phoneNumber": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "permissions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Permission"
+                }
+              }
+            },
+            "required": ["customerId", "phoneNumber", "name", "permissions"]
+          }
+        },
+        "required": ["success", "token", "customer"]
+      },
+      "CustomerPhoneLoginBody": {
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "minLength": 7,
+            "maxLength": 30,
+            "example": "+447700900123"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": ["phoneNumber"]
+      },
+      "PlatformAdminAuthResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [true]
+          },
+          "token": {
+            "type": "string"
+          },
+          "admin": {
+            "type": "object",
+            "properties": {
+              "platformStaffId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "name": {
+                "type": "string"
+              },
+              "permissions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Permission"
+                }
+              }
+            },
+            "required": ["platformStaffId", "email", "name", "permissions"]
+          }
+        },
+        "required": ["success", "token", "admin"]
       },
       "PlatformAdminLoginBody": {
         "type": "object",
@@ -861,6 +1817,12 @@
           },
           "name": {
             "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "preferredName": {
+            "type": ["string", "null"]
           },
           "email": {
             "type": "string",
@@ -937,6 +1899,84 @@
           "platform:support:loyalty-governance"
         ]
       },
+      "SupportTicket": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "brandId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "requestedByStaffId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "approvedByStaffId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "approvedAt": {
+            "type": ["string", "null"]
+          },
+          "assignedPlatformUserId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "scopePermission": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "attachmentUrl": {
+            "type": ["string", "null"]
+          },
+          "attachmentNote": {
+            "type": ["string", "null"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING_APPROVAL", "APPROVED", "REVOKED", "EXPIRED"]
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "brandId",
+          "branchId",
+          "requestedByStaffId",
+          "approvedByStaffId",
+          "approvedAt",
+          "assignedPlatformUserId",
+          "scopePermission",
+          "reason",
+          "attachmentUrl",
+          "attachmentNote",
+          "status",
+          "expiresAt"
+        ]
+      },
+      "StorefrontBrandsListResponse": {
+        "type": "object",
+        "properties": {
+          "brands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StorefrontBrand"
+            }
+          }
+        },
+        "required": ["brands"]
+      },
       "StorefrontBrand": {
         "type": "object",
         "properties": {
@@ -996,6 +2036,45 @@
           "description",
           "foodHygieneRating",
           "branding"
+        ]
+      },
+      "RegisterBrandResponse": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "string"
+          },
+          "brandHandle": {
+            "type": "string"
+          },
+          "countryCode": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string"
+          },
+          "branchKey": {
+            "type": "string"
+          },
+          "cityKey": {
+            "type": "string"
+          },
+          "ownerStaffId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "brandId",
+          "brandHandle",
+          "countryCode",
+          "currencyCode",
+          "branchId",
+          "branchKey",
+          "cityKey",
+          "ownerStaffId"
         ]
       },
       "RegisterBrandBody": {
@@ -1158,6 +2237,335 @@
           "ownerPassword"
         ]
       },
+      "BrandStorefrontResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "resolutionType": {
+                "type": "string",
+                "enum": ["SINGLE_LOCATION"]
+              },
+              "brand": {
+                "$ref": "#/components/schemas/StorefrontBrand"
+              },
+              "branch": {
+                "$ref": "#/components/schemas/StorefrontBranch"
+              }
+            },
+            "required": ["resolutionType", "brand", "branch"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "resolutionType": {
+                "type": "string",
+                "enum": ["MULTI_BRANCH"]
+              },
+              "brand": {
+                "$ref": "#/components/schemas/StorefrontBrand"
+              },
+              "cities": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "city": {
+                      "type": "string"
+                    },
+                    "cityKey": {
+                      "type": "string"
+                    },
+                    "branches": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StorefrontBranch"
+                      }
+                    }
+                  },
+                  "required": ["city", "cityKey", "branches"]
+                }
+              }
+            },
+            "required": ["resolutionType", "brand", "cities"]
+          }
+        ]
+      },
+      "StorefrontBranch": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "branchKey": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "cityKey": {
+            "type": "string"
+          },
+          "county": {
+            "type": ["string", "null"]
+          },
+          "servesOnline": {
+            "type": "boolean"
+          },
+          "kitchenType": {
+            "type": "string",
+            "enum": ["BRAND_BRANCH", "HOME_KITCHEN", "CLOUD_KITCHEN"]
+          },
+          "operationalStatus": {
+            "type": "string",
+            "enum": ["OPEN", "BUSY_PAUSED", "CLOSED", "HOLIDAY"]
+          },
+          "statusLockedUntil": {
+            "type": ["string", "null"]
+          },
+          "supportsDineIn": {
+            "type": "boolean"
+          },
+          "supportsTakeaway": {
+            "type": "boolean"
+          },
+          "supportsPlatformDelivery": {
+            "type": "boolean"
+          },
+          "averagePrepTimeMinutes": {
+            "type": "number"
+          },
+          "scheduleConfig": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "location": {
+            "type": "object",
+            "properties": {
+              "isAddressRedacted": {
+                "type": "boolean"
+              },
+              "privacyNotice": {
+                "type": ["string", "null"]
+              },
+              "postcodeSector": {
+                "type": "string"
+              },
+              "areaLocality": {
+                "type": ["string", "null"]
+              },
+              "streetAddress": {
+                "type": ["string", "null"]
+              },
+              "latitude": {
+                "type": ["number", "null"]
+              },
+              "longitude": {
+                "type": ["number", "null"]
+              },
+              "dropPoint": {
+                "type": ["object", "null"],
+                "properties": {
+                  "label": {
+                    "type": "string"
+                  },
+                  "areaLocality": {
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "type": "string"
+                  },
+                  "latitude": {
+                    "type": "number"
+                  },
+                  "longitude": {
+                    "type": "number"
+                  }
+                },
+                "required": ["label"]
+              },
+              "contactPersonName": {
+                "type": "string"
+              },
+              "contactPersonPhone": {
+                "type": ["string", "null"]
+              },
+              "contactPersonEmail": {
+                "type": ["string", "null"]
+              },
+              "canOrderTakeawayDirectly": {
+                "type": "boolean"
+              },
+              "takeawayWhitelistStatus": {
+                "type": "string",
+                "enum": ["NOT_REQUIRED", "NONE", "PENDING", "APPROVED", "REJECTED"]
+              }
+            },
+            "required": [
+              "isAddressRedacted",
+              "privacyNotice",
+              "postcodeSector",
+              "areaLocality",
+              "streetAddress",
+              "latitude",
+              "longitude",
+              "dropPoint",
+              "contactPersonName",
+              "contactPersonPhone",
+              "contactPersonEmail",
+              "canOrderTakeawayDirectly",
+              "takeawayWhitelistStatus"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "brandId",
+          "name",
+          "branchKey",
+          "city",
+          "cityKey",
+          "county",
+          "servesOnline",
+          "kitchenType",
+          "operationalStatus",
+          "statusLockedUntil",
+          "supportsDineIn",
+          "supportsTakeaway",
+          "supportsPlatformDelivery",
+          "averagePrepTimeMinutes",
+          "scheduleConfig",
+          "location"
+        ]
+      },
+      "ResolvedBranchSlugResponse": {
+        "type": "object",
+        "properties": {
+          "brand": {
+            "$ref": "#/components/schemas/StorefrontBrand"
+          },
+          "branch": {
+            "$ref": "#/components/schemas/StorefrontBranch"
+          }
+        },
+        "required": ["brand", "branch"]
+      },
+      "BrandBranchesListResponse": {
+        "type": "object",
+        "properties": {
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BrandBranchSummary"
+            }
+          }
+        },
+        "required": ["branches"]
+      },
+      "BrandBranchSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "brandId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "branchKey": {
+            "type": "string"
+          },
+          "city": {
+            "type": "string"
+          },
+          "cityKey": {
+            "type": "string"
+          },
+          "county": {
+            "type": ["string", "null"]
+          },
+          "servesOnline": {
+            "type": "boolean"
+          },
+          "postcodeSector": {
+            "type": "string"
+          },
+          "kitchenType": {
+            "type": "string",
+            "enum": ["BRAND_BRANCH", "HOME_KITCHEN", "CLOUD_KITCHEN"]
+          },
+          "streetAddress": {
+            "type": "string"
+          },
+          "operationalStatus": {
+            "type": "string",
+            "enum": ["OPEN", "BUSY_PAUSED", "CLOSED", "HOLIDAY"]
+          },
+          "statusLockedUntil": {
+            "type": ["string", "null"]
+          },
+          "supportsDineIn": {
+            "type": "boolean"
+          },
+          "supportsTakeaway": {
+            "type": "boolean"
+          },
+          "supportsPlatformDelivery": {
+            "type": "boolean"
+          },
+          "homePickupPrivacyMode": {
+            "type": "string",
+            "enum": ["ORDER_ACCEPTANCE", "WHITELIST"]
+          },
+          "menuSelectionMode": {
+            "type": "string",
+            "enum": ["OPT_OUT_DEFAULT", "OPT_IN_ONLY"]
+          }
+        },
+        "required": [
+          "id",
+          "brandId",
+          "name",
+          "branchKey",
+          "city",
+          "cityKey",
+          "county",
+          "servesOnline",
+          "postcodeSector",
+          "kitchenType",
+          "streetAddress",
+          "operationalStatus",
+          "statusLockedUntil",
+          "supportsDineIn",
+          "supportsTakeaway",
+          "supportsPlatformDelivery",
+          "homePickupPrivacyMode",
+          "menuSelectionMode"
+        ]
+      },
+      "CreateBrandBranchResponse": {
+        "type": "object",
+        "properties": {
+          "branchId": {
+            "type": "string"
+          },
+          "cityKey": {
+            "type": "string"
+          },
+          "branchKey": {
+            "type": "string"
+          }
+        },
+        "required": ["branchId", "cityKey", "branchKey"]
+      },
       "CreateBranchBody": {
         "type": "object",
         "properties": {
@@ -1237,7 +2645,7 @@
           },
           "menuSelectionMode": {
             "type": "string",
-            "enum": ["ALL_BRAND_ITEMS", "SELECTED_ITEMS_ONLY"]
+            "enum": ["OPT_OUT_DEFAULT", "OPT_IN_ONLY"]
           }
         },
         "required": [
@@ -1249,12 +2657,97 @@
           "contactPersonPhone"
         ]
       },
+      "UpdateBranchStatusResponse": {
+        "type": "object",
+        "properties": {
+          "operationalStatus": {
+            "type": "string",
+            "enum": ["OPEN", "BUSY_PAUSED", "CLOSED", "HOLIDAY"]
+          },
+          "statusLockedUntil": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["operationalStatus", "statusLockedUntil"]
+      },
+      "AdminBrandsListResponse": {
+        "type": "object",
+        "properties": {
+          "brands": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminBrandSummary"
+            }
+          }
+        },
+        "required": ["brands"]
+      },
+      "AdminBrandSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "countryCode": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "isActiveOverride": {
+            "type": "boolean"
+          },
+          "platformFeeRate": {
+            "type": "string"
+          },
+          "branchCount": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "handle",
+          "countryCode",
+          "currencyCode",
+          "isActiveOverride",
+          "platformFeeRate",
+          "branchCount",
+          "createdAt"
+        ]
+      },
+      "CreateBrandByAdminResponse": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "string"
+          },
+          "brandHandle": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string"
+          },
+          "ownerStaffId": {
+            "type": "string"
+          }
+        },
+        "required": ["brandId", "brandHandle", "branchId", "ownerStaffId"]
+      },
       "DiscoveryDishItem": {
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "name": {
             "type": "string"
@@ -1268,17 +2761,8 @@
           "basePrice": {
             "type": "number"
           },
-          "imageUrl": {
-            "type": ["string", "null"]
-          },
-          "categoryName": {
+          "vatRate": {
             "type": "string"
-          },
-          "ingredientTags": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           },
           "allergenFlags": {
             "type": "array",
@@ -1286,9 +2770,23 @@
               "type": "string"
             }
           },
+          "ingredientTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "imageUrl": {
+            "type": ["string", "null"]
+          },
+          "categoryId": {
+            "type": "string"
+          },
+          "categoryName": {
+            "type": "string"
+          },
           "brandId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "brandName": {
             "type": "string"
@@ -1300,18 +2798,13 @@
             "type": ["string", "null"]
           },
           "countryCode": {
-            "type": "string",
-            "pattern": "^[A-Z]{2}$",
-            "example": "GB"
+            "type": "string"
           },
           "currencyCode": {
-            "type": "string",
-            "pattern": "^[A-Z]{3}$",
-            "example": "GBP"
+            "type": "string"
           },
           "branchId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "string"
           },
           "branchName": {
             "type": "string"
@@ -1335,7 +2828,7 @@
             "type": "string"
           },
           "averagePrepTimeMinutes": {
-            "type": "integer"
+            "type": "number"
           },
           "supportsTakeaway": {
             "type": "boolean"
@@ -1350,10 +2843,12 @@
           "description",
           "effectivePrice",
           "basePrice",
-          "imageUrl",
-          "categoryName",
-          "ingredientTags",
+          "vatRate",
           "allergenFlags",
+          "ingredientTags",
+          "imageUrl",
+          "categoryId",
+          "categoryName",
           "brandId",
           "brandName",
           "brandHandle",
@@ -1371,6 +2866,148 @@
           "averagePrepTimeMinutes",
           "supportsTakeaway",
           "supportsPlatformDelivery"
+        ]
+      },
+      "CompiledMenuSnapshotResponse": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string"
+          },
+          "brandName": {
+            "type": "string"
+          },
+          "countryCode": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "branchName": {
+            "type": "string"
+          },
+          "postcodeSector": {
+            "type": "string"
+          },
+          "versionHash": {
+            "type": "string"
+          },
+          "generatedAt": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "sortWeight": {
+                  "type": "number"
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "description": {
+                        "type": ["string", "null"]
+                      },
+                      "basePrice": {
+                        "type": "number"
+                      },
+                      "effectivePrice": {
+                        "type": "number"
+                      },
+                      "vatRate": {
+                        "type": "number"
+                      },
+                      "allergenFlags": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "ingredientTags": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "kdsTarget": {
+                        "type": "string",
+                        "enum": ["KITCHEN_SCREEN", "BAR_PRINTER", "PASTRY_STATION"]
+                      },
+                      "imageUrl": {
+                        "type": ["string", "null"]
+                      },
+                      "isBranchLocal": {
+                        "type": "boolean"
+                      },
+                      "modifiers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "extraPrice": {
+                              "type": "number"
+                            }
+                          },
+                          "required": ["id", "name", "extraPrice"]
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "description",
+                      "basePrice",
+                      "effectivePrice",
+                      "vatRate",
+                      "allergenFlags",
+                      "ingredientTags",
+                      "kdsTarget",
+                      "imageUrl",
+                      "isBranchLocal",
+                      "modifiers"
+                    ]
+                  }
+                }
+              },
+              "required": ["id", "name", "sortWeight", "items"]
+            }
+          }
+        },
+        "required": [
+          "brandId",
+          "branchId",
+          "brandName",
+          "countryCode",
+          "currencyCode",
+          "branchName",
+          "postcodeSector",
+          "versionHash",
+          "generatedAt",
+          "categories"
         ]
       },
       "PosBranchCatalogResponse": {
@@ -1392,7 +3029,7 @@
           },
           "menuSelectionMode": {
             "type": "string",
-            "enum": ["ALL_BRAND_ITEMS", "SELECTED_ITEMS_ONLY"]
+            "enum": ["OPT_OUT_DEFAULT", "OPT_IN_ONLY"]
           },
           "pricingPolicy": {
             "$ref": "#/components/schemas/PricingPolicyResponse"
@@ -1776,6 +3413,55 @@
         },
         "required": ["modifiers"]
       },
+      "StoredCustomerCartResponse": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string"
+          },
+          "orderSource": {
+            "type": "string",
+            "enum": ["DINE_IN", "TAKEAWAY", "ONLINE_DELIVERY", "POS"]
+          },
+          "promoCode": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineInput"
+            }
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": ["userId", "branchId", "orderSource", "lines", "updatedAt"]
+      },
+      "OrderLineInput": {
+        "type": "object",
+        "properties": {
+          "menuItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "modifierIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": ["menuItemId", "quantity"]
+      },
       "UpsertCartBody": {
         "type": "object",
         "properties": {
@@ -1800,26 +3486,48 @@
         },
         "required": ["lines"]
       },
-      "OrderLineInput": {
+      "PreviewOrderResponse": {
         "type": "object",
         "properties": {
-          "menuItemId": {
-            "type": "string",
-            "format": "uuid"
+          "branchId": {
+            "type": "string"
           },
-          "quantity": {
-            "type": "integer",
-            "minimum": 1
+          "currencyCode": {
+            "type": "string"
           },
-          "modifierIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
+          "subtotal": {
+            "type": "string"
+          },
+          "vatTotal": {
+            "type": "string"
+          },
+          "deliveryFee": {
+            "type": "string"
+          },
+          "promoDiscount": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "allowLoyaltyEarn": {
+            "type": "boolean"
+          },
+          "allowLoyaltyRedeem": {
+            "type": "boolean"
           }
         },
-        "required": ["menuItemId", "quantity"]
+        "required": [
+          "branchId",
+          "currencyCode",
+          "subtotal",
+          "vatTotal",
+          "deliveryFee",
+          "promoDiscount",
+          "totalAmount",
+          "allowLoyaltyEarn",
+          "allowLoyaltyRedeem"
+        ]
       },
       "PreviewOrderBody": {
         "type": "object",
@@ -1846,6 +3554,39 @@
           }
         },
         "required": ["branchId", "items"]
+      },
+      "CheckoutOrderResponse": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "PACKING",
+              "READY_FOR_PICKUP",
+              "OUT_FOR_DELIVERY",
+              "COMPLETED",
+              "CANCELLED",
+              "REJECTED"
+            ]
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "gatewayReference": {
+            "type": "string"
+          }
+        },
+        "required": ["orderId", "currencyCode", "status", "totalAmount"]
       },
       "CheckoutOrderBody": {
         "type": "object",
@@ -1888,6 +3629,217 @@
         },
         "required": ["branchId", "paymentMethod"]
       },
+      "CustomerOrderSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "orderSource": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "paymentMethod": {
+            "type": "string"
+          },
+          "subtotal": {
+            "type": "string"
+          },
+          "vatTotal": {
+            "type": "string"
+          },
+          "deliveryFee": {
+            "type": "string"
+          },
+          "loyaltyDiscount": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "branchId",
+          "currencyCode",
+          "orderSource",
+          "status",
+          "paymentMethod",
+          "subtotal",
+          "vatTotal",
+          "deliveryFee",
+          "loyaltyDiscount",
+          "totalAmount",
+          "createdAt"
+        ]
+      },
+      "OrderDetailResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": ["string", "null"]
+          },
+          "orderSource": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "stateMachineCode": {
+            "type": "string"
+          },
+          "paymentMethod": {
+            "type": "string"
+          },
+          "subtotal": {
+            "type": "string"
+          },
+          "vatTotal": {
+            "type": "string"
+          },
+          "deliveryFee": {
+            "type": "string"
+          },
+          "loyaltyDiscount": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "deliveryProviderCode": {
+            "type": ["string", "null"]
+          },
+          "externalDeliveryId": {
+            "type": ["string", "null"]
+          },
+          "providerPayloadSnapshot": {
+            "type": ["object", "null"],
+            "additionalProperties": {}
+          },
+          "rowVersion": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderDetailLineResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "branchId",
+          "currencyCode",
+          "customerId",
+          "orderSource",
+          "status",
+          "stateMachineCode",
+          "paymentMethod",
+          "subtotal",
+          "vatTotal",
+          "deliveryFee",
+          "loyaltyDiscount",
+          "totalAmount",
+          "deliveryProviderCode",
+          "externalDeliveryId",
+          "providerPayloadSnapshot",
+          "rowVersion",
+          "items"
+        ]
+      },
+      "OrderDetailLineResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "menuItemId": {
+            "type": ["string", "null"]
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "frozenPrice": {
+            "type": "string"
+          },
+          "vatRateSnapshot": {
+            "type": "string"
+          },
+          "vatAmountSnapshot": {
+            "type": "string"
+          },
+          "allergenFlagsSnapshot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "modifiersSnapshot": {}
+        },
+        "required": [
+          "id",
+          "menuItemId",
+          "itemName",
+          "quantity",
+          "frozenPrice",
+          "vatRateSnapshot",
+          "vatAmountSnapshot",
+          "allergenFlagsSnapshot"
+        ]
+      },
+      "TransitionOrderStatusResponse": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "PACKING",
+              "READY_FOR_PICKUP",
+              "OUT_FOR_DELIVERY",
+              "COMPLETED",
+              "CANCELLED",
+              "REJECTED"
+            ]
+          },
+          "rowVersion": {
+            "type": "number"
+          },
+          "externalDeliveryId": {
+            "type": "string"
+          }
+        },
+        "required": ["orderId", "status", "rowVersion"]
+      },
       "TransitionOrderBody": {
         "type": "object",
         "properties": {
@@ -1916,6 +3868,188 @@
           }
         },
         "required": ["toStatus"]
+      },
+      "PosOrderSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "diningTableId": {
+            "type": ["string", "null"]
+          },
+          "orderSource": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "stateMachineCode": {
+            "type": "string"
+          },
+          "paymentMethod": {
+            "type": "string"
+          },
+          "subtotal": {
+            "type": "string"
+          },
+          "vatTotal": {
+            "type": "string"
+          },
+          "tipAmount": {
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "string"
+          },
+          "posReceiptNumber": {
+            "type": ["string", "null"]
+          },
+          "rowVersion": {
+            "type": "number"
+          },
+          "latestMilestone": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "branchId",
+          "currencyCode",
+          "diningTableId",
+          "orderSource",
+          "status",
+          "stateMachineCode",
+          "paymentMethod",
+          "subtotal",
+          "vatTotal",
+          "tipAmount",
+          "totalAmount",
+          "posReceiptNumber",
+          "rowVersion",
+          "latestMilestone",
+          "createdAt"
+        ]
+      },
+      "PlacePosOrderResponse": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "kdsTickets": {
+            "type": "object",
+            "properties": {
+              "orderId": {
+                "type": "string"
+              },
+              "branchId": {
+                "type": "string"
+              },
+              "tableId": {
+                "type": "string"
+              },
+              "stationSlips": {
+                "type": "object",
+                "properties": {
+                  "KITCHEN_SCREEN": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "itemName": {
+                          "type": "string"
+                        },
+                        "qty": {
+                          "type": "number"
+                        },
+                        "mods": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "allergens": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": ["itemName", "qty", "mods", "allergens"]
+                    }
+                  },
+                  "BAR_PRINTER": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "itemName": {
+                          "type": "string"
+                        },
+                        "qty": {
+                          "type": "number"
+                        },
+                        "mods": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "allergens": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": ["itemName", "qty", "mods", "allergens"]
+                    }
+                  },
+                  "PASTRY_STATION": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "itemName": {
+                          "type": "string"
+                        },
+                        "qty": {
+                          "type": "number"
+                        },
+                        "mods": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "allergens": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": ["itemName", "qty", "mods", "allergens"]
+                    }
+                  }
+                },
+                "required": ["KITCHEN_SCREEN", "BAR_PRINTER", "PASTRY_STATION"]
+              }
+            },
+            "required": ["orderId", "branchId", "stationSlips"]
+          }
+        },
+        "required": ["orderId", "kdsTickets"]
       },
       "PlacePosOrderBody": {
         "type": "object",
@@ -1946,6 +4080,19 @@
         },
         "required": ["items"]
       },
+      "SettlePosOrderResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [true]
+          },
+          "orderId": {
+            "type": "string"
+          }
+        },
+        "required": ["success", "orderId"]
+      },
       "SettlePosOrderBody": {
         "type": "object",
         "properties": {
@@ -1964,6 +4111,34 @@
           }
         },
         "required": ["paymentMethod"]
+      },
+      "SyncPosOrdersResponse": {
+        "type": "object",
+        "properties": {
+          "syncedCount": {
+            "type": "number"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "clientOrderId": {
+                  "type": "string"
+                },
+                "orderId": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["SYNCED", "DUPLICATE_SKIPPED"]
+                }
+              },
+              "required": ["clientOrderId", "orderId", "status"]
+            }
+          }
+        },
+        "required": ["syncedCount", "results"]
       },
       "SyncPosOrdersBody": {
         "type": "object",
@@ -2036,6 +4211,241 @@
         },
         "required": ["orders"]
       },
+      "DeliveryWebhookResponse": {
+        "type": "object",
+        "properties": {
+          "acknowledged": {
+            "type": "boolean",
+            "enum": [true]
+          },
+          "orderId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_PAYMENT",
+              "PLACED",
+              "ACCEPTED",
+              "PREPARING",
+              "PACKING",
+              "READY_FOR_PICKUP",
+              "OUT_FOR_DELIVERY",
+              "COMPLETED",
+              "CANCELLED",
+              "REJECTED"
+            ]
+          }
+        },
+        "required": ["acknowledged", "orderId", "status"]
+      },
+      "BrandBillingSummary": {
+        "type": "object",
+        "properties": {
+          "brandId": {
+            "type": "string"
+          },
+          "currencyCode": {
+            "type": "string"
+          },
+          "unsettledOnlinePayable": {
+            "type": "string"
+          },
+          "unsettledCashReceivable": {
+            "type": "string"
+          },
+          "recentJournalLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LedgerJournalLine"
+            }
+          },
+          "settlements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MerchantSettlementSummary"
+            }
+          }
+        },
+        "required": [
+          "brandId",
+          "currencyCode",
+          "unsettledOnlinePayable",
+          "unsettledCashReceivable",
+          "recentJournalLines",
+          "settlements"
+        ]
+      },
+      "LedgerJournalLine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": ["string", "null"]
+          },
+          "accountCode": {
+            "type": "string"
+          },
+          "entryType": {
+            "type": "string",
+            "enum": ["DEBIT", "CREDIT"]
+          },
+          "amount": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "accountCode",
+          "entryType",
+          "amount",
+          "description",
+          "createdAt"
+        ]
+      },
+      "MerchantSettlementSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "grossOnlinePayable": {
+            "type": "string"
+          },
+          "cashCommissionReceivable": {
+            "type": "string"
+          },
+          "loyaltyFeeOffset": {
+            "type": "string"
+          },
+          "netPayout": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "payoutReference": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": [
+          "id",
+          "grossOnlinePayable",
+          "cashCommissionReceivable",
+          "loyaltyFeeOffset",
+          "netPayout",
+          "status",
+          "payoutReference"
+        ]
+      },
+      "RefundOrderResponse": {
+        "type": "object",
+        "properties": {
+          "refundReference": {
+            "type": "string"
+          }
+        },
+        "required": ["refundReference"]
+      },
+      "SettleMerchantResponse": {
+        "type": "object",
+        "properties": {
+          "settlementId": {
+            "type": "string"
+          },
+          "netPayout": {
+            "type": "string"
+          }
+        },
+        "required": ["settlementId", "netPayout"]
+      },
+      "CustomerLoyaltySummaryResponse": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "issuerScope": {
+            "type": "string",
+            "enum": ["PLATFORM", "MERCHANT"]
+          },
+          "availablePoints": {
+            "type": "number"
+          },
+          "heldPoints": {
+            "type": "number"
+          },
+          "pendingMaturationPoints": {
+            "type": "number"
+          },
+          "recentEntries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LoyaltyLedgerEntrySummary"
+            }
+          }
+        },
+        "required": [
+          "userId",
+          "issuerScope",
+          "availablePoints",
+          "heldPoints",
+          "pendingMaturationPoints",
+          "recentEntries"
+        ]
+      },
+      "LoyaltyLedgerEntrySummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderId": {
+            "type": ["string", "null"]
+          },
+          "txType": {
+            "type": "string"
+          },
+          "sourceType": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "pointsDelta": {
+            "type": "number"
+          },
+          "maturesAt": {
+            "type": ["string", "null"]
+          },
+          "expiresAt": {
+            "type": ["string", "null"]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "orderId",
+          "txType",
+          "sourceType",
+          "status",
+          "pointsDelta",
+          "maturesAt",
+          "expiresAt",
+          "createdAt"
+        ]
+      },
       "HealthResponse": {
         "type": "object",
         "properties": {
@@ -2068,6 +4478,121 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PosDeviceContextResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/devices/station-availability": {
+      "get": {
+        "tags": ["POS Device Gate"],
+        "summary": "Suggest next available 4-digit branch station number and check candidate availability",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 63
+            },
+            "required": false,
+            "name": "brandHandle",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "branchId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 63
+            },
+            "required": false,
+            "name": "branchKey",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            },
+            "required": false,
+            "name": "stationNumber",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Station availability status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationAvailabilityResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -2333,7 +4858,7 @@
     "/api/pos/device/unpair": {
       "post": {
         "tags": ["POS Device Gate"],
-        "summary": "Clear local terminal device cookie and staff shift cookie on this browser",
+        "summary": "Unpair the active POS terminal from this browser and clear local device and shift sessions",
         "responses": {
           "200": {
             "description": "Local terminal unpaired",
@@ -2341,6 +4866,63 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -2584,8 +5166,7 @@
                     "devices": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "additionalProperties": {}
+                        "$ref": "#/components/schemas/PosDeviceSummary"
                       }
                     }
                   },
@@ -2874,8 +5455,7 @@
                     "requests": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "additionalProperties": {}
+                        "$ref": "#/components/schemas/DeviceProvisioningRequest"
                       }
                     }
                   },
@@ -2980,8 +5560,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/FulfillDeviceProvisioningResponse"
                 }
               }
             }
@@ -2999,85 +5578,6 @@
                       "$ref": "#/components/schemas/DomainErrorResponse"
                     }
                   ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/auth/customer/phone-login": {
-      "post": {
-        "tags": ["IAM"],
-        "summary": "Prototype mobile-number customer login (issues CUSTOMER Bearer JWT)",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CustomerPhoneLoginBody"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Authenticated customer session",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad request or domain rule error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
                 }
               }
             }
@@ -3187,8 +5687,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/CustomerPreferencesSnapshot"
                 }
               }
             }
@@ -3374,7 +5873,7 @@
     "/api/customer/addresses/{addressId}": {
       "delete": {
         "tags": ["Customer Preferences"],
-        "summary": "Soft-delete a saved delivery address",
+        "summary": "Remove a saved delivery address",
         "security": [
           {
             "bearerAuth": []
@@ -3907,10 +6406,10 @@
         }
       }
     },
-    "/api/pos/roles/rights": {
+    "/api/pos/roles/permissions": {
       "get": {
         "tags": ["IAM & Roles"],
-        "summary": "List all system-defined tenant rights and grouped catalog metadata",
+        "summary": "List all delegable tenant permissions and grouped catalog metadata",
         "security": [
           {
             "bearerAuth": []
@@ -3918,27 +6417,32 @@
         ],
         "responses": {
           "200": {
-            "description": "Available tenant rights and catalog",
+            "description": "Available tenant permissions and catalog",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "rights": {
+                    "permissions": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/TenantPermission"
+                        "$ref": "#/components/schemas/BrandPermission"
+                      }
+                    },
+                    "riskPolicies": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PermissionRiskPolicy"
                       }
                     },
                     "catalog": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "additionalProperties": {}
+                        "$ref": "#/components/schemas/BrandPermissionCatalogEntry"
                       }
                     }
                   },
-                  "required": ["rights", "catalog"]
+                  "required": ["permissions", "riskPolicies", "catalog"]
                 }
               }
             }
@@ -4124,7 +6628,7 @@
                     "permissions": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/TenantPermission"
+                        "$ref": "#/components/schemas/BrandPermission"
                       }
                     }
                   },
@@ -4281,7 +6785,7 @@
       },
       "delete": {
         "tags": ["IAM & Roles"],
-        "summary": "Soft-delete a custom role (predefined system roles are immutable)",
+        "summary": "Delete a custom role (predefined system roles are immutable)",
         "security": [
           {
             "bearerAuth": []
@@ -4365,7 +6869,7 @@
     "/api/pos/staff": {
       "get": {
         "tags": ["IAM & Roles"],
-        "summary": "List active staff members and branch assignments for the brand",
+        "summary": "List active (and optionally suspended) staff members, profile/ID proofs, and branch assignments",
         "security": [
           {
             "bearerAuth": []
@@ -4380,6 +6884,15 @@
             "required": false,
             "name": "brandId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["true", "false"]
+            },
+            "required": false,
+            "name": "includeSuspended",
+            "in": "query"
           }
         ],
         "responses": {
@@ -4393,8 +6906,7 @@
                     "staff": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "additionalProperties": {}
+                        "$ref": "#/components/schemas/BrandStaffItem"
                       }
                     }
                   },
@@ -4457,7 +6969,7 @@
       },
       "post": {
         "tags": ["IAM & Roles"],
-        "summary": "Provision a new brand staff member with username, password, and optional numeric PIN",
+        "summary": "Provision a new brand staff member with profile, ID proofs, and optional numeric PIN",
         "security": [
           {
             "bearerAuth": []
@@ -4493,6 +7005,329 @@
                     }
                   },
                   "required": ["staffId", "username", "staffCode"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/staff/upload": {
+      "post": {
+        "tags": ["IAM & Roles"],
+        "summary": "Upload staff profile photo or ID proof scan (JPG, PNG, WEBP, PDF up to 10 MB)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Staff file uploaded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    },
+                    "fileName": {
+                      "type": "string"
+                    },
+                    "mimeType": {
+                      "type": "string"
+                    },
+                    "sizeBytes": {
+                      "type": "number"
+                    }
+                  },
+                  "required": ["url", "fileName", "mimeType", "sizeBytes"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["IAM & Roles"],
+        "summary": "Delete an uploaded staff profile photo or ID proof asset by public URL",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["url"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Staff file deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/staff/{staffId}": {
+      "patch": {
+        "tags": ["IAM & Roles"],
+        "summary": "Update staff member profile details, avatar picture, and regional ID proofs",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "staffId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePosStaffProfileBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Staff profile updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["IAM & Roles"],
+        "summary": "Offboard a brand staff member (frees keypad staffCode while reserving username)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "staffId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Staff member deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
                 }
               }
             }
@@ -4644,6 +7479,272 @@
         }
       }
     },
+    "/api/pos/staff/{staffId}/suspend": {
+      "post": {
+        "tags": ["IAM & Roles"],
+        "summary": "Suspend a brand staff member (Brand Admin requires Owner; Primary Owner requires Platform Admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "staffId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuspendPosStaffBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Staff member suspended",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/staff/{staffId}/reinstate": {
+      "post": {
+        "tags": ["IAM & Roles"],
+        "summary": "Reinstate a suspended brand staff member back to active status",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true,
+            "name": "staffId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReinstatePosStaffBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Staff member reinstated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessFlagResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/customer/phone-login": {
+      "post": {
+        "tags": ["IAM"],
+        "summary": "Prototype mobile-number customer login (issues CUSTOMER Bearer JWT)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerPhoneLoginBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Authenticated customer session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPhoneAuthResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/auth/login": {
       "post": {
         "tags": ["Platform Admin"],
@@ -4664,8 +7765,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/PlatformAdminAuthResponse"
                 }
               }
             }
@@ -5079,8 +8179,7 @@
                     "tickets": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "additionalProperties": {}
+                        "$ref": "#/components/schemas/SupportTicket"
                       }
                     }
                   },
@@ -5324,16 +8423,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "brands": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/StorefrontBrand"
-                      }
-                    }
-                  },
-                  "required": ["brands"]
+                  "$ref": "#/components/schemas/StorefrontBrandsListResponse"
                 }
               }
             }
@@ -5361,8 +8451,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/RegisterBrandResponse"
                 }
               }
             }
@@ -5450,8 +8539,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/BrandStorefrontResponse"
                 }
               }
             }
@@ -5514,8 +8602,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/ResolvedBranchSlugResponse"
                 }
               }
             }
@@ -5559,17 +8646,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "branches": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": {}
-                      }
-                    }
-                  },
-                  "required": ["branches"]
+                  "$ref": "#/components/schemas/BrandBranchesListResponse"
                 }
               }
             }
@@ -5620,8 +8697,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/CreateBrandBranchResponse"
                 }
               }
             }
@@ -5664,7 +8740,7 @@
             }
           },
           "404": {
-            "description": "Not found",
+            "description": "Branch not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -5674,7 +8750,7 @@
             }
           },
           "409": {
-            "description": "Duplicate branch key in city",
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -5733,8 +8809,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/UpdateBranchStatusResponse"
                 }
               }
             }
@@ -5787,7 +8862,7 @@
             }
           },
           "409": {
-            "description": "1-hour BUSY_PAUSED cooldown active",
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -5871,7 +8946,7 @@
                   },
                   "menuSelectionMode": {
                     "type": "string",
-                    "enum": ["ALL_BRAND_ITEMS", "SELECTED_ITEMS_ONLY"]
+                    "enum": ["OPT_OUT_DEFAULT", "OPT_IN_ONLY"]
                   },
                   "scheduleConfig": {
                     "type": "object",
@@ -6100,17 +9175,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "brands": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": {}
-                      }
-                    }
-                  },
-                  "required": ["brands"]
+                  "$ref": "#/components/schemas/AdminBrandsListResponse"
                 }
               }
             }
@@ -6161,8 +9226,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/CreateBrandByAdminResponse"
                 }
               }
             }
@@ -6484,166 +9548,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/CompiledMenuSnapshotResponse"
                 }
               }
             }
           },
           "404": {
             "description": "Branch menu not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/pos/catalog/categories": {
-      "get": {
-        "tags": ["POS Catalog & Pricing"],
-        "summary": "List active menu categories for the active brand",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": false,
-            "name": "brandId",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Brand categories",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "categories": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": {}
-                      }
-                    }
-                  },
-                  "required": ["categories"]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": ["POS Catalog & Pricing"],
-        "summary": "Create a brand menu category",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateCategoryRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Menu category created",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateCategoryResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation or domain error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/components/schemas/ValidationErrorResponse"
-                    },
-                    {
-                      "$ref": "#/components/schemas/DomainErrorResponse"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DomainErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -6835,7 +9746,7 @@
             }
           },
           "400": {
-            "description": "Validation or domain error",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
@@ -6952,7 +9863,13 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": {}
+                  "properties": {
+                    "approvalStatus": {
+                      "type": "string",
+                      "enum": ["NONE", "PENDING", "APPROVED", "REJECTED"]
+                    }
+                  },
+                  "required": ["approvalStatus"]
                 }
               }
             }
@@ -6985,7 +9902,7 @@
             }
           },
           "403": {
-            "description": "Forbidden or CENTRAL_LOCKED",
+            "description": "Forbidden",
             "content": {
               "application/json": {
                 "schema": {
@@ -6995,7 +9912,7 @@
             }
           },
           "404": {
-            "description": "Branch or item not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7116,7 +10033,173 @@
             }
           },
           "404": {
-            "description": "No pending override",
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pos/catalog/categories": {
+      "get": {
+        "tags": ["POS Catalog & Pricing"],
+        "summary": "List active menu categories for the active brand",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": false,
+            "name": "brandId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Brand categories",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "brandId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "sortWeight": {
+                            "type": "number"
+                          }
+                        },
+                        "required": ["id", "brandId", "name", "sortWeight"]
+                      }
+                    }
+                  },
+                  "required": ["categories"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["POS Catalog & Pricing"],
+        "summary": "Create a brand menu category",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCategoryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Menu category created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateCategoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or domain rule error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ValidationErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DomainErrorResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7216,7 +10299,12 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": {}
+                  "properties": {
+                    "menuItemId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["menuItemId"]
                 }
               }
             }
@@ -7259,7 +10347,7 @@
             }
           },
           "404": {
-            "description": "Category not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7314,7 +10402,7 @@
             }
           },
           "400": {
-            "description": "Validation or domain error",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
@@ -7351,7 +10439,7 @@
             }
           },
           "404": {
-            "description": "Branch not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7416,7 +10504,7 @@
             }
           },
           "400": {
-            "description": "Validation or domain error",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
@@ -7453,7 +10541,7 @@
             }
           },
           "404": {
-            "description": "Category not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7463,7 +10551,7 @@
             }
           },
           "409": {
-            "description": "Duplicate category name",
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -7506,7 +10594,7 @@
             }
           },
           "400": {
-            "description": "Validation or domain error",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
@@ -7543,7 +10631,7 @@
             }
           },
           "404": {
-            "description": "Category not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7553,7 +10641,7 @@
             }
           },
           "409": {
-            "description": "Category has active menu items",
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -7608,7 +10696,7 @@
             }
           },
           "400": {
-            "description": "Validation or domain error",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
@@ -7645,7 +10733,7 @@
             }
           },
           "404": {
-            "description": "Item or category not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7655,7 +10743,7 @@
             }
           },
           "409": {
-            "description": "Optimistic concurrency conflict",
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -7698,7 +10786,7 @@
             }
           },
           "400": {
-            "description": "Validation or domain error",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
@@ -7735,7 +10823,7 @@
             }
           },
           "404": {
-            "description": "Item not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7800,7 +10888,7 @@
             }
           },
           "400": {
-            "description": "Validation or domain error",
+            "description": "Validation or domain rule error",
             "content": {
               "application/json": {
                 "schema": {
@@ -7837,7 +10925,7 @@
             }
           },
           "404": {
-            "description": "Item not found",
+            "description": "Not found",
             "content": {
               "application/json": {
                 "schema": {
@@ -7885,8 +10973,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/StoredCustomerCartResponse"
                 }
               }
             }
@@ -7948,8 +11035,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/StoredCustomerCartResponse"
                 }
               }
             }
@@ -8007,8 +11093,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/PreviewOrderResponse"
                 }
               }
             }
@@ -8098,8 +11183,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/CheckoutOrderResponse"
                 }
               }
             }
@@ -8184,8 +11268,7 @@
                     "orders": {
                       "type": "array",
                       "items": {
-                        "type": "object",
-                        "additionalProperties": {}
+                        "$ref": "#/components/schemas/CustomerOrderSummaryResponse"
                       }
                     }
                   },
@@ -8243,8 +11326,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/OrderDetailResponse"
                 }
               }
             }
@@ -8345,8 +11427,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/TransitionOrderStatusResponse"
                 }
               }
             }
@@ -8438,7 +11519,15 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": {}
+                  "properties": {
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PosOrderSummaryResponse"
+                      }
+                    }
+                  },
+                  "required": ["orders"]
                 }
               }
             }
@@ -8519,8 +11608,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/PlacePosOrderResponse"
                 }
               }
             }
@@ -8614,8 +11702,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/SettlePosOrderResponse"
                 }
               }
             }
@@ -8705,8 +11792,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/SyncPosOrdersResponse"
                 }
               }
             }
@@ -8804,8 +11890,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/DeliveryWebhookResponse"
                 }
               }
             }
@@ -8889,8 +11974,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/BrandBillingSummary"
                 }
               }
             }
@@ -8996,13 +12080,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "refundReference": {
-                      "type": "string"
-                    }
-                  },
-                  "required": ["refundReference"]
+                  "$ref": "#/components/schemas/RefundOrderResponse"
                 }
               }
             }
@@ -9112,16 +12190,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "settlementId": {
-                      "type": "string"
-                    },
-                    "netPayout": {
-                      "type": "string"
-                    }
-                  },
-                  "required": ["settlementId", "netPayout"]
+                  "$ref": "#/components/schemas/SettleMerchantResponse"
                 }
               }
             }
@@ -9221,8 +12290,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {}
+                  "$ref": "#/components/schemas/CustomerLoyaltySummaryResponse"
                 }
               }
             }
@@ -9266,6 +12334,16 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {
@@ -9376,6 +12454,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -9472,6 +12560,16 @@
           },
           "404": {
             "description": "Entry not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
             "content": {
               "application/json": {
                 "schema": {

@@ -1,4 +1,5 @@
 import {
+  BRAND_OWNER_PERMISSIONS,
   type Permission,
   type PermissionEffect,
   type redisClient,
@@ -7,9 +8,9 @@ import {
   StaffRolePermissionTable,
   StaffRoleTable,
   sqlSelect,
-  TENANT_PERMISSIONS,
 } from '@foodapp/db';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
+import type { EffectivePermissionStore } from '@/iam/application/contracts/effective-permission-store';
 import {
   type DirectPermissionPolicyRule,
   evaluateEffectivePermissions,
@@ -17,9 +18,9 @@ import {
 
 type RedisClientType = typeof redisClient;
 
-const ALLOWED_PERMISSION_SET = new Set<string>(TENANT_PERMISSIONS);
+const ALLOWED_PERMISSION_SET = new Set<string>(BRAND_OWNER_PERMISSIONS);
 
-export class RolePermissionCache {
+export class RolePermissionCache implements EffectivePermissionStore {
   private static readonly TTL_SECONDS = 3600;
   private readonly readRepo: ReadRepository;
   private readonly redis: RedisClientType;

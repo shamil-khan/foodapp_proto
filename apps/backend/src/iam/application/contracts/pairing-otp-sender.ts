@@ -10,7 +10,7 @@ export interface DevicePairingOtpPayload {
   readonly expiresInMinutes: number;
 }
 
-export interface DevicePairingOtpPort {
+export interface PairingOtpSender {
   sendPairingOtp(payload: DevicePairingOtpPayload): Promise<{
     readonly maskedDestination: string;
     readonly devOtpPreview?: string;

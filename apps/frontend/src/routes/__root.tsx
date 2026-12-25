@@ -6,6 +6,8 @@ import {
   Outlet,
   redirect,
 } from '@tanstack/react-router';
+import { AppToaster } from '@/components/ui/app-toaster';
+import { DevWipeButton } from '@/components/ui/dev-wipe-button';
 import { PwaReloadPrompt } from '@/components/ui/pwa-reload-prompt';
 import { ActorSource, authStore } from '@/lib/auth-store';
 import { logger } from '@/logger';
@@ -33,6 +35,7 @@ function RootLayout() {
   return (
     <div className='min-h-dvh bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-foreground'>
       <Outlet />
+      <AppToaster />
       <PwaReloadPrompt />
     </div>
   );
@@ -62,6 +65,10 @@ function RootErrorBoundary({ error, reset }: ErrorComponentProps) {
             className='rounded-full border border-border px-4 py-2 font-medium text-sm'>
             {isTerminalLocked ? 'Back to POS' : 'Go Home'}
           </Link>
+          <DevWipeButton
+            label='Dev: Wipe All & Go Home'
+            className='rounded-full border border-destructive/40 bg-destructive/10 px-4 py-2 font-medium text-destructive text-sm'
+          />
         </div>
       </div>
     </main>

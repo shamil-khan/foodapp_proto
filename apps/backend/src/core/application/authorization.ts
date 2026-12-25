@@ -33,7 +33,7 @@ export interface RequestContext {
  */
 export function resolveDefaultPermissionsForActor(params: {
   actorSource: ActorSource;
-  resolvedTenantPermissions?: readonly Permission[];
+  resolvedBrandPermissions?: readonly Permission[];
 }): readonly Permission[] {
   if (params.actorSource === 'ANONYMOUS') {
     return [];
@@ -48,7 +48,7 @@ export function resolveDefaultPermissionsForActor(params: {
     return Array.from(CUSTOMER_PERMISSIONS);
   }
 
-  return params.resolvedTenantPermissions ?? [];
+  return params.resolvedBrandPermissions ?? [];
 }
 
 /**

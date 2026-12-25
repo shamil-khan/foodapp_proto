@@ -1,41 +1,37 @@
-import * as crypto from 'node:crypto';
-import { PLATFORM_ADMIN_PERMISSIONS } from '@foodapp/db';
+import { type BackendEnvConfig, env } from '@/config/env';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
+import { PLATFORM_ADMIN_PERMISSIONS } from '@/core/domain/shared-types';
+import type { CredentialCrypto } from '@/iam/application/contracts/credential-crypto';
+import type { IdentityDirectory } from '@/iam/application/contracts/identity-directory';
 import type { PlatformStaffSessionClaims } from '@/iam/domain/auth-actor';
-import type { IamAuthRepository } from '@/iam/infrastructure/iam-auth-repository';
 
 export interface LoginPlatformAdminCommand extends Command<PlatformStaffSessionClaims> {
   readonly email: string;
   readonly password: string;
 }
 
-// Constant-time scrypt credential check for platform admin accounts
-function verifyPassword(plainPassword: string, storedHash: string | null): boolean {
-  if (!plainPassword || !storedHash) return false;
-  const parts = storedHash.split(':');
-  if (parts.length === 2) {
-    const [salt, keyHex] = parts;
-    const keyBuffer = Buffer.from(keyHex, 'hex');
-    const derivedKey = crypto.scryptSync(plainPassword, salt, keyBuffer.length);
-    return keyBuffer.length === derivedKey.length && crypto.timingSafeEqual(keyBuffer, derivedKey);
-  }
-  return false;
-}
-
 // Authenticates a PLATFORM_ADMIN user and issues platform-scoped permissions
 export class LoginPlatformAdminCommandHandler
   implements CommandHandler<LoginPlatformAdminCommand, PlatformStaffSessionClaims>
 {
-  private readonly authRepo: IamAuthRepository;
+  private readonly directory: IdentityDirectory;
+  private readonly crypto: CredentialCrypto;
+  private readonly config: BackendEnvConfig;
 
-  constructor(authRepo: IamAuthRepository) {
-    this.authRepo = authRepo;
+  constructor(
+    directory: IdentityDirectory,
+    cryptoService: CredentialCrypto,
+    config: BackendEnvConfig = env,
+  ) {
+    this.directory = directory;
+    this.crypto = cryptoService;
+    this.config = config;
   }
 
   async execute(cmd: LoginPlatformAdminCommand): Promise<Result<PlatformStaffSessionClaims>> {
     const cleanEmail = cmd.email.trim().toLowerCase();
-    const user = await this.authRepo.findUserByEmail(cleanEmail);
+    const user = await this.directory.findUserByEmail(cleanEmail);
     if (user?.role !== 'PLATFORM_ADMIN') {
       return err(
         new DomainError('INVALID_CREDENTIALS', 'Invalid platform admin credentials.', 401),
@@ -46,10 +42,12 @@ export class LoginPlatformAdminCommandHandler
     }
 
     // Look up Better Auth credential account row and verify password
-    const storedPassword = await this.authRepo.findCredentialPasswordHash(user.id);
+    const storedPassword = await this.directory.findCredentialPasswordHash(user.id);
     const isSeededDevAdmin =
-      process.env.NODE_ENV !== 'production' && !storedPassword && cmd.password.length >= 6;
-    if (!isSeededDevAdmin && !verifyPassword(cmd.password, storedPassword)) {
+      this.config.allowDevAuthShortcuts &&
+      !storedPassword &&
+      cmd.password.length >= this.config.minPasswordLength;
+    if (!isSeededDevAdmin && !this.crypto.verifyStaffPasswordHash(cmd.password, storedPassword)) {
       return err(
         new DomainError('INVALID_CREDENTIALS', 'Invalid platform admin credentials.', 401),
       );

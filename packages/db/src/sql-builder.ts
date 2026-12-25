@@ -172,10 +172,10 @@ class SelectBuilder<T extends AnyTable, TSelected extends ColKey<T> = ColKey<T>>
   }
 }
 
-// Type-safe parameterized INSERT builder supporting ON CONFLICT DO NOTHING and RETURNING projections
+// Type-safe parameterized INSERT builder supporting single/multi-row values, ON CONFLICT, and RETURNING
 class InsertBuilder<T extends AnyTable, TReturning extends ColKey<T> = never> {
   private readonly meta: T;
-  private rowValues?: InsertOf<T>;
+  private rowsList: InsertOf<T>[] = [];
   private returningCols: ColRef<T>[] = [];
   private conflictTarget?: ColRef<T> | readonly ColRef<T>[];
 
@@ -183,9 +183,17 @@ class InsertBuilder<T extends AnyTable, TReturning extends ColKey<T> = never> {
     this.meta = meta;
   }
 
-  // Sets the row payload to insert; undefined properties are omitted at compile time
+  // Sets a single row payload to insert; undefined properties are omitted at compile time
   values(data: InsertOf<T>): this {
-    this.rowValues = data;
+    this.rowsList = [
+      data,
+    ];
+    return this;
+  }
+
+  // Sets multiple row payloads for a single parameterized batch INSERT statement
+  valuesMany(rows: readonly InsertOf<T>[]): this {
+    this.rowsList = Array.from(rows);
     return this;
   }
 
@@ -195,7 +203,7 @@ class InsertBuilder<T extends AnyTable, TReturning extends ColKey<T> = never> {
     return this;
   }
 
-  // Specifies columns to return from the inserted row
+  // Specifies columns to return from the inserted row(s)
   returning<TRef extends ColRef<T>>(
     columns: readonly TRef[],
   ): InsertBuilder<T, KeyFromColRef<T, TRef>> {
@@ -206,18 +214,33 @@ class InsertBuilder<T extends AnyTable, TReturning extends ColKey<T> = never> {
 
   // Compiles the INSERT statement and binds non-undefined values to positional parameters
   compile(): CompiledQuery<Pick<RowOf<T>, TReturning>> {
-    if (!this.rowValues) {
-      throw new Error(`sqlInsert(${this.meta.table}) requires .values(...) before .compile()`);
+    if (this.rowsList.length === 0) {
+      throw new Error(
+        `sqlInsert(${this.meta.table}) requires .values(...) or .valuesMany(...) before .compile()`,
+      );
     }
 
-    const entries = Object.entries(this.rowValues).filter(([, v]) => v !== undefined);
-    const colNames = entries.map(([k]) => this.meta.cols[k as ColKey<T>]);
-    const params = entries.map(([, v]) => v);
-    const placeholders = params.map((_, idx) => `$${idx + 1}`);
+    const firstRow = this.rowsList[0] as Record<string, unknown>;
+    const activeKeys = Object.keys(firstRow).filter(
+      (k) => firstRow[k] !== undefined,
+    ) as ColKey<T>[];
+    const colNames = activeKeys.map((k) => this.meta.cols[k]);
+    const params: unknown[] = [];
+    const valueTuples: string[] = [];
+
+    for (const row of this.rowsList) {
+      const record = row as Record<string, unknown>;
+      const rowPlaceholders: string[] = [];
+      for (const key of activeKeys) {
+        params.push(record[key] ?? null);
+        rowPlaceholders.push(`$${params.length}`);
+      }
+      valueTuples.push(`(${rowPlaceholders.join(', ')})`);
+    }
 
     const parts = [
       `INSERT INTO ${this.meta.table} (${colNames.join(', ')})`,
-      `VALUES (${placeholders.join(', ')})`,
+      `VALUES ${valueTuples.join(', ')}`,
     ];
 
     if (this.conflictTarget) {
@@ -371,21 +394,36 @@ export const sqlUpdate = <T extends AnyTable>(meta: T) => new UpdateBuilder(meta
 // Entrypoint factory for parameterized hard-DELETE statements (used in saga compensations)
 export const sqlDelete = <T extends AnyTable>(meta: T) => new DeleteBuilder(meta);
 
-// Compiles a soft-delete UPDATE setting deletedAt/deletedBy and bumping rowVersion
-export const sqlSoftDelete = <T extends AnyTable>(
+// Compiles or starts a soft-delete UPDATE setting deletedAt/deletedBy and bumping rowVersion
+export function sqlSoftDelete<T extends AnyTable>(meta: T, actorId: string): UpdateBuilder<T>;
+
+export function sqlSoftDelete<T extends AnyTable>(
   meta: T,
   id: string,
   actorId: string,
   expectedRowVersion?: number,
-): CompiledQuery => {
+): CompiledQuery;
+
+export function sqlSoftDelete<T extends AnyTable>(
+  meta: T,
+  idOrActorId: string,
+  actorId?: string,
+  expectedRowVersion?: number,
+): UpdateBuilder<T> | CompiledQuery {
+  const effectiveActor = actorId ?? idOrActorId;
   const builder = new UpdateBuilder(meta)
     .set({
       deletedAt: new Date(),
-      deletedBy: actorId,
+      deletedBy: effectiveActor,
     } as Partial<RowOf<T>>)
-    .withAuditBump(actorId)
-    .whereEq(meta.cols.id as ColRef<T>, id as RowOf<T>[KeyFromColRef<T, ColRef<T>>])
+    .withAuditBump(effectiveActor)
     .whereNull(meta.cols.deletedAt as ColRef<T>);
+
+  if (actorId === undefined) {
+    return builder;
+  }
+
+  builder.whereEq(meta.cols.id as ColRef<T>, idOrActorId as RowOf<T>[KeyFromColRef<T, ColRef<T>>]);
 
   if (expectedRowVersion !== undefined) {
     builder.whereEq(
@@ -395,4 +433,4 @@ export const sqlSoftDelete = <T extends AnyTable>(
   }
 
   return builder.compile();
-};
+}

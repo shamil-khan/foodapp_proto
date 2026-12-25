@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loginPosStaff } from '../helpers/api-client';
+import { loginPlatformAdmin, loginPosStaff } from '../helpers/api-client';
 import { SEED_IDS } from '../helpers/test-fixtures';
 import { createInProcessHttpClient } from '../helpers/test-harness';
 
@@ -271,6 +271,126 @@ describe('iam.device-pairing-pin — Subdomain OTP Device Gate, PIN Login Lockou
     expect(revokedCtx.status).toBe(200);
     expect(revokedCtx.body).toMatchObject({
       status: 'REVOKED',
+    });
+  });
+
+  it('suggests next 4-digit station number, captures hardware telemetry, and frees station on soft-delete unpair', async () => {
+    const unpairClient = createInProcessHttpClient();
+    const availBefore = await unpairClient.get<{
+      branchId: string;
+      nextAvailableStationNumber: string;
+      isRequestedAvailable: boolean;
+    }>(`/api/pos/devices/station-availability?branchId=${SEED_IDS.CLIFTON_BRANCH}`, {
+      headers: hostHeaders,
+    });
+    expect(availBefore.status).toBe(200);
+    expect(availBefore.body.branchId).toBe(SEED_IDS.CLIFTON_BRANCH);
+    const targetStation = availBefore.body.nextAvailableStationNumber;
+    expect(targetStation).toMatch(/^[0-9]{4}$/);
+    expect(availBefore.body.isRequestedAvailable).toBe(true);
+
+    const uniqueLabel = `Unpairable Till ${randomUUID().slice(0, 4)}`;
+    const paired = await unpairClient.post<{
+      stationNumber: string;
+    }>(
+      '/api/pos/devices/dev-pair',
+      {
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        staffIdentifier: 'tom',
+        stationNumber: targetStation,
+        terminalLabel: uniqueLabel,
+        hardwareId: `hw-ipad-pro-${targetStation}`,
+        hardwarePlatform: 'IOS',
+        deviceModel: 'iPad Pro 12.9',
+        assetTag: `ASSET-${targetStation}`,
+      },
+      {
+        useCookies: true,
+        headers: hostHeaders,
+      },
+    );
+    expect(paired.status).toBe(200);
+    expect(paired.body.stationNumber).toBe(targetStation);
+
+    const availTaken = await unpairClient.get<{
+      isRequestedAvailable: boolean;
+    }>(
+      `/api/pos/devices/station-availability?branchId=${SEED_IDS.CLIFTON_BRANCH}&stationNumber=${targetStation}`,
+      {
+        headers: hostHeaders,
+      },
+    );
+    expect(availTaken.status).toBe(200);
+    expect(availTaken.body.isRequestedAvailable).toBe(false);
+
+    const unpairRes = await unpairClient.post('/api/pos/device/unpair', undefined, {
+      token: ownerToken,
+      useCookies: true,
+      headers: hostHeaders,
+    });
+    expect(unpairRes.status).toBe(200);
+
+    const availAfterUnpair = await unpairClient.get<{
+      isRequestedAvailable: boolean;
+    }>(
+      `/api/pos/devices/station-availability?branchId=${SEED_IDS.CLIFTON_BRANCH}&stationNumber=${targetStation}`,
+      {
+        headers: hostHeaders,
+      },
+    );
+    expect(availAfterUnpair.status).toBe(200);
+    expect(availAfterUnpair.body.isRequestedAvailable).toBe(true);
+  });
+
+  it('fulfills hardware provisioning request into PRE_PROVISIONED terminals that activate on first device check-in', async () => {
+    const reqRes = await client.post<{
+      requestId: string;
+    }>(
+      '/api/pos/device-provisioning-requests',
+      {
+        branchId: SEED_IDS.CLIFTON_BRANCH,
+        quantity: 1,
+        terminalMode: 'KDS',
+        shippingAddress: '42 Whiteladies Rd, Clifton, Bristol BS8 2LG',
+      },
+      {
+        token: ownerToken,
+      },
+    );
+    expect(reqRes.status).toBe(201);
+
+    const adminToken = await loginPlatformAdmin(client);
+    const fulfillRes = await client.post<{
+      devices: Array<{
+        deviceId: string;
+        rawDeviceToken: string;
+        terminalMode: string;
+      }>;
+    }>(
+      `/api/admin/device-provisioning-requests/${reqRes.body.requestId}/fulfill`,
+      {
+        labelPrefix: `Clifton Pre-Prov KDS ${randomUUID().slice(0, 6)}`,
+      },
+      {
+        token: adminToken,
+      },
+    );
+    expect(fulfillRes.status).toBe(200);
+    const issued = fulfillRes.body.devices[0];
+    expect(issued?.terminalMode).toBe('KDS');
+    expect(issued?.rawDeviceToken).toHaveLength(64);
+
+    const gateRes = await client.get('/api/pos/device/context', {
+      headers: {
+        ...hostHeaders,
+        'X-Pos-Device-Token': issued?.rawDeviceToken ?? '',
+      },
+    });
+    expect(gateRes.status).toBe(200);
+    expect(gateRes.body).toMatchObject({
+      status: 'PAIRED',
+      deviceId: issued?.deviceId,
+      terminalMode: 'KDS',
     });
   });
 });

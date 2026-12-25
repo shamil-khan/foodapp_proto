@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { logger } from 'hono/logger';
 import { requestId } from 'hono/request-id';
 import { createApp } from '@/app';
+import { env } from '@/config/env';
 import { type AppEnv, rootContainer } from '@/container';
 import { globalErrorHandler } from '@/errorHandler';
 import { AppLogger, initLogger } from '@/logger';
@@ -84,7 +85,7 @@ rootApp.onError(globalErrorHandler);
 serve(
   {
     fetch: rootApp.fetch,
-    port: Number(process.env.PORT ?? 3000),
+    port: env.port,
   },
   (info) => {
     bootLog.info`Hono DDD Backend running at http://localhost:${info.port}`;

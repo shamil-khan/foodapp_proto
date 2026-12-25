@@ -239,7 +239,7 @@ export const deleteCustomerAddressRoute = createRoute({
   tags: [
     'Customer Preferences',
   ],
-  summary: 'Soft-delete a saved delivery address',
+  summary: 'Remove a saved delivery address',
   security: [
     {
       bearerAuth: [],

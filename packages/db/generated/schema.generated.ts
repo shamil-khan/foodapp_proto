@@ -1,5 +1,5 @@
 // AUTO-GENERATED FILE — DO NOT EDIT MANUALLY
-// Generated at: 2026-12-19T20:07:14.652Z
+// Generated at: 2026-12-26T05:53:52.006Z
 // Run `pnpm db:codegen` after applying new SQL migrations.
 
 export interface TableMeta<TCols extends Record<string, string>, TRow, TInsert = Partial<TRow>> {
@@ -580,7 +580,7 @@ export interface BrandStaffRow {
   brandId: string;
   email: string | null;
   passwordHash: string;
-  name: string;
+  fullName: string;
   createdAt: Date;
   rowVersion: number;
   createdBy: string | null;
@@ -590,10 +590,30 @@ export interface BrandStaffRow {
   deletedBy: string | null;
   roleId: string | null;
   username: string | null;
-  phoneNumber: string | null;
+  primaryPhone: string | null;
   phoneVerified: boolean;
   staffCode: string | null;
   pinHash: string | null;
+  preferredName: string | null;
+  secondaryPhone: string | null;
+  whatsappNumber: string | null;
+  primaryAddress: string | null;
+  secondaryAddress: string | null;
+  designation: string | null;
+  avatarUrl: string | null;
+  idProofName1: string | null;
+  idProofValue1: string | null;
+  idProofName2: string | null;
+  idProofValue2: string | null;
+  idProofName3: string | null;
+  idProofValue3: string | null;
+  idProofName4: string | null;
+  idProofValue4: string | null;
+  idProofName5: string | null;
+  idProofValue5: string | null;
+  suspendedAt: Date | null;
+  suspendedBy: string | null;
+  suspensionReason: string | null;
 }
 
 export interface BrandStaffInsert {
@@ -601,7 +621,7 @@ export interface BrandStaffInsert {
   brandId: string;
   email?: string | null;
   passwordHash: string;
-  name: string;
+  fullName: string;
   createdAt?: Date;
   rowVersion?: number;
   createdBy?: string | null;
@@ -611,10 +631,30 @@ export interface BrandStaffInsert {
   deletedBy?: string | null;
   roleId?: string | null;
   username?: string | null;
-  phoneNumber?: string | null;
+  primaryPhone?: string | null;
   phoneVerified?: boolean;
   staffCode?: string | null;
   pinHash?: string | null;
+  preferredName?: string | null;
+  secondaryPhone?: string | null;
+  whatsappNumber?: string | null;
+  primaryAddress?: string | null;
+  secondaryAddress?: string | null;
+  designation?: string | null;
+  avatarUrl?: string | null;
+  idProofName1?: string | null;
+  idProofValue1?: string | null;
+  idProofName2?: string | null;
+  idProofValue2?: string | null;
+  idProofName3?: string | null;
+  idProofValue3?: string | null;
+  idProofName4?: string | null;
+  idProofValue4?: string | null;
+  idProofName5?: string | null;
+  idProofValue5?: string | null;
+  suspendedAt?: Date | null;
+  suspendedBy?: string | null;
+  suspensionReason?: string | null;
 }
 
 export const BrandStaffTable: TableMeta<
@@ -623,7 +663,7 @@ export const BrandStaffTable: TableMeta<
     brandId: '"brandId"';
     email: '"email"';
     passwordHash: '"passwordHash"';
-    name: '"name"';
+    fullName: '"fullName"';
     createdAt: '"createdAt"';
     rowVersion: '"rowVersion"';
     createdBy: '"createdBy"';
@@ -633,10 +673,30 @@ export const BrandStaffTable: TableMeta<
     deletedBy: '"deletedBy"';
     roleId: '"roleId"';
     username: '"username"';
-    phoneNumber: '"phoneNumber"';
+    primaryPhone: '"primaryPhone"';
     phoneVerified: '"phoneVerified"';
     staffCode: '"staffCode"';
     pinHash: '"pinHash"';
+    preferredName: '"preferredName"';
+    secondaryPhone: '"secondaryPhone"';
+    whatsappNumber: '"whatsappNumber"';
+    primaryAddress: '"primaryAddress"';
+    secondaryAddress: '"secondaryAddress"';
+    designation: '"designation"';
+    avatarUrl: '"avatarUrl"';
+    idProofName1: '"idProofName1"';
+    idProofValue1: '"idProofValue1"';
+    idProofName2: '"idProofName2"';
+    idProofValue2: '"idProofValue2"';
+    idProofName3: '"idProofName3"';
+    idProofValue3: '"idProofValue3"';
+    idProofName4: '"idProofName4"';
+    idProofValue4: '"idProofValue4"';
+    idProofName5: '"idProofName5"';
+    idProofValue5: '"idProofValue5"';
+    suspendedAt: '"suspendedAt"';
+    suspendedBy: '"suspendedBy"';
+    suspensionReason: '"suspensionReason"';
   },
   BrandStaffRow,
   BrandStaffInsert
@@ -647,7 +707,7 @@ export const BrandStaffTable: TableMeta<
     brandId: '"brandId"',
     email: '"email"',
     passwordHash: '"passwordHash"',
-    name: '"name"',
+    fullName: '"fullName"',
     createdAt: '"createdAt"',
     rowVersion: '"rowVersion"',
     createdBy: '"createdBy"',
@@ -657,10 +717,30 @@ export const BrandStaffTable: TableMeta<
     deletedBy: '"deletedBy"',
     roleId: '"roleId"',
     username: '"username"',
-    phoneNumber: '"phoneNumber"',
+    primaryPhone: '"primaryPhone"',
     phoneVerified: '"phoneVerified"',
     staffCode: '"staffCode"',
     pinHash: '"pinHash"',
+    preferredName: '"preferredName"',
+    secondaryPhone: '"secondaryPhone"',
+    whatsappNumber: '"whatsappNumber"',
+    primaryAddress: '"primaryAddress"',
+    secondaryAddress: '"secondaryAddress"',
+    designation: '"designation"',
+    avatarUrl: '"avatarUrl"',
+    idProofName1: '"idProofName1"',
+    idProofValue1: '"idProofValue1"',
+    idProofName2: '"idProofName2"',
+    idProofValue2: '"idProofValue2"',
+    idProofName3: '"idProofName3"',
+    idProofValue3: '"idProofValue3"',
+    idProofName4: '"idProofName4"',
+    idProofValue4: '"idProofValue4"',
+    idProofName5: '"idProofName5"',
+    idProofValue5: '"idProofValue5"',
+    suspendedAt: '"suspendedAt"',
+    suspendedBy: '"suspendedBy"',
+    suspensionReason: '"suspensionReason"',
   },
 } as const;
 
@@ -2410,6 +2490,75 @@ export const PaymentConfigTable: TableMeta<
   },
 } as const;
 
+export interface PermissionRiskLevelRow {
+  code: string;
+  label: string;
+  description: string;
+  requiresConsent: boolean;
+  requiresAuditReason: boolean;
+  sortOrder: number;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string;
+  updatedAt: Date;
+  updatedBy: string;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface PermissionRiskLevelInsert {
+  code: string;
+  label: string;
+  description: string;
+  requiresConsent?: boolean;
+  requiresAuditReason?: boolean;
+  sortOrder?: number;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy: string;
+  updatedAt?: Date;
+  updatedBy: string;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const PermissionRiskLevelTable: TableMeta<
+  {
+    code: '"code"';
+    label: '"label"';
+    description: '"description"';
+    requiresConsent: '"requiresConsent"';
+    requiresAuditReason: '"requiresAuditReason"';
+    sortOrder: '"sortOrder"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  PermissionRiskLevelRow,
+  PermissionRiskLevelInsert
+> = {
+  table: '"PermissionRiskLevel"',
+  cols: {
+    code: '"code"',
+    label: '"label"',
+    description: '"description"',
+    requiresConsent: '"requiresConsent"',
+    requiresAuditReason: '"requiresAuditReason"',
+    sortOrder: '"sortOrder"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
 export interface PosTerminalDeviceRow {
   id: string;
   brandId: string;
@@ -2430,6 +2579,12 @@ export interface PosTerminalDeviceRow {
   updatedBy: string | null;
   deletedAt: Date | null;
   deletedBy: string | null;
+  stationNumber: string;
+  hardwareId: string;
+  hardwarePlatform: string;
+  deviceModel: string | null;
+  pairedIpAddress: string | null;
+  assetTag: string | null;
 }
 
 export interface PosTerminalDeviceInsert {
@@ -2452,6 +2607,12 @@ export interface PosTerminalDeviceInsert {
   updatedBy?: string | null;
   deletedAt?: Date | null;
   deletedBy?: string | null;
+  stationNumber: string;
+  hardwareId: string;
+  hardwarePlatform?: string;
+  deviceModel?: string | null;
+  pairedIpAddress?: string | null;
+  assetTag?: string | null;
 }
 
 export const PosTerminalDeviceTable: TableMeta<
@@ -2475,6 +2636,12 @@ export const PosTerminalDeviceTable: TableMeta<
     updatedBy: '"updatedBy"';
     deletedAt: '"deletedAt"';
     deletedBy: '"deletedBy"';
+    stationNumber: '"stationNumber"';
+    hardwareId: '"hardwareId"';
+    hardwarePlatform: '"hardwarePlatform"';
+    deviceModel: '"deviceModel"';
+    pairedIpAddress: '"pairedIpAddress"';
+    assetTag: '"assetTag"';
   },
   PosTerminalDeviceRow,
   PosTerminalDeviceInsert
@@ -2500,6 +2667,12 @@ export const PosTerminalDeviceTable: TableMeta<
     updatedBy: '"updatedBy"',
     deletedAt: '"deletedAt"',
     deletedBy: '"deletedBy"',
+    stationNumber: '"stationNumber"',
+    hardwareId: '"hardwareId"',
+    hardwarePlatform: '"hardwarePlatform"',
+    deviceModel: '"deviceModel"',
+    pairedIpAddress: '"pairedIpAddress"',
+    assetTag: '"assetTag"',
   },
 } as const;
 

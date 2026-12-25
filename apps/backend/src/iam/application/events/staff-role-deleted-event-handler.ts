@@ -9,18 +9,18 @@ import {
 } from '@foodapp/db';
 import type { EventHandler } from '@/core/application/event-bus';
 import { consumerScopedEventId, type DomainEvent } from '@/core/domain/domain-event';
+import type { EffectivePermissionStore } from '@/iam/application/contracts/effective-permission-store';
 import type { StaffRoleDeletedPayload } from '@/iam/domain/iam-events';
-import type { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
 
 // Idempotent read-model EventHandler soft-deleting StaffRole & StaffRolePermission rows on StaffRoleDeleted
 export class StaffRoleDeletedEventHandler implements EventHandler<StaffRoleDeletedPayload> {
   public static readonly CONSUMER_NAME = 'StaffRoleDeletedEventHandler';
   private readonly uow: UnitOfWork;
-  private readonly permissionCache: RolePermissionCache;
+  private readonly store: EffectivePermissionStore;
 
-  constructor(uow: UnitOfWork, permissionCache: RolePermissionCache) {
+  constructor(uow: UnitOfWork, store: EffectivePermissionStore) {
     this.uow = uow;
-    this.permissionCache = permissionCache;
+    this.store = store;
   }
 
   async execute(event: DomainEvent<StaffRoleDeletedPayload>): Promise<void> {
@@ -67,7 +67,7 @@ export class StaffRoleDeletedEventHandler implements EventHandler<StaffRoleDelet
     });
 
     if (committed) {
-      await this.permissionCache.invalidateRole(p.roleId);
+      await this.store.invalidateRole(p.roleId);
     }
   }
 }

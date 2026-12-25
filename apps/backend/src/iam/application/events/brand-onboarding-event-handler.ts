@@ -1,8 +1,14 @@
 import * as crypto from 'node:crypto';
-import type { SystemRoleName } from '@foodapp/db';
+import {
+  BRAND_OWNER_ROLE_NAME,
+  STANDARD_OPERATIONAL_ROLE_NAMES,
+  type SystemRoleName,
+} from '@foodapp/db';
+import { env } from '@/config/env';
 import type { EventBus, EventHandler } from '@/core/application/event-bus';
 import type { DomainEvent } from '@/core/domain/domain-event';
-import type { BrandOnboardingAdapter } from '@/iam/infrastructure/brand-onboarding-adapter';
+import type { BrandBootstrap } from '@/iam/application/contracts/brand-bootstrap';
+import { resolveBrandOwnerEmail } from '@/iam/domain/auth-actor';
 
 export interface BrandOnboardingPayload {
   readonly brandId: string;
@@ -18,35 +24,34 @@ export interface BrandOnboardingPayload {
 
 // Consumes BrandProvisioned to seed default brand RBAC roles and bootstrap the owner account
 export class BrandOnboardingEventHandler implements EventHandler<BrandOnboardingPayload> {
-  private readonly onboardingAdapter: BrandOnboardingAdapter;
+  private readonly boot: BrandBootstrap;
   private readonly eventBus: EventBus;
 
-  constructor(onboardingAdapter: BrandOnboardingAdapter, eventBus: EventBus) {
-    this.onboardingAdapter = onboardingAdapter;
+  constructor(boot: BrandBootstrap, eventBus: EventBus) {
+    this.boot = boot;
     this.eventBus = eventBus;
   }
 
   async execute(event: DomainEvent<BrandOnboardingPayload>): Promise<void> {
     const p = event.payload;
     try {
-      const rolesToSeed: readonly SystemRoleName[] = p.isMultiBranchEnterprise
-        ? [
-            'BRAND_OWNER',
-            'OPERATIONAL_MANAGER',
-            'BRANCH_MANAGER',
-            'SHIFT_SUPERVISOR',
-            'CASHIER',
-            'KITCHEN_STAFF',
-          ]
-        : [
-            'OWNER',
-            'STAFF',
-          ];
-      const ownerRoleName: SystemRoleName = p.isMultiBranchEnterprise ? 'BRAND_OWNER' : 'OWNER';
-      const resolvedOwnerEmail =
-        p.ownerEmail ?? `${p.ownerUsername ?? p.ownerStaffId.slice(0, 8)}@owner.foodapp.local`;
+      // Seed the full operational role hierarchy for both single-site and multi-branch brands
+      // using the shared @foodapp/db constant (preserving strict brand/iam context isolation).
+      // TODO(subscription-adr): Narrow eligible rights dynamically via BrandEntitlementPort.
+      const ownerRoleName: SystemRoleName = BRAND_OWNER_ROLE_NAME;
+      const rolesToSeed: readonly SystemRoleName[] = (
+        [
+          ownerRoleName,
+        ] as readonly SystemRoleName[]
+      ).concat(STANDARD_OPERATIONAL_ROLE_NAMES);
+      const resolvedOwnerEmail = resolveBrandOwnerEmail({
+        explicitEmail: p.ownerEmail,
+        username: p.ownerUsername,
+        ownerStaffId: p.ownerStaffId,
+        syntheticEmailDomain: env.syntheticEmailDomain,
+      });
 
-      const ownerRoleId = await this.onboardingAdapter.seedBrandRolesAndOwner({
+      const ownerRoleId = await this.boot.seedBrandRolesAndOwner({
         eventId: event.eventId,
         brandId: p.brandId,
         branchId: p.branchId,

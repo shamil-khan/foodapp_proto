@@ -4,6 +4,7 @@ import { billingRoutes } from '@/billing/services/billing-routes';
 import { adminBrandRoutes, brandRoutes, posBrandRoutes } from '@/brand/services/brand-routes';
 import { catalogRoutes, posCatalogRoutes } from '@/catalog/services/catalog-routes';
 import { apiCorsMiddleware } from '@/config/cors';
+import type { FileStoragePort } from '@/config/storage';
 import { type AppEnv, rootContainer, sharedIdempotencyStore } from '@/container';
 import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
@@ -48,13 +49,19 @@ const healthRoute = createRoute({
 
 export interface CreateAppOptions {
   readonly enableRuntimeMiddleware?: boolean;
+  readonly fileStorage?: FileStoragePort;
 }
 
 export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
-  const { enableRuntimeMiddleware = true } = options;
+  const {
+    enableRuntimeMiddleware = true,
+    fileStorage = rootContainer.get('iamFileStorageAdapter'),
+  } = options;
   const app = new OpenAPIHono<AppEnv>({
     defaultHook: openApiValidationHook,
   });
+
+  fileStorage.mountHttpRoutes(app);
 
   app.use('/api/*', apiCorsMiddleware);
   if (enableRuntimeMiddleware) {

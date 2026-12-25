@@ -12,9 +12,10 @@ import {
   type UnitOfWork,
 } from '@foodapp/db';
 import { consumerScopedEventId } from '@/core/domain/domain-event';
+import type { BrandBootstrap } from '@/iam/application/contracts/brand-bootstrap';
 
 // Persistence adapter for BrandRegistered IAM role/owner bootstrap and compensating rollback purges
-export class BrandOnboardingAdapter {
+export class BrandOnboardingAdapter implements BrandBootstrap {
   private readonly uow: UnitOfWork;
 
   constructor(uow: UnitOfWork) {
@@ -104,10 +105,10 @@ export class BrandOnboardingAdapter {
             staffCode: '101',
             email: params.ownerEmail,
             username: params.ownerEmail.split('@')[0]?.toLowerCase() ?? 'owner',
-            phoneNumber: params.ownerPhone ?? null,
+            primaryPhone: params.ownerPhone ?? null,
             phoneVerified: false,
             passwordHash: params.ownerPasswordHash,
-            name: params.ownerName,
+            fullName: params.ownerName,
             roleId: ownerRoleId,
             createdBy: params.actorId,
             updatedBy: params.actorId,

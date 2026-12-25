@@ -61,6 +61,9 @@ export class CreateBrandBranchCommandHandler
     const access = this.authz.assertBrandAccess(cmd.brandId, 'brand:branches:create');
     if (!access.ok) return access;
 
+    // TODO(subscription-adr): Enforce active subscription maxBranches and multi-branch plan
+    // entitlement here before permitting creation of an additional branch.
+
     const cityKey = slugifyKey(cmd.city);
     const branchKey = slugifyKey(cmd.branchKey ?? cmd.name);
 

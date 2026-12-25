@@ -89,7 +89,7 @@ describe('prototype-auth-read-models — Customer Phone Login, Admin Login, Staf
     const createStaffRes = await client.post(
       '/api/pos/staff',
       {
-        name: 'Floor Cashier',
+        fullName: 'Floor Cashier',
         username: uniqueUser,
         password: 'ShiftPass123!',
         branchId: SEED_IDS.CLIFTON_BRANCH,

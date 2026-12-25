@@ -1,6 +1,14 @@
-import { Delete, KeyRound } from 'lucide-react';
+import { Delete, Eye, KeyRound } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { SixDigitOtpInput } from '@/components/ui/six-digit-otp-input';
+import {
+  isAsciiDigitChar,
+  isValidStaffPin,
+  STAFF_CODE_MAX_LENGTH,
+  STAFF_CODE_MIN_LENGTH,
+  STAFF_PIN_LENGTH,
+} from '@/lib/numeric-input';
 
 const KEYPAD_DIGITS = [
   '1',
@@ -28,14 +36,16 @@ export function StaffPinKeypad(props: {
   const [activeField, setActiveField] = useState<'STAFF_CODE' | 'PIN'>('STAFF_CODE');
   const [staffCode, setStaffCode] = useState('');
   const [pin, setPin] = useState('');
+  const [showPin, setShowPin] = useState(false);
 
   const appendDigit = useCallback(
     (digit: string) => {
       if (activeField === 'STAFF_CODE') {
-        setStaffCode((prev) => (prev.length < 12 ? `${prev}${digit}` : prev));
+        setStaffCode((prev) => (prev.length < STAFF_CODE_MAX_LENGTH ? `${prev}${digit}` : prev));
+        setPin('');
         return;
       }
-      setPin((prev) => (prev.length < 6 ? `${prev}${digit}` : prev));
+      setPin((prev) => (prev.length < STAFF_PIN_LENGTH ? `${prev}${digit}` : prev));
     },
     [
       activeField,
@@ -45,6 +55,7 @@ export function StaffPinKeypad(props: {
   const handleBackspace = useCallback(() => {
     if (activeField === 'STAFF_CODE') {
       setStaffCode((prev) => prev.slice(0, -1));
+      setPin('');
       return;
     }
     if (pin.length > 0) {
@@ -74,11 +85,12 @@ export function StaffPinKeypad(props: {
     setActiveField((prev) => (prev === 'STAFF_CODE' ? 'PIN' : 'STAFF_CODE'));
   }, []);
 
-  const canSubmit = staffCode.length >= 2 && pin.length >= 4 && pin.length <= 6 && !props.isPending;
+  const canSubmit =
+    staffCode.length >= STAFF_CODE_MIN_LENGTH && isValidStaffPin(pin) && !props.isPending;
 
   const handleKeyboardSubmit = useCallback(() => {
     if (activeField === 'STAFF_CODE') {
-      if (staffCode.length >= 2) {
+      if (staffCode.length >= STAFF_CODE_MIN_LENGTH) {
         setActiveField('PIN');
       }
       return;
@@ -101,7 +113,7 @@ export function StaffPinKeypad(props: {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isEditableTarget(event.target)) return;
 
-      if (/^[0-9]$/.test(event.key)) {
+      if (isAsciiDigitChar(event.key)) {
         event.preventDefault();
         appendDigit(event.key);
         return;
@@ -142,7 +154,7 @@ export function StaffPinKeypad(props: {
 
   return (
     <div className='space-y-4'>
-      <div className='grid grid-cols-2 gap-2.5'>
+      <div className='grid gap-2.5 sm:grid-cols-[120px_1fr]'>
         <button
           type='button'
           onClick={() => setActiveField('STAFF_CODE')}
@@ -152,28 +164,53 @@ export function StaffPinKeypad(props: {
               : 'border-border bg-muted/40'
           }`}>
           <span className='block font-medium text-[11px] text-muted-foreground uppercase tracking-wide'>
-            1. Staff ID Code
+            1. Staff ID
           </span>
           <span className='mt-1 block font-bold font-mono text-xl tracking-wider'>
             {staffCode || '---'}
           </span>
         </button>
 
-        <button
-          type='button'
+        {/* biome-ignore lint/a11y/useKeyWithClickEvents: inner SixDigitOtpInput handles keyboard input directly */}
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: selects PIN entry step on container tap */}
+        <div
           onClick={() => setActiveField('PIN')}
-          className={`rounded-3xl border p-3 text-left transition ${
+          className={`cursor-pointer rounded-3xl border p-3 text-left transition ${
             activeField === 'PIN'
               ? 'border-primary bg-primary/5 ring-2 ring-primary/20'
               : 'border-border bg-muted/40'
           }`}>
-          <span className='block font-medium text-[11px] text-muted-foreground uppercase tracking-wide'>
-            2. Numeric PIN
-          </span>
-          <span className='mt-1 block font-bold font-mono text-xl tracking-widest'>
-            {pin ? '•'.repeat(pin.length) : '••••'}
-          </span>
-        </button>
+          <div className='mb-1.5 flex items-center justify-between gap-1'>
+            <span className='font-medium text-[11px] text-muted-foreground uppercase tracking-wide'>
+              2. 6-Digit PIN
+            </span>
+            <button
+              type='button'
+              aria-label='Hold to reveal PIN'
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={() => setShowPin(true)}
+              onPointerUp={() => setShowPin(false)}
+              onPointerLeave={() => setShowPin(false)}
+              onPointerCancel={() => setShowPin(false)}
+              onBlur={() => setShowPin(false)}
+              className='inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-[11px] text-muted-foreground transition-colors select-none hover:bg-background hover:text-foreground'>
+              <Eye className='size-3' />
+              <span>Hold</span>
+            </button>
+          </div>
+          <SixDigitOtpInput
+            ariaLabel='6-Digit Staff PIN'
+            maxLength={STAFF_PIN_LENGTH}
+            masked
+            revealed={showPin}
+            slotClassName='size-8 text-xs font-mono font-semibold'
+            value={pin}
+            onChange={(val) => {
+              setActiveField('PIN');
+              setPin(val);
+            }}
+          />
+        </div>
       </div>
 
       {props.errorMessage && (
@@ -224,9 +261,9 @@ export function StaffPinKeypad(props: {
         <Button
           type='button'
           className='w-full'
-          isDisabled={staffCode.length < 2}
+          isDisabled={staffCode.length < STAFF_CODE_MIN_LENGTH}
           onPress={() => setActiveField('PIN')}>
-          Next: Enter PIN
+          Next: Enter 6-Digit PIN
         </Button>
       ) : (
         <Button

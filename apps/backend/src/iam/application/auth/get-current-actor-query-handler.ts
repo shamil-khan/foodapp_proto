@@ -1,12 +1,16 @@
 import { BrandStaffTable, sqlSelect, UserTable } from '@foodapp/db';
+import { env } from '@/config/env';
 import type { RequestContext } from '@/container';
 import type { Query, QueryHandler } from '@/core/application/cqrs';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
+import { resolveStaffActorEmail } from '@/iam/domain/auth-actor';
 
 export interface ActiveActorProfileDto {
   readonly id: string;
   readonly source: 'ANONYMOUS' | 'CUSTOMER' | 'POS_STAFF' | 'PLATFORM_STAFF';
   readonly name: string;
+  readonly fullName?: string;
+  readonly preferredName?: string | null;
   readonly email: string;
   readonly roleName: string;
   readonly brandId?: string;
@@ -33,25 +37,33 @@ export class GetCurrentActorQueryHandler
       const q = sqlSelect(BrandStaffTable)
         .select([
           cols.id,
-          cols.name,
+          cols.fullName,
+          cols.preferredName,
           cols.username,
           cols.email,
           cols.brandId,
         ])
         .whereEq(cols.id, this.request.actorId)
+        .whereNull(cols.suspendedAt)
         .activeOnly()
         .compile();
 
       const staff = await this.readRepo.findOne(q);
       if (!staff) return null;
 
-      const fallbackEmail =
-        staff.email ?? `${staff.username ?? staff.id.slice(0, 8)}@staff.foodapp.local`;
+      const fallbackEmail = resolveStaffActorEmail({
+        explicitEmail: staff.email,
+        username: staff.username,
+        staffId: staff.id,
+        syntheticEmailDomain: env.syntheticEmailDomain,
+      });
 
       return {
         id: staff.id,
         source: 'POS_STAFF',
-        name: staff.name,
+        name: staff.preferredName ?? staff.fullName,
+        fullName: staff.fullName,
+        preferredName: staff.preferredName,
         email: fallbackEmail,
         roleName: this.request.roleName ?? '',
         brandId: staff.brandId,

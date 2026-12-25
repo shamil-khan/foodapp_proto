@@ -51,6 +51,7 @@ export const PosDeviceSummarySchema = z
     brandId: z.uuid(),
     branchId: z.uuid(),
     deviceCode: z.string(),
+    stationNumber: z.string(),
     terminalLabel: z.string(),
     terminalMode: TerminalModeSchema,
     status: z.enum([
@@ -59,10 +60,23 @@ export const PosDeviceSummarySchema = z
       'REVOKED',
     ]),
     pairedByStaffId: z.uuid().nullable(),
+    hardwarePlatform: z.string(),
+    deviceModel: z.string().nullable(),
+    pairedIpAddress: z.string().nullable(),
+    assetTag: z.string().nullable(),
     pairedAt: z.string(),
     lastSeenAt: z.string().nullable(),
     revokedAt: z.string().nullable(),
     revokedBy: z.uuid().nullable(),
+    activeStaff: z
+      .object({
+        staffId: z.uuid(),
+        fullName: z.string(),
+        roleName: z.string(),
+        staffCode: z.string().nullable(),
+        signedInAt: z.string(),
+      })
+      .nullable(),
   })
   .openapi('PosDeviceSummary');
 
@@ -98,6 +112,7 @@ export const FulfillDeviceProvisioningResponseSchema = z
       z.object({
         deviceId: z.uuid(),
         deviceCode: z.string(),
+        stationNumber: z.string(),
         rawDeviceToken: z.string(),
         terminalLabel: z.string(),
         terminalMode: TerminalModeSchema,

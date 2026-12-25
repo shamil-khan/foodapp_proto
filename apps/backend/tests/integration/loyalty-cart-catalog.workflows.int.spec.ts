@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { LoyaltyLedgerTable, pgPool, redisClient, sqlInsert } from '@foodapp/db';
+import {
+  LoyaltyLedgerTable,
+  LoyaltyProgramPolicyTable,
+  pgPool,
+  redisClient,
+  sqlInsert,
+  sqlUpdate,
+} from '@foodapp/db';
 import Decimal from 'decimal.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { signDeliveryWebhookPayload } from '@/orders/infrastructure/mocks/simulated-courier';
@@ -42,6 +49,16 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
   });
 
   it('exercises Loyalty wallet commands hold, settle, release, merchant offset & audit clawback', async () => {
+    const pCols = LoyaltyProgramPolicyTable.cols;
+    const resetPolicy = sqlUpdate(LoyaltyProgramPolicyTable)
+      .set({
+        status: 'ACTIVE',
+        freezeExpiry: false,
+      })
+      .whereEq(pCols.issuerScope, 'PLATFORM')
+      .whereNull(pCols.deletedAt)
+      .compile();
+    await pgPool.query(resetPolicy.text, Array.from(resetPolicy.params));
     const testCustomerId = await withScopedServices(buildRequestContext(), async (anonScope) => {
       const loginRes = await anonScope.get('commandBus').dispatch('LoginCustomerPhone', {
         phoneNumber: `+447700${Math.floor(100000 + Math.random() * 899999)}`,
@@ -225,6 +242,22 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
       });
       expect(merged.lines[0]?.quantity).toBe(3);
     });
+
+    await client.put(
+      '/api/pos/catalog/pricing-policy',
+      {
+        menuPricingMode: 'BRANCH_APPROVAL_REQUIRED',
+        maxDirectPriceDeltaPercent: 5,
+        allowBranchLocalItems: true,
+        maxDirectOrderDiscountPercent: 10,
+        allowFullCompWaiveOff: false,
+        requireReasonForCompOrDiscount: true,
+        maxDirectRefundAmount: 25,
+      },
+      {
+        token: ownerToken,
+      },
+    );
 
     const createItem = await client.post(
       '/api/pos/catalog/items',

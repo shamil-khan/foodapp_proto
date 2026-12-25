@@ -1,4 +1,5 @@
 import { configure, getConsoleSink, getLogger, type LogRecord } from '@logtape/logtape';
+import { IS_DEV_DEBUG } from '@/lib/env';
 
 function serializeUnknown(value: unknown, depth = 0): unknown {
   if (depth > 4 || value === null || value === undefined) return value;
@@ -36,7 +37,7 @@ function formatLogMessage(record: LogRecord): string {
 }
 
 function devFileSink(record: LogRecord): void {
-  if (!import.meta.env.DEV || typeof window === 'undefined') {
+  if (!IS_DEV_DEBUG || typeof window === 'undefined') {
     return;
   }
   const payload = {
@@ -59,8 +60,9 @@ function devFileSink(record: LogRecord): void {
   });
 }
 
-// 1. Initialize LogTape configuration
+// 1. Initialize LogTape configuration (idempotent across HMR reloads)
 await configure({
+  reset: true,
   sinks: {
     console: getConsoleSink(),
     devFile: devFileSink,
@@ -71,8 +73,8 @@ await configure({
         'app',
       ],
       // Only show debug/info logs during local development
-      lowestLevel: import.meta.env.DEV ? 'debug' : 'warning',
-      sinks: import.meta.env.DEV
+      lowestLevel: IS_DEV_DEBUG ? 'debug' : 'warning',
+      sinks: IS_DEV_DEBUG
         ? [
             'console',
             'devFile',
