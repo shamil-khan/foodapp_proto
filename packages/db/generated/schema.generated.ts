@@ -1,5 +1,5 @@
 // AUTO-GENERATED FILE — DO NOT EDIT MANUALLY
-// Generated at: 2027-01-01T01:08:21.285Z
+// Generated at: 2027-01-01T03:29:00.985Z
 // Run `pnpm db:codegen` after applying new SQL migrations.
 
 export interface TableMeta<TCols extends Record<string, string>, TRow, TInsert = Partial<TRow>> {

@@ -43,7 +43,7 @@ interface ResolvedBranchPayload {
     city: string;
     postcodeSector: string;
     operationalStatus: string;
-    kitchenType: string;
+    brandType: string;
     dropPointConfig: {
       label: string;
       areaLocality?: string;
@@ -141,7 +141,7 @@ function BranchStorefrontMenuPage() {
         body: {
           orderSource: snap.orderSource,
           lines: snap.lines.map((l) => ({
-            menuItemId: l.menuItemId,
+            catalogItemId: l.catalogItemId,
             quantity: l.quantity,
           })),
         },
@@ -168,7 +168,7 @@ function BranchStorefrontMenuPage() {
         branchKey: branch,
       },
       item: {
-        menuItemId: item.id,
+        catalogItemId: item.id,
         name: item.name,
         unitPrice: Number(item.effectivePrice),
       },
@@ -245,7 +245,7 @@ function BranchStorefrontMenuPage() {
               {category.items.map((item) => {
                 const qty =
                   basket.branchId === branchId
-                    ? (basket.lines.find((l) => l.menuItemId === item.id)?.quantity ?? 0)
+                    ? (basket.lines.find((l) => l.catalogItemId === item.id)?.quantity ?? 0)
                     : 0;
                 return (
                   <Card key={item.id} size='sm' className='overflow-hidden pt-0'>

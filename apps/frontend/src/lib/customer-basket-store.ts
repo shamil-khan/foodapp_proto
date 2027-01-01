@@ -5,7 +5,7 @@ import { appStorage } from '@/lib/storage';
 import { logger } from '@/logger';
 
 export interface CustomerBasketLine {
-  readonly menuItemId: string;
+  readonly catalogItemId: string;
   readonly name: string;
   readonly unitPrice: number;
   readonly quantity: number;
@@ -34,7 +34,7 @@ export interface BasketBranchTarget {
   readonly branchKey: string;
 }
 
-const BASKET_STORAGE_KEY = 'fapp_customer_basket_v1';
+const BASKET_STORAGE_KEY = 'fapp_customer_basket_v2';
 
 const EMPTY_BASKET: CustomerBasketState = {
   branchId: null,
@@ -64,7 +64,7 @@ async function syncCartToServer(next: CustomerBasketState): Promise<void> {
     return;
   }
   const apiLines: OrderLineInput[] = next.lines.map((l) => ({
-    menuItemId: l.menuItemId,
+    catalogItemId: l.catalogItemId,
     quantity: l.quantity,
     modifierIds: [],
   }));
@@ -132,7 +132,7 @@ export const customerBasketStore = {
   async addOrIncrementItem(params: {
     readonly branch: BasketBranchTarget;
     readonly item: {
-      readonly menuItemId: string;
+      readonly catalogItemId: string;
       readonly name: string;
       readonly unitPrice: number;
       readonly imageUrl?: string | null;
@@ -142,15 +142,15 @@ export const customerBasketStore = {
     const delta = params.delta ?? 1;
     const isSameBranch = basketMemory.branchId === params.branch.branchId;
     const baseLines = isSameBranch ? basketMemory.lines : [];
-    const existing = baseLines.find((l) => l.menuItemId === params.item.menuItemId);
+    const existing = baseLines.find((l) => l.catalogItemId === params.item.catalogItemId);
     const nextQty = (existing?.quantity ?? 0) + delta;
 
     const nextLines: CustomerBasketLine[] =
       nextQty <= 0
-        ? baseLines.filter((l) => l.menuItemId !== params.item.menuItemId)
+        ? baseLines.filter((l) => l.catalogItemId !== params.item.catalogItemId)
         : existing
           ? baseLines.map((l) =>
-              l.menuItemId === params.item.menuItemId
+              l.catalogItemId === params.item.catalogItemId
                 ? {
                     ...l,
                     quantity: nextQty,
@@ -160,7 +160,7 @@ export const customerBasketStore = {
           : [
               ...baseLines,
               {
-                menuItemId: params.item.menuItemId,
+                catalogItemId: params.item.catalogItemId,
                 name: params.item.name,
                 unitPrice: params.item.unitPrice,
                 quantity: nextQty,

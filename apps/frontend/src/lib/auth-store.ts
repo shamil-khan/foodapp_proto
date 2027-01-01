@@ -283,6 +283,18 @@ export const authStore = {
     notifyListeners();
   },
 
+  async setLastPosBrandHandle(brandHandle: string): Promise<void> {
+    const clean = brandHandle.trim().toLowerCase();
+    if (!clean) return;
+    const next: LastPosContext = {
+      brandHandle: clean,
+      mode: TerminalMode.POS,
+    };
+    memoryLastPosContext = next;
+    await appStorage.setItem(LAST_POS_CONTEXT_KEY, JSON.stringify(next));
+    notifyListeners();
+  },
+
   async unlockTerminal(): Promise<void> {
     memoryTerminalLock = null;
     memoryDeviceContext = null;

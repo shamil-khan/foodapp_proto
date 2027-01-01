@@ -57,7 +57,7 @@ function buildPendingRoleItems(params: {
     });
   }
   for (const entry of params.diff.addedPermissions) {
-    if (entry.key === 'brand:ownership') continue;
+    if (entry.key === 'brand:ownership:hold') continue;
     const perm = entry.key as BrandPermission;
     items.push({
       id: `add-${perm}`,
@@ -67,7 +67,7 @@ function buildPendingRoleItems(params: {
     });
   }
   for (const entry of params.diff.removedPermissions) {
-    if (entry.key === 'brand:ownership') continue;
+    if (entry.key === 'brand:ownership:hold') continue;
     const perm = entry.key as BrandPermission;
     items.push({
       id: `rem-${perm}`,
@@ -105,7 +105,7 @@ export function RoleEditorView(props: {
       setSelectedPermissions(
         new Set(
           existingRole.permissions.filter(
-            (perm): perm is BrandPermission => perm !== 'brand:ownership',
+            (perm): perm is BrandPermission => perm !== 'brand:ownership:hold',
           ),
         ),
       );
@@ -121,7 +121,7 @@ export function RoleEditorView(props: {
   const catalog = permsQuery.data?.catalog ?? [];
   const baselinePermissions = new Set(
     (existingRole?.permissions ?? []).filter(
-      (perm): perm is BrandPermission => perm !== 'brand:ownership',
+      (perm): perm is BrandPermission => perm !== 'brand:ownership:hold',
     ),
   );
   const diff = evaluateCapabilityDiff({

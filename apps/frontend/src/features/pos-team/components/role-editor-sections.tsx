@@ -38,7 +38,7 @@ export function resolveActorBrandPermissions(
   return new Set(
     actorPermissions.filter(
       (perm): perm is BrandPermission =>
-        perm !== 'brand:ownership' && catalog.some((entry) => entry.key === perm),
+        perm !== 'brand:ownership:hold' && catalog.some((entry) => entry.key === perm),
     ),
   );
 }

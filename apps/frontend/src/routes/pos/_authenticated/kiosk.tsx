@@ -73,7 +73,7 @@ function SelfOrderKioskPage() {
           clientOrderId: `KIOSK-${crypto.randomUUID().slice(0, 10)}`,
           orderSource: 'TAKEAWAY',
           items: basket.map((b) => ({
-            menuItemId: b.menuItemId,
+            catalogItemId: b.catalogItemId,
             quantity: b.quantity,
             modifierIds: [],
           })),
@@ -97,10 +97,10 @@ function SelfOrderKioskPage() {
   const addKioskItem = (item: { id: string; name: string; price: number }) => {
     setCompletedOrderNumber(null);
     setBasket((prev) => {
-      const found = prev.find((l) => l.menuItemId === item.id);
+      const found = prev.find((l) => l.catalogItemId === item.id);
       if (found) {
         return prev.map((l) =>
-          l.menuItemId === item.id
+          l.catalogItemId === item.id
             ? {
                 ...l,
                 quantity: l.quantity + 1,
@@ -111,7 +111,7 @@ function SelfOrderKioskPage() {
       return [
         ...prev,
         {
-          menuItemId: item.id,
+          catalogItemId: item.id,
           quantity: 1,
           name: item.name,
           price: item.price,
@@ -197,7 +197,7 @@ function SelfOrderKioskPage() {
             ) : (
               <div className='space-y-2 text-xs'>
                 {basket.map((b) => (
-                  <div key={b.menuItemId} className='flex justify-between'>
+                  <div key={b.catalogItemId} className='flex justify-between'>
                     <span>
                       {b.quantity}× {b.name}
                     </span>

@@ -91,17 +91,26 @@ export function TeamSettingsShell(props: {
 }) {
   const canViewStaff = canAccessSpec(
     AccessSpecs.anyOf([
+      PERMISSIONS.STAFF_READ,
       PERMISSIONS.STAFF_MANAGE,
+      PERMISSIONS.STAFF_ROLES_READ,
       PERMISSIONS.STAFF_ROLES_MANAGE,
     ]),
   );
   const canViewRoles = canAccessSpec(
     AccessSpecs.anyOf([
+      PERMISSIONS.STAFF_ROLES_READ,
       PERMISSIONS.STAFF_ROLES_MANAGE,
+      PERMISSIONS.STAFF_READ,
       PERMISSIONS.STAFF_MANAGE,
     ]),
   );
-  const canViewTerminals = canAccessSpec(AccessSpecs.has(PERMISSIONS.POS_DEVICES_PAIR));
+  const canViewTerminals = canAccessSpec(
+    AccessSpecs.anyOf([
+      PERMISSIONS.POS_DEVICES_READ,
+      PERMISSIONS.POS_DEVICES_PAIR,
+    ]),
+  );
 
   const navItems = [
     {

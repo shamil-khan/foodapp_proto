@@ -18,13 +18,13 @@ import { Route as AccountFavoritesRouteImport } from './routes/account.favorites
 import { Route as AccountLoginRouteImport } from './routes/account.login'
 import { Route as AccountLoyaltyRouteImport } from './routes/account.loyalty'
 import { Route as AccountOrdersRouteImport } from './routes/account.orders'
-import { Route as AdminAuthenticatedRouteImport } from './routes/admin/_authenticated'
-import { Route as AdminLoginRouteImport } from './routes/admin/login'
 import { Route as OrdersOrderIdRouteImport } from './routes/orders.$orderId'
+import { Route as PlatformAuthenticatedRouteImport } from './routes/platform/_authenticated'
+import { Route as PlatformLoginRouteImport } from './routes/platform/login'
 import { Route as PosAuthenticatedRouteImport } from './routes/pos/_authenticated'
 import { Route as PosLoginRouteImport } from './routes/pos/login'
 import { Route as BrandHandleCityBranchRouteImport } from './routes/$brandHandle.$city.$branch'
-import { Route as AdminAuthenticatedIndexRouteImport } from './routes/admin/_authenticated/index'
+import { Route as PlatformAuthenticatedIndexRouteImport } from './routes/platform/_authenticated/index'
 import { Route as PosAuthenticatedIndexRouteImport } from './routes/pos/_authenticated/index'
 import { Route as PosAuthenticatedBillingRouteImport } from './routes/pos/_authenticated/billing'
 import { Route as PosAuthenticatedBranchesRouteImport } from './routes/pos/_authenticated/branches'
@@ -87,19 +87,19 @@ const AccountOrdersRoute = AccountOrdersRouteImport.update({
   path: '/account/orders',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminAuthenticatedRoute = AdminAuthenticatedRouteImport.update({
-  id: '/admin/_authenticated',
-  path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminLoginRoute = AdminLoginRouteImport.update({
-  id: '/admin/login',
-  path: '/admin/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const OrdersOrderIdRoute = OrdersOrderIdRouteImport.update({
   id: '/orders/$orderId',
   path: '/orders/$orderId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlatformAuthenticatedRoute = PlatformAuthenticatedRouteImport.update({
+  id: '/platform/_authenticated',
+  path: '/platform',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlatformLoginRoute = PlatformLoginRouteImport.update({
+  id: '/platform/login',
+  path: '/platform/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PosAuthenticatedRoute = PosAuthenticatedRouteImport.update({
@@ -117,11 +117,12 @@ const BrandHandleCityBranchRoute = BrandHandleCityBranchRouteImport.update({
   path: '/$city/$branch',
   getParentRoute: () => BrandHandleRoute,
 } as any)
-const AdminAuthenticatedIndexRoute = AdminAuthenticatedIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminAuthenticatedRoute,
-} as any)
+const PlatformAuthenticatedIndexRoute =
+  PlatformAuthenticatedIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => PlatformAuthenticatedRoute,
+  } as any)
 const PosAuthenticatedIndexRoute = PosAuthenticatedIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -221,9 +222,9 @@ export interface FileRoutesByFullPath {
   '/account/login': typeof AccountLoginRoute
   '/account/loyalty': typeof AccountLoyaltyRoute
   '/account/orders': typeof AccountOrdersRoute
-  '/admin': typeof AdminAuthenticatedRouteWithChildren
-  '/admin/login': typeof AdminLoginRoute
   '/orders/$orderId': typeof OrdersOrderIdRoute
+  '/platform': typeof PlatformAuthenticatedRouteWithChildren
+  '/platform/login': typeof PlatformLoginRoute
   '/pos': typeof PosAuthenticatedRouteWithChildren
   '/pos/login': typeof PosLoginRoute
   '/$brandHandle/$city/$branch': typeof BrandHandleCityBranchRoute
@@ -235,7 +236,7 @@ export interface FileRoutesByFullPath {
   '/pos/orders': typeof PosAuthenticatedOrdersRoute
   '/pos/register': typeof PosAuthenticatedRegisterRoute
   '/pos/support': typeof PosAuthenticatedSupportRoute
-  '/admin/': typeof AdminAuthenticatedIndexRoute
+  '/platform/': typeof PlatformAuthenticatedIndexRoute
   '/pos/': typeof PosAuthenticatedIndexRoute
   '/pos/team/$staffId': typeof PosAuthenticatedTeamStaffIdRoute
   '/pos/team/new': typeof PosAuthenticatedTeamNewRoute
@@ -255,8 +256,8 @@ export interface FileRoutesByTo {
   '/account/login': typeof AccountLoginRoute
   '/account/loyalty': typeof AccountLoyaltyRoute
   '/account/orders': typeof AccountOrdersRoute
-  '/admin/login': typeof AdminLoginRoute
   '/orders/$orderId': typeof OrdersOrderIdRoute
+  '/platform/login': typeof PlatformLoginRoute
   '/pos/login': typeof PosLoginRoute
   '/$brandHandle/$city/$branch': typeof BrandHandleCityBranchRoute
   '/pos/billing': typeof PosAuthenticatedBillingRoute
@@ -267,7 +268,7 @@ export interface FileRoutesByTo {
   '/pos/orders': typeof PosAuthenticatedOrdersRoute
   '/pos/register': typeof PosAuthenticatedRegisterRoute
   '/pos/support': typeof PosAuthenticatedSupportRoute
-  '/admin': typeof AdminAuthenticatedIndexRoute
+  '/platform': typeof PlatformAuthenticatedIndexRoute
   '/pos': typeof PosAuthenticatedIndexRoute
   '/pos/team/$staffId': typeof PosAuthenticatedTeamStaffIdRoute
   '/pos/team/new': typeof PosAuthenticatedTeamNewRoute
@@ -288,9 +289,9 @@ export interface FileRoutesById {
   '/account/login': typeof AccountLoginRoute
   '/account/loyalty': typeof AccountLoyaltyRoute
   '/account/orders': typeof AccountOrdersRoute
-  '/admin/_authenticated': typeof AdminAuthenticatedRouteWithChildren
-  '/admin/login': typeof AdminLoginRoute
   '/orders/$orderId': typeof OrdersOrderIdRoute
+  '/platform/_authenticated': typeof PlatformAuthenticatedRouteWithChildren
+  '/platform/login': typeof PlatformLoginRoute
   '/pos/_authenticated': typeof PosAuthenticatedRouteWithChildren
   '/pos/login': typeof PosLoginRoute
   '/$brandHandle/$city/$branch': typeof BrandHandleCityBranchRoute
@@ -302,7 +303,7 @@ export interface FileRoutesById {
   '/pos/_authenticated/orders': typeof PosAuthenticatedOrdersRoute
   '/pos/_authenticated/register': typeof PosAuthenticatedRegisterRoute
   '/pos/_authenticated/support': typeof PosAuthenticatedSupportRoute
-  '/admin/_authenticated/': typeof AdminAuthenticatedIndexRoute
+  '/platform/_authenticated/': typeof PlatformAuthenticatedIndexRoute
   '/pos/_authenticated/': typeof PosAuthenticatedIndexRoute
   '/pos/_authenticated/team/$staffId': typeof PosAuthenticatedTeamStaffIdRoute
   '/pos/_authenticated/team/new': typeof PosAuthenticatedTeamNewRoute
@@ -324,9 +325,9 @@ export interface FileRouteTypes {
     | '/account/login'
     | '/account/loyalty'
     | '/account/orders'
-    | '/admin'
-    | '/admin/login'
     | '/orders/$orderId'
+    | '/platform'
+    | '/platform/login'
     | '/pos'
     | '/pos/login'
     | '/$brandHandle/$city/$branch'
@@ -338,7 +339,7 @@ export interface FileRouteTypes {
     | '/pos/orders'
     | '/pos/register'
     | '/pos/support'
-    | '/admin/'
+    | '/platform/'
     | '/pos/'
     | '/pos/team/$staffId'
     | '/pos/team/new'
@@ -358,8 +359,8 @@ export interface FileRouteTypes {
     | '/account/login'
     | '/account/loyalty'
     | '/account/orders'
-    | '/admin/login'
     | '/orders/$orderId'
+    | '/platform/login'
     | '/pos/login'
     | '/$brandHandle/$city/$branch'
     | '/pos/billing'
@@ -370,7 +371,7 @@ export interface FileRouteTypes {
     | '/pos/orders'
     | '/pos/register'
     | '/pos/support'
-    | '/admin'
+    | '/platform'
     | '/pos'
     | '/pos/team/$staffId'
     | '/pos/team/new'
@@ -390,9 +391,9 @@ export interface FileRouteTypes {
     | '/account/login'
     | '/account/loyalty'
     | '/account/orders'
-    | '/admin/_authenticated'
-    | '/admin/login'
     | '/orders/$orderId'
+    | '/platform/_authenticated'
+    | '/platform/login'
     | '/pos/_authenticated'
     | '/pos/login'
     | '/$brandHandle/$city/$branch'
@@ -404,7 +405,7 @@ export interface FileRouteTypes {
     | '/pos/_authenticated/orders'
     | '/pos/_authenticated/register'
     | '/pos/_authenticated/support'
-    | '/admin/_authenticated/'
+    | '/platform/_authenticated/'
     | '/pos/_authenticated/'
     | '/pos/_authenticated/team/$staffId'
     | '/pos/_authenticated/team/new'
@@ -425,9 +426,9 @@ export interface RootRouteChildren {
   AccountLoginRoute: typeof AccountLoginRoute
   AccountLoyaltyRoute: typeof AccountLoyaltyRoute
   AccountOrdersRoute: typeof AccountOrdersRoute
-  AdminAuthenticatedRoute: typeof AdminAuthenticatedRouteWithChildren
-  AdminLoginRoute: typeof AdminLoginRoute
   OrdersOrderIdRoute: typeof OrdersOrderIdRoute
+  PlatformAuthenticatedRoute: typeof PlatformAuthenticatedRouteWithChildren
+  PlatformLoginRoute: typeof PlatformLoginRoute
   PosAuthenticatedRoute: typeof PosAuthenticatedRouteWithChildren
   PosLoginRoute: typeof PosLoginRoute
 }
@@ -497,25 +498,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/_authenticated': {
-      id: '/admin/_authenticated'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminAuthenticatedRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/login': {
-      id: '/admin/login'
-      path: '/admin/login'
-      fullPath: '/admin/login'
-      preLoaderRoute: typeof AdminLoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/orders/$orderId': {
       id: '/orders/$orderId'
       path: '/orders/$orderId'
       fullPath: '/orders/$orderId'
       preLoaderRoute: typeof OrdersOrderIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/_authenticated': {
+      id: '/platform/_authenticated'
+      path: '/platform'
+      fullPath: '/platform'
+      preLoaderRoute: typeof PlatformAuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/platform/login': {
+      id: '/platform/login'
+      path: '/platform/login'
+      fullPath: '/platform/login'
+      preLoaderRoute: typeof PlatformLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pos/_authenticated': {
@@ -539,12 +540,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BrandHandleCityBranchRouteImport
       parentRoute: typeof BrandHandleRoute
     }
-    '/admin/_authenticated/': {
-      id: '/admin/_authenticated/'
+    '/platform/_authenticated/': {
+      id: '/platform/_authenticated/'
       path: '/'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof AdminAuthenticatedIndexRouteImport
-      parentRoute: typeof AdminAuthenticatedRoute
+      fullPath: '/platform/'
+      preLoaderRoute: typeof PlatformAuthenticatedIndexRouteImport
+      parentRoute: typeof PlatformAuthenticatedRoute
     }
     '/pos/_authenticated/': {
       id: '/pos/_authenticated/'
@@ -673,16 +674,18 @@ const BrandHandleRouteWithChildren = BrandHandleRoute._addFileChildren(
   BrandHandleRouteChildren,
 )
 
-interface AdminAuthenticatedRouteChildren {
-  AdminAuthenticatedIndexRoute: typeof AdminAuthenticatedIndexRoute
+interface PlatformAuthenticatedRouteChildren {
+  PlatformAuthenticatedIndexRoute: typeof PlatformAuthenticatedIndexRoute
 }
 
-const AdminAuthenticatedRouteChildren: AdminAuthenticatedRouteChildren = {
-  AdminAuthenticatedIndexRoute: AdminAuthenticatedIndexRoute,
+const PlatformAuthenticatedRouteChildren: PlatformAuthenticatedRouteChildren = {
+  PlatformAuthenticatedIndexRoute: PlatformAuthenticatedIndexRoute,
 }
 
-const AdminAuthenticatedRouteWithChildren =
-  AdminAuthenticatedRoute._addFileChildren(AdminAuthenticatedRouteChildren)
+const PlatformAuthenticatedRouteWithChildren =
+  PlatformAuthenticatedRoute._addFileChildren(
+    PlatformAuthenticatedRouteChildren,
+  )
 
 interface PosAuthenticatedTeamRolesRouteChildren {
   PosAuthenticatedTeamRolesRoleIdRoute: typeof PosAuthenticatedTeamRolesRoleIdRoute
@@ -747,9 +750,9 @@ const rootRouteChildren: RootRouteChildren = {
   AccountLoginRoute: AccountLoginRoute,
   AccountLoyaltyRoute: AccountLoyaltyRoute,
   AccountOrdersRoute: AccountOrdersRoute,
-  AdminAuthenticatedRoute: AdminAuthenticatedRouteWithChildren,
-  AdminLoginRoute: AdminLoginRoute,
   OrdersOrderIdRoute: OrdersOrderIdRoute,
+  PlatformAuthenticatedRoute: PlatformAuthenticatedRouteWithChildren,
+  PlatformLoginRoute: PlatformLoginRoute,
   PosAuthenticatedRoute: PosAuthenticatedRouteWithChildren,
   PosLoginRoute: PosLoginRoute,
 }

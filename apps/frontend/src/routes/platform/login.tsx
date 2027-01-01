@@ -19,7 +19,7 @@ interface AdminLoginResponse {
   };
 }
 
-export const Route = createFileRoute('/admin/login')({
+export const Route = createFileRoute('/platform/login')({
   component: PlatformAdminLoginPage,
 });
 
@@ -53,7 +53,7 @@ function PlatformAdminLoginPage() {
         permissions: res.admin.permissions ?? [],
       });
       await navigate({
-        to: '/admin',
+        to: '/platform',
       });
     },
   });

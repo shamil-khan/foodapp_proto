@@ -21,12 +21,12 @@ export const Route = createFileRoute('/pos/_authenticated/')({
       });
     }
     const isOwnerOrManager = authStore.hasAnyPermission(
-      'ledger:read',
-      'pricing:policy:manage',
-      'branch:status:manage',
+      'ledger:entry:read',
+      'catalog:policy:update',
+      'brand:branch:update',
     );
     if (!isOwnerOrManager) {
-      if (authStore.hasPermission('orders:place')) {
+      if (authStore.hasPermission('orders:order:place')) {
         throw redirect({
           to: '/pos/register',
         });
@@ -41,7 +41,7 @@ export const Route = createFileRoute('/pos/_authenticated/')({
 
 function PosRoleAdaptiveHomePage() {
   const session = authStore.getSession();
-  const canReadLedger = authStore.hasPermission('ledger:read');
+  const canReadLedger = authStore.hasPermission('ledger:entry:read');
 
   const ordersQuery = useQuery(apiQueries.getApiPosOrders());
   const billingQuery = useQuery({

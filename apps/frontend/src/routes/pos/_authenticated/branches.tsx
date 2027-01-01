@@ -1,77 +1,79 @@
-import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { createFileRoute, redirect } from '@tanstack/react-router';
-import { useState } from 'react';
-import { apiQueries } from '@/api/endpoints.generated';
-import type { CreateBranchBody } from '@/api/models.generated';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { createFileRoute } from '@tanstack/react-router';
+import { MapPin, Plus } from 'lucide-react';
+import { useState, useSyncExternalStore } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { BranchLifecyclePanel } from '@/features/pos-branches/components/branch-lifecycle-panel';
 import { api } from '@/lib/api-client';
+import { API_ROUTES } from '@/lib/api-routes';
 import { authStore } from '@/lib/auth-store';
-
-interface BrandBranchItem {
-  id: string;
-  name: string;
-  branchKey: string;
-  city: string;
-  kitchenType: string;
-  postcodeSector: string;
-  streetAddress: string;
-  operationalStatus: 'OPEN' | 'BUSY_PAUSED' | 'CLOSED' | 'HOLIDAY';
-  supportsDineIn: boolean;
-  supportsTakeaway: boolean;
-  supportsPlatformDelivery: boolean;
-}
+import { PERMISSIONS } from '@/lib/permissions';
 
 export const Route = createFileRoute('/pos/_authenticated/branches')({
-  beforeLoad: () => {
-    if (!authStore.hasAnyPermission('branch:status:manage', 'brand:branches:create')) {
-      throw redirect({
-        to: '/pos',
-      });
-    }
-  },
-  loader: ({ context }) =>
-    context.queryClient.ensureQueryData(apiQueries.getApiPosBrandsBranches()),
   component: PosBranchesPage,
 });
 
 function PosBranchesPage() {
   const qc = useQueryClient();
-  const { data: resp } = useSuspenseQuery(apiQueries.getApiPosBrandsBranches());
-  const branches = (resp.data?.branches ?? []) as unknown as BrandBranchItem[];
+  const session = useSyncExternalStore(authStore.subscribe, authStore.getSession);
+  const canCreate = authStore.hasPermission(PERMISSIONS.BRAND_BRANCHES_CREATE);
+  const canManageStatus = authStore.hasPermission(PERMISSIONS.BRANCH_STATUS_MANAGE);
+  const canRelocate = authStore.hasPermission(PERMISSIONS.BRAND_BRANCHES_RELOCATE);
+  const canDeactivate = authStore.hasPermission(PERMISSIONS.BRAND_BRANCHES_DEACTIVATE);
 
   const [name, setName] = useState('');
   const [city, setCity] = useState('London');
-  const [postcodeSector, setPostcodeSector] = useState('E1 6AN');
-  const [streetAddress, setStreetAddress] = useState('12 Brick Lane');
-  const [contactName, setContactName] = useState('Branch Lead');
-  const [contactPhone, setContactPhone] = useState('+447700900222');
+  const [postcodeSector, setPostcodeSector] = useState('W1D 3QU');
+  const [streetAddress, setStreetAddress] = useState('14 Oxford Street');
+  const [contactPhone, setContactPhone] = useState('+447700900333');
 
-  const createBranchMutation = useMutation({
-    mutationFn: async () => {
-      const body: CreateBranchBody = {
-        name: name.trim(),
-        city: city.trim(),
-        kitchenType: 'BRAND_BRANCH',
-        postcodeSector: postcodeSector.trim(),
-        streetAddress: streetAddress.trim(),
-        contactPersonName: contactName.trim(),
-        contactPersonPhone: contactPhone.trim(),
-        supportsDineIn: true,
-        supportsTakeaway: true,
-        supportsPlatformDelivery: true,
+  const branchesQuery = useQuery({
+    queryKey: [
+      'pos-branches',
+      session?.brandId,
+    ],
+    enabled: Boolean(session?.brandId),
+    queryFn: async () => {
+      const { data } = await api.GET(API_ROUTES.BRAND.BRANCHES);
+      return data as {
+        readonly branches: readonly {
+          readonly id: string;
+          readonly name: string;
+          readonly city: string;
+          readonly postcodeSector: string;
+          readonly streetAddress: string;
+          readonly brandType: string;
+          readonly status: string;
+          readonly isAcceptingOrders: boolean;
+        }[];
       };
-      await api.POST('/api/pos/brands/branches', {
-        body,
+    },
+  });
+
+  const createMutation = useMutation({
+    mutationFn: async () => {
+      await api.POST(API_ROUTES.BRAND.BRANCHES, {
+        body: {
+          name: name.trim(),
+          city: city.trim(),
+          postcodeSector: postcodeSector.trim(),
+          streetAddress: streetAddress.trim(),
+          contactPersonName: session?.name ?? 'Branch Manager',
+          contactPersonPhone: contactPhone.trim(),
+          supportsDineIn: true,
+          supportsTakeaway: true,
+          supportsPlatformDelivery: true,
+        },
       });
     },
     onSuccess: () => {
       setName('');
       void qc.invalidateQueries({
         queryKey: [
-          '/api/pos/brands/branches',
+          'pos-branches',
         ],
       });
     },
@@ -79,131 +81,119 @@ function PosBranchesPage() {
 
   const statusMutation = useMutation({
     mutationFn: async (params: {
-      branchId: string;
-      operationalStatus: BrandBranchItem['operationalStatus'];
+      readonly branchId: string;
+      readonly isAcceptingOrders: boolean;
     }) => {
-      await api.PATCH('/api/pos/brands/branches/{branchId}/status', {
+      await api.PATCH(API_ROUTES.BRAND.BRANCH_STATUS, {
         params: {
           path: {
             branchId: params.branchId,
           },
         },
         body: {
-          operationalStatus: params.operationalStatus,
+          isAcceptingOrders: params.isAcceptingOrders,
         },
       });
     },
-    onSuccess: () => {
+    onSuccess: () =>
       void qc.invalidateQueries({
         queryKey: [
-          '/api/pos/brands/branches',
+          'pos-branches',
         ],
-      });
-    },
+      }),
   });
 
-  const canCreate = authStore.hasPermission('brand:branches:create');
-  const canStatus = authStore.hasPermission('branch:status:manage');
-
   return (
-    <div className='mx-auto max-w-5xl space-y-6'>
-      <h1 className='text-xl font-bold'>Brand Locations &amp; Live Status ({branches.length})</h1>
-
-      {(createBranchMutation.isError || statusMutation.isError) && (
-        <p className='text-xs text-destructive'>
-          {createBranchMutation.error?.message ?? statusMutation.error?.message}
+    <div className='space-y-4'>
+      <div>
+        <h1 className='font-bold text-xl'>Branch Locations &amp; Lifecycle</h1>
+        <p className='text-muted-foreground text-xs'>
+          Open new outlets, pause order intake, relocate premises, or deactivate closed branches.
         </p>
-      )}
-
-      <div className='grid gap-4 md:grid-cols-2'>
-        {branches.map((br) => (
-          <Card key={br.id} size='sm'>
-            <CardHeader>
-              <div className='flex items-center justify-between'>
-                <CardTitle>{br.name}</CardTitle>
-                <Badge variant={br.operationalStatus === 'OPEN' ? 'default' : 'secondary'}>
-                  {br.operationalStatus}
-                </Badge>
-              </div>
-              <CardDescription>
-                {br.city} • {br.postcodeSector} • {br.streetAddress}
-              </CardDescription>
-            </CardHeader>
-            {canStatus && (
-              <CardContent className='flex flex-wrap gap-1.5'>
-                {(
-                  [
-                    'OPEN',
-                    'BUSY_PAUSED',
-                    'CLOSED',
-                    'HOLIDAY',
-                  ] as const
-                ).map((st) => (
-                  <Button
-                    key={st}
-                    size='xs'
-                    variant={br.operationalStatus === st ? 'default' : 'outline'}
-                    onPress={() =>
-                      statusMutation.mutate({
-                        branchId: br.id,
-                        operationalStatus: st,
-                      })
-                    }
-                    isDisabled={statusMutation.isPending}>
-                    {st}
-                  </Button>
-                ))}
-              </CardContent>
-            )}
-          </Card>
-        ))}
       </div>
 
       {canCreate && (
-        <Card size='sm'>
+        <Card>
           <CardHeader>
-            <CardTitle>Add New Brand Branch</CardTitle>
+            <CardTitle>Open New Branch</CardTitle>
           </CardHeader>
-          <CardContent className='space-y-3'>
-            <div className='grid gap-3 sm:grid-cols-3'>
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder='Branch name'
-              />
-              <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder='City' />
-              <Input
-                value={postcodeSector}
-                onChange={(e) => setPostcodeSector(e.target.value)}
-                placeholder='Postcode'
-              />
-            </div>
-            <div className='grid gap-3 sm:grid-cols-3'>
-              <Input
-                value={streetAddress}
-                onChange={(e) => setStreetAddress(e.target.value)}
-                placeholder='Street address'
-              />
-              <Input
-                value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
-                placeholder='Contact name'
-              />
-              <Input
-                value={contactPhone}
-                onChange={(e) => setContactPhone(e.target.value)}
-                placeholder='Contact phone'
-              />
-            </div>
+          <CardContent className='grid gap-3 sm:grid-cols-5'>
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder='Soho Branch'
+            />
+            <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder='City' />
+            <Input
+              value={postcodeSector}
+              onChange={(e) => setPostcodeSector(e.target.value)}
+              placeholder='Postcode'
+            />
+            <Input
+              value={streetAddress}
+              onChange={(e) => setStreetAddress(e.target.value)}
+              placeholder='Street Address'
+            />
             <Button
-              size='sm'
-              onPress={() => createBranchMutation.mutate()}
-              isDisabled={!name.trim() || createBranchMutation.isPending}>
-              {createBranchMutation.isPending ? 'Creating...' : 'Create Branch'}
+              onPress={() => createMutation.mutate()}
+              isDisabled={!name.trim() || createMutation.isPending}
+              className='gap-1.5'>
+              <Plus className='size-4' />
+              <span>Add Branch</span>
             </Button>
           </CardContent>
         </Card>
       )}
+
+      <div className='space-y-3'>
+        {(branchesQuery.data?.branches ?? []).map((b) => (
+          <Card key={b.id}>
+            <CardHeader>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <div>
+                  <CardTitle className='flex items-center gap-1.5 text-base'>
+                    <MapPin className='size-4 text-primary' />
+                    <span>{b.name}</span>
+                  </CardTitle>
+                  <CardDescription className='text-xs'>
+                    {b.streetAddress}, {b.city} ({b.postcodeSector}) •{' '}
+                    {b.brandType.replace('_', ' ')}
+                  </CardDescription>
+                </div>
+                <div className='flex items-center gap-2'>
+                  <Badge variant={b.isAcceptingOrders ? 'default' : 'destructive'}>
+                    {b.isAcceptingOrders ? 'Accepting Orders' : 'Paused'}
+                  </Badge>
+                  {canManageStatus && (
+                    <Button
+                      size='xs'
+                      variant='outline'
+                      onPress={() =>
+                        statusMutation.mutate({
+                          branchId: b.id,
+                          isAcceptingOrders: !b.isAcceptingOrders,
+                        })
+                      }>
+                      {b.isAcceptingOrders ? 'Pause' : 'Resume'}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <BranchLifecyclePanel
+                branchId={b.id}
+                branchName={b.name}
+                currentCity={b.city}
+                currentPostcodeSector={b.postcodeSector}
+                currentStreetAddress={b.streetAddress}
+                canRelocate={canRelocate}
+                canDeactivate={canDeactivate}
+              />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
     </div>
   );
 }

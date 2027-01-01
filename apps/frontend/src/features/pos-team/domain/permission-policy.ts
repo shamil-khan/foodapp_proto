@@ -59,529 +59,193 @@ export interface PermissionGuidanceDetail {
   readonly effect: readonly GuidanceSpan[];
 }
 
+const span = (text: string, tone?: GuidanceTextTone): GuidanceSpan =>
+  tone ? { text, tone } : { text };
+
 export const BRAND_PERMISSION_GUIDANCE: Record<BrandPermission, PermissionGuidanceDetail> = {
-  'orders:read': {
-    meaning: [
-      {
-        text: 'Lets staff view ',
-      },
-      {
-        text: 'active, kitchen, and completed orders',
-        tone: 'bold',
-      },
-      {
-        text: ' for their assigned branch.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Read-only visibility',
-        tone: 'green',
-      },
-      {
-        text: ' for counter and kitchen coordination; ',
-      },
-      {
-        text: 'cannot alter bills or cash',
-        tone: 'italic',
-      },
-      {
-        text: '.',
-      },
-    ],
+  'brand:branch:read': {
+    meaning: [span('Lets staff view '), span('branch profiles, hours, and operational status', 'bold'), span('.')],
+    effect: [span('Read-only branch visibility', 'green'), span('; cannot edit locations or settings.')],
   },
-  'orders:place': {
-    meaning: [
-      {
-        text: 'Allows staff to ring up new ',
-      },
-      {
-        text: 'dine-in and takeaway orders',
-        tone: 'bold',
-      },
-      {
-        text: ' on the POS register.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Sends live tickets to kitchen screens and creates ',
-      },
-      {
-        text: 'open unpaid bills',
-        tone: 'bold',
-      },
-      {
-        text: ' awaiting settlement.',
-      },
-    ],
+  'brand:branch:update': {
+    meaning: [span('Allows editing '), span('opening hours, contacts, fulfillment toggles, and pickup privacy', 'bold'), span('.')],
+    effect: [span('Controls when and how customers place '), span('dine-in, takeaway, or delivery orders', 'green'), span('.')],
   },
-  'orders:settle': {
-    meaning: [
-      {
-        text: 'Lets cashiers capture ',
-      },
-      {
-        text: 'cash, card terminal, or gateway payments',
-        tone: 'bold',
-      },
-      {
-        text: ' to close open bills.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Directly updates ',
-      },
-      {
-        text: 'shift till totals & cash reconciliation',
-        tone: 'green',
-      },
-      {
-        text: '; every settlement is recorded in branch sales.',
-      },
-    ],
+  'brand:branch:relocate': {
+    meaning: [span('Authorizes updating '), span('branch street address, postcode sector, city, and coordinates', 'bold'), span('.')],
+    effect: [span('Updates storefront discovery location and delivery coverage', 'red'), span('; logged with audit reason.')],
   },
-  'orders:discount:apply': {
-    meaning: [
-      {
-        text: 'Permits applying ',
-      },
-      {
-        text: 'percentage or event discounts',
-        tone: 'bold',
-      },
-      {
-        text: ' within configured branch policy caps.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Reduces net bill revenue',
-        tone: 'red',
-      },
-      {
-        text: ' up to the ',
-      },
-      {
-        text: 'PricingPolicy threshold',
-        tone: 'italic',
-      },
-      {
-        text: '; itemized on customer receipts.',
-      },
-    ],
+  'brand:branch:deactivate': {
+    meaning: [span('Allows '), span('permanently closing a branch', 'red'), span(' once no active orders remain.')],
+    effect: [span('Removes the branch from storefront & POS shift selection', 'red'), span('; requires audit reason.')],
   },
-  'orders:comp:waive': {
-    meaning: [
-      {
-        text: 'Authorizes ',
-      },
-      {
-        text: '100% complimentary waive-offs',
-        tone: 'red',
-      },
-      {
-        text: ' for VIP, promotional, or service-recovery guests.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Writes off full order revenue',
-        tone: 'red',
-      },
-      {
-        text: ' as a promotional loss; ',
-      },
-      {
-        text: 'requires manager consent and an audit reason',
-        tone: 'bold',
-      },
-      {
-        text: '.',
-      },
-    ],
+  'brand:branch:create': {
+    meaning: [span('Allows provisioning '), span('new physical branches or cloud kitchen hubs', 'green'), span(' under the brand.')],
+    effect: [span('Expands brand footprint with independent menus, tills, and '), span('separate settlement ledgers', 'bold'), span('.')],
   },
-  'orders:refund': {
-    meaning: [
-      {
-        text: 'Allows issuing ',
-      },
-      {
-        text: 'full or partial post-settlement refunds',
-        tone: 'red',
-      },
-      {
-        text: ' back to customers.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Directly deducts cash or card revenue',
-        tone: 'red',
-      },
-      {
-        text: ' within PricingPolicy monetary caps; ',
-      },
-      {
-        text: 'logged in the financial audit trail',
-        tone: 'italic',
-      },
-      {
-        text: '.',
-      },
-    ],
+  'brand:pickup-whitelist:read': {
+    meaning: [span('Lets staff view '), span('home-kitchen walk-in takeaway access requests', 'bold'), span('.')],
+    effect: [span('Read-only visibility', 'green'), span(' into verified customer pickup requests.')],
   },
-  'catalog:menu:manage': {
-    meaning: [
-      {
-        text: 'Lets staff create or update ',
-      },
-      {
-        text: 'menu items, dietary tags, and stock availability',
-        tone: 'bold',
-      },
-      {
-        text: '.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Immediately updates ',
-      },
-      {
-        text: 'live storefront and POS menu availability',
-        tone: 'green',
-      },
-      {
-        text: ' for this branch.',
-      },
-    ],
-  },
-  'catalog:price:update': {
-    meaning: [
-      {
-        text: 'Allows editing item prices directly or ',
-      },
-      {
-        text: 'submitting branch price-change proposals',
-        tone: 'bold',
-      },
-      {
-        text: '.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Alters customer-facing menu prices',
-        tone: 'red',
-      },
-      {
-        text: ' immediately or queues an approval request depending on ',
-      },
-      {
-        text: 'PricingPolicy mode',
-        tone: 'italic',
-      },
-      {
-        text: '.',
-      },
-    ],
-  },
-  'catalog:price:approve': {
-    meaning: [
-      {
-        text: 'Grants authority to ',
-      },
-      {
-        text: 'approve or reject pending branch price overrides',
-        tone: 'green',
-      },
-      {
-        text: '.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Activates proposed price changes on live menus and ',
-      },
-      {
-        text: 'directly impacts branch profit margins',
-        tone: 'red',
-      },
-      {
-        text: '.',
-      },
-    ],
-  },
-  'pricing:policy:manage': {
-    meaning: [
-      {
-        text: 'Controls brand-wide or branch-level ',
-      },
-      {
-        text: 'pricing modes, discount limits, and refund ceilings',
-        tone: 'bold',
-      },
-      {
-        text: '.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Defines the financial guardrails',
-        tone: 'red',
-      },
-      {
-        text: ' that constrain all branch managers and cashiers; ',
-      },
-      {
-        text: 'requires audit confirmation',
-        tone: 'italic',
-      },
-      {
-        text: '.',
-      },
-    ],
-  },
-  'brand:branches:create': {
-    meaning: [
-      {
-        text: 'Allows provisioning ',
-      },
-      {
-        text: 'new physical branches or cloud kitchen hubs',
-        tone: 'green',
-      },
-      {
-        text: ' under the brand.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Expands brand footprint with independent menus, tills, and ',
-      },
-      {
-        text: 'separate settlement ledgers',
-        tone: 'bold',
-      },
-      {
-        text: '.',
-      },
-    ],
+  'brand:pickup-whitelist:review': {
+    meaning: [span('Allows approving or revoking '), span('walk-in takeaway customer requests', 'bold'), span(' for home kitchens.')],
+    effect: [span('Protects host privacy by controlling which customers can '), span('view pickup address details', 'italic'), span('.')],
   },
   'brand:support:authorize': {
-    meaning: [
-      {
-        text: 'Lets managers approve or revoke ',
-      },
-      {
-        text: 'time-bound JIT support tickets',
-        tone: 'bold',
-      },
-      {
-        text: ' for platform engineers.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Temporarily grants scoped troubleshooting access',
-        tone: 'red',
-      },
-      {
-        text: ' to external platform staff until ',
-      },
-      {
-        text: 'automatic ticket expiry',
-        tone: 'italic',
-      },
-      {
-        text: '.',
-      },
-    ],
+    meaning: [span('Lets managers approve or revoke '), span('time-bound JIT support tickets', 'bold'), span(' for platform engineers.')],
+    effect: [span('Temporarily grants scoped troubleshooting access', 'red'), span(' until '), span('automatic ticket expiry', 'italic'), span('.')],
   },
-  'branch:settings:manage': {
-    meaning: [
-      {
-        text: 'Allows editing ',
-      },
-      {
-        text: 'opening hours, contact numbers, fulfillment toggles, and pickup privacy',
-        tone: 'bold',
-      },
-      {
-        text: '.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Controls when and how customers can place ',
-      },
-      {
-        text: 'dine-in, takeaway, or delivery orders',
-        tone: 'green',
-      },
-      {
-        text: '.',
-      },
-    ],
+  'catalog:item:read': {
+    meaning: [span('Lets staff view '), span('menu categories, items, modifiers, and branch overrides', 'bold'), span('.')],
+    effect: [span('Read-only catalog access', 'green'), span(' across POS and KDS screens.')],
   },
-  'branch:status:manage': {
-    meaning: [
-      {
-        text: 'Lets staff switch live branch status between ',
-      },
-      {
-        text: 'Open, Busy Paused, Closed, and Holiday',
-        tone: 'bold',
-      },
-      {
-        text: '.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Immediately pauses or resumes incoming orders',
-        tone: 'green',
-      },
-      {
-        text: ' during peak kitchen load or emergencies.',
-      },
-    ],
+  'catalog:item:create': {
+    meaning: [span('Allows creating '), span('new brand-wide or branch-local dishes and categories', 'bold'), span('.')],
+    effect: [span('Publishes new items to '), span('POS registers and customer storefronts', 'green'), span('.')],
   },
-  'branch:whitelist:manage': {
-    meaning: [
-      {
-        text: 'Allows approving or revoking ',
-      },
-      {
-        text: 'walk-in takeaway customer requests',
-        tone: 'bold',
-      },
-      {
-        text: ' for home-kitchen branches.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Protects host privacy by controlling which verified customers can ',
-      },
-      {
-        text: 'view pickup address details',
-        tone: 'italic',
-      },
-      {
-        text: '.',
-      },
-    ],
+  'catalog:item:update': {
+    meaning: [span('Lets staff update '), span('menu items, dietary tags, modifiers, and stock availability', 'bold'), span('.')],
+    effect: [span('Immediately updates '), span('live storefront and POS menu availability', 'green'), span('.')],
   },
-  'ledger:read': {
-    meaning: [
-      {
-        text: 'Grants read access to ',
-      },
-      {
-        text: 'double-entry settlement records, platform fees, and payouts',
-        tone: 'bold',
-      },
-      {
-        text: '.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Exposes confidential branch revenue, tax, and net settlement figures',
-        tone: 'red',
-      },
-      {
-        text: '; strictly read-only.',
-      },
-    ],
+  'catalog:item:delete': {
+    meaning: [span('Allows '), span('soft-deleting menu items and unused categories', 'red'), span('.')],
+    effect: [span('Removes items from active POS registers and online ordering', 'red'), span('.')],
   },
-  'staff:roles:manage': {
-    meaning: [
-      {
-        text: 'Allows creating, editing, and archiving ',
-      },
-      {
-        text: 'custom permission roles',
-        tone: 'bold',
-      },
-      {
-        text: ' within the manager’s own rights.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Updates baseline access across ',
-      },
-      {
-        text: 'every staff member assigned to that role',
-        tone: 'red',
-      },
-      {
-        text: '; cannot escalate beyond own role.',
-      },
-    ],
+  'catalog:price:update': {
+    meaning: [span('Allows editing item prices directly or '), span('submitting branch price-change proposals', 'bold'), span('.')],
+    effect: [span('Alters customer-facing prices', 'red'), span(' immediately or queues approval per '), span('PricingPolicy mode', 'italic'), span('.')],
   },
-  'staff:manage': {
-    meaning: [
-      {
-        text: 'Lets managers onboard staff, assign branch roles, and grant ',
-      },
-      {
-        text: 'Allow',
-        tone: 'green',
-      },
-      {
-        text: ' or ',
-      },
-      {
-        text: 'Deny',
-        tone: 'red',
-      },
-      {
-        text: ' overrides.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Controls who can sign into POS registers and ',
-      },
-      {
-        text: 'delegate sensitive capabilities',
-        tone: 'red',
-      },
-      {
-        text: ' at this branch.',
-      },
-    ],
+  'catalog:price:review': {
+    meaning: [span('Grants authority to '), span('approve or reject pending branch price overrides', 'green'), span('.')],
+    effect: [span('Activates proposed prices on live menus and '), span('directly impacts profit margins', 'red'), span('.')],
   },
-  'pos:devices:pair': {
-    meaning: [
-      {
-        text: 'Authorizes pairing ',
-      },
-      {
-        text: 'POS, KDS, or Kiosk hardware terminals',
-        tone: 'bold',
-      },
-      {
-        text: ', revoking devices, and requesting hardware.',
-      },
-    ],
-    effect: [
-      {
-        text: 'Determines which physical devices are trusted to ',
-      },
-      {
-        text: 'authenticate against live branch tills',
-        tone: 'red',
-      },
-      {
-        text: '.',
-      },
-    ],
+  'catalog:policy:read': {
+    meaning: [span('Lets staff inspect '), span('pricing workflow modes and floor discount/refund ceilings', 'bold'), span('.')],
+    effect: [span('Read-only policy visibility', 'green'), span('.')],
+  },
+  'catalog:policy:update': {
+    meaning: [span('Controls brand-wide or branch-level '), span('pricing modes, discount limits, and refund ceilings', 'bold'), span('.')],
+    effect: [span('Defines financial guardrails', 'red'), span(' across all managers and cashiers; '), span('requires audit confirmation', 'italic'), span('.')],
+  },
+  'orders:order:read': {
+    meaning: [span('Lets staff view '), span('active, kitchen, and completed orders', 'bold'), span(' for their branch.')],
+    effect: [span('Read-only visibility', 'green'), span(' for counter and kitchen coordination.')],
+  },
+  'orders:order:place': {
+    meaning: [span('Allows staff to ring up new '), span('takeaway and counter orders', 'bold'), span(' on the POS register.')],
+    effect: [span('Sends live tickets to kitchen screens and creates '), span('open bills', 'bold'), span(' awaiting settlement.')],
+  },
+  'orders:dine-in:place': {
+    meaning: [span('Allows staff to place '), span('dine-in table orders', 'bold'), span(' on the POS register.')],
+    effect: [span('Routes dine-in tickets to KDS stations and opens table tabs', 'green'), span('.')],
+  },
+  'orders:order:transition': {
+    meaning: [span('Lets kitchen and counter staff '), span('advance order prep & pickup statuses', 'bold'), span('.')],
+    effect: [span('Updates live customer order tracking and KDS queues', 'green'), span('.')],
+  },
+  'orders:order:cancel': {
+    meaning: [span('Allows '), span('cancelling or rejecting uncompleted orders', 'red'), span(' before fulfillment.')],
+    effect: [span('Halts kitchen prep and voids open tickets', 'red'), span('; logged with reason.')],
+  },
+  'orders:order:settle': {
+    meaning: [span('Lets cashiers capture '), span('cash, card terminal, or gateway payments', 'bold'), span(' to close bills.')],
+    effect: [span('Directly updates '), span('shift till totals & cash reconciliation', 'green'), span('.')],
+  },
+  'orders:discount:apply': {
+    meaning: [span('Permits applying '), span('floor discount presets or percentage discounts', 'bold'), span(' within policy caps.')],
+    effect: [span('Reduces net bill revenue', 'red'), span(' up to the '), span('PricingPolicy threshold', 'italic'), span('.')],
+  },
+  'orders:comp:waive': {
+    meaning: [span('Authorizes '), span('100% complimentary waive-offs', 'red'), span(' for VIP or service-recovery guests.')],
+    effect: [span('Writes off full order revenue', 'red'), span('; '), span('requires manager consent and an audit reason', 'bold'), span('.')],
+  },
+  'orders:refund:create': {
+    meaning: [span('Allows issuing '), span('full or partial post-settlement refunds', 'red'), span(' back to customers.')],
+    effect: [span('Directly deducts cash or card revenue', 'red'), span(' within PricingPolicy monetary caps.')],
+  },
+  'ledger:entry:read': {
+    meaning: [span('Grants read access to '), span('double-entry ledger lines, subscription terms, and payouts', 'bold'), span('.')],
+    effect: [span('Exposes confidential revenue, tax, and settlement figures', 'red'), span('; strictly read-only.')],
+  },
+  'ledger:saved-card:read': {
+    meaning: [span('Lets staff view '), span('saved tokenized B2B subscription cards', 'bold'), span(' for the brand.')],
+    effect: [span('Displays masked last-4 card details and primary billing card status', 'green'), span('.')],
+  },
+  'ledger:saved-card:manage': {
+    meaning: [span('Allows adding, setting primary, or removing '), span('tokenized B2B subscription cards', 'red'), span('.')],
+    effect: [span('Controls which card is auto-debited for monthly subscription & add-on fees', 'red'), span('.')],
+  },
+  'staff:member:read': {
+    meaning: [span('Lets managers view '), span('brand staff profiles, branch assignments, and PIN readiness', 'bold'), span('.')],
+    effect: [span('Read-only team directory visibility', 'green'), span('.')],
+  },
+  'staff:member:create': {
+    meaning: [span('Allows onboarding '), span('new brand staff accounts', 'bold'), span(' and assigning initial branch roles.')],
+    effect: [span('Creates active POS login credentials for new team members', 'red'), span('.')],
+  },
+  'staff:member:update': {
+    meaning: [span('Lets managers update '), span('staff profiles, branch roles, and ALLOW/DENY overrides', 'bold'), span('.')],
+    effect: [span('Modifies effective POS permissions', 'red'), span(' for team members at assigned branches.')],
+  },
+  'staff:member:suspend': {
+    meaning: [span('Allows '), span('temporarily suspending a staff account', 'red'), span(' during leave or investigation.')],
+    effect: [span('Immediately blocks password login and POS keypad PIN unlock', 'red'), span('.')],
+  },
+  'staff:member:reinstate': {
+    meaning: [span('Allows '), span('reinstating a suspended staff member', 'green'), span(' back to active shift duty.')],
+    effect: [span('Restores POS login and keypad PIN access', 'green'), span('.')],
+  },
+  'staff:member:offboard': {
+    meaning: [span('Allows '), span('permanently offboarding a staff member', 'red'), span(' from active rosters.')],
+    effect: [span('Deactivates account and releases numeric keypad code for reuse', 'red'), span('.')],
+  },
+  'staff:pin:update': {
+    meaning: [span('Lets managers set or reset '), span('numeric staff codes and 6-digit keypad PINs', 'bold'), span('.')],
+    effect: [span('Controls fast keypad authentication on shared POS terminals', 'red'), span('.')],
+  },
+  'staff:role:read': {
+    meaning: [span('Lets staff inspect '), span('predefined system roles and custom brand roles', 'bold'), span('.')],
+    effect: [span('Read-only visibility into role permission matrices', 'green'), span('.')],
+  },
+  'staff:role:create': {
+    meaning: [span('Allows creating '), span('new custom permission roles', 'bold'), span(' within the manager’s own rights.')],
+    effect: [span('Defines reusable permission templates for branch staff', 'red'), span('.')],
+  },
+  'staff:role:update': {
+    meaning: [span('Allows editing '), span('permissions on custom brand roles', 'bold'), span(' within own rights.')],
+    effect: [span('Updates baseline access across '), span('every staff member assigned to that role', 'red'), span('.')],
+  },
+  'staff:role:delete': {
+    meaning: [span('Allows '), span('archiving unused custom roles', 'red'), span('.')],
+    effect: [span('Removes custom role templates no longer assigned to staff', 'red'), span('.')],
+  },
+  'pos:terminal:read': {
+    meaning: [span('Lets staff view '), span('paired POS, KDS, and Kiosk devices and station numbers', 'bold'), span('.')],
+    effect: [span('Read-only visibility into active branch hardware', 'green'), span('.')],
+  },
+  'pos:terminal:pair': {
+    meaning: [span('Authorizes pairing '), span('new POS, KDS, or Kiosk terminals', 'bold'), span(' via 6-digit OTP.')],
+    effect: [span('Binds physical devices to live branch tills', 'red'), span('.')],
+  },
+  'pos:terminal:unpair': {
+    meaning: [span('Allows unpairing '), span('the current terminal from its branch', 'bold'), span('.')],
+    effect: [span('Clears device token and frees the 4-digit station number', 'red'), span('.')],
+  },
+  'pos:terminal:force-unpair': {
+    meaning: [span('Authorizes '), span('break-glass remote unpairing of an offline/lost terminal', 'red'), span('.')],
+    effect: [span('Immediately revokes remote terminal access and frees station number', 'red'), span('; requires audit reason.')],
+  },
+  'pos:terminal:revoke': {
+    meaning: [span('Allows '), span('immediately revoking a paired POS terminal', 'red'), span(' from the console.')],
+    effect: [span('Blocks terminal API access immediately while retaining audit logs', 'red'), span('.')],
+  },
+  'pos:recovery:import': {
+    meaning: [span('Authorizes importing '), span('encrypted offline recovery bundles', 'bold'), span(' onto a register.')],
+    effect: [span('Replays signed offline transactions into branch order history', 'red'), span('.')],
+  },
+  'pos:recovery:rotate-key': {
+    meaning: [span('Authorizes rotating '), span('per-brand offline RSA recovery keys', 'red'), span('.')],
+    effect: [span('Issues new encryption key version for offline POS bundles', 'red'), span('; requires audit reason.')],
   },
 };
 
@@ -678,7 +342,7 @@ export function evaluateCapabilityDiff(params: {
 }): CapabilityDiffResult {
   const catalogByKey = new Map<BrandPermission, BrandPermissionCatalogEntry>(
     params.catalog
-      .filter((entry) => entry.key !== 'brand:ownership')
+      .filter((entry) => entry.key !== 'brand:ownership:hold')
       .map((entry) => [
         entry.key as BrandPermission,
         entry,

@@ -72,11 +72,11 @@ export function StaffEditorView(props: {
   const branchAssignment = existingStaff?.assignments.find((a) => a.branchId === props.branchId);
   const initialRoleId = branchAssignment?.roleId ?? existingStaff?.roleId ?? roles[0]?.id ?? '';
   const initialDirectRules = branchAssignment?.directRules ?? [];
-  const actorHasBrandOwnership = props.actorPermissions.includes('brand:ownership');
+  const actorHasBrandOwnership = props.actorPermissions.includes('brand:ownership:hold');
   const actorBrandSet = new Set(
     props.actorPermissions.filter(
       (p): p is BrandPermission =>
-        p !== 'brand:ownership' && catalog.some((entry) => entry.key === p),
+        p !== 'brand:ownership:hold' && catalog.some((entry) => entry.key === p),
     ),
   );
 

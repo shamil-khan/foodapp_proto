@@ -176,7 +176,7 @@ function RegisterTicketSidebar(props: {
             <div className='space-y-1.5'>
               {props.lines.map((line) => (
                 <div
-                  key={line.menuItemId}
+                  key={line.catalogItemId}
                   className='flex items-center justify-between border-b border-border pb-1.5 text-xs'>
                   <span>
                     {line.quantity}× {line.name}
@@ -282,10 +282,10 @@ function PosRegisterPage() {
 
   const addItem = (item: { id: string; name: string; unitPrice: number }) => {
     setLines((prev) => {
-      const existing = prev.find((l) => l.menuItemId === item.id);
+      const existing = prev.find((l) => l.catalogItemId === item.id);
       if (existing) {
         return prev.map((l) =>
-          l.menuItemId === item.id
+          l.catalogItemId === item.id
             ? {
                 ...l,
                 quantity: l.quantity + 1,
@@ -296,7 +296,7 @@ function PosRegisterPage() {
       return [
         ...prev,
         {
-          menuItemId: item.id,
+          catalogItemId: item.id,
           quantity: 1,
           modifierIds: [],
           name: item.name,
@@ -321,7 +321,7 @@ function PosRegisterPage() {
         paymentMethod,
         subtotalEstimate,
         orderLines: lines.map((l) => ({
-          menuItemId: l.menuItemId,
+          catalogItemId: l.catalogItemId,
           quantity: l.quantity,
           modifierIds: l.modifierIds ?? [],
         })),

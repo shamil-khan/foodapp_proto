@@ -120,7 +120,7 @@ function PermissionCatalogItemCard(props: {
   readonly isReadOnly?: boolean;
 }) {
   const { item } = props;
-  const permKey = item.key === 'brand:ownership' ? null : (item.key as BrandPermission);
+  const permKey = item.key === 'brand:ownership:hold' ? null : (item.key as BrandPermission);
   const actorHolds = Boolean(permKey && props.actorPermissions.has(permKey));
   const disabled = Boolean(props.isReadOnly) || !actorHolds;
   const isRoleSelected = Boolean(permKey && props.selectedPermissions?.has(permKey));

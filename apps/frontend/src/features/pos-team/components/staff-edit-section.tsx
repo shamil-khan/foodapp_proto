@@ -406,7 +406,7 @@ function areOverrideMapsEqual(
 }
 
 function filterAssignablePerms(permissions?: readonly string[]): BrandPermission[] {
-  return (permissions ?? []).filter((perm): perm is BrandPermission => perm !== 'brand:ownership');
+  return (permissions ?? []).filter((perm): perm is BrandPermission => perm !== 'brand:ownership:hold');
 }
 
 function buildDirectRulesList(

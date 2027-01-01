@@ -170,7 +170,7 @@ function EmptyDiscoveryFallback({
                   branchKey: fallbackDish.branchKey,
                 },
                 item: {
-                  menuItemId: fallbackDish.id,
+                  catalogItemId: fallbackDish.id,
                   name: fallbackDish.name,
                   unitPrice: fallbackDish.effectivePrice,
                   imageUrl: fallbackDish.imageUrl,
@@ -230,7 +230,7 @@ function StorefrontDirectoryPage() {
 
   const getQtyForDish = (dish: DiscoveryDishItem) =>
     basket.branchId === dish.branchId
-      ? (basket.lines.find((l) => l.menuItemId === dish.id)?.quantity ?? 0)
+      ? (basket.lines.find((l) => l.catalogItemId === dish.id)?.quantity ?? 0)
       : 0;
 
   const adjustDish = (dish: DiscoveryDishItem, delta: number) => {
@@ -246,7 +246,7 @@ function StorefrontDirectoryPage() {
         branchKey: dish.branchKey,
       },
       item: {
-        menuItemId: dish.id,
+        catalogItemId: dish.id,
         name: dish.name,
         unitPrice: dish.effectivePrice,
         imageUrl: dish.imageUrl,

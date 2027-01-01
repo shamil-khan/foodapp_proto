@@ -1,5 +1,9 @@
 // Centralized typed TanStack Router path registry to eliminate raw route string drift
 export const APP_ROUTES = {
+  PLATFORM: {
+    HOME: '/platform',
+    LOGIN: '/platform/login',
+  },
   POS: {
     HOME: '/pos',
     LOGIN: '/pos/login',

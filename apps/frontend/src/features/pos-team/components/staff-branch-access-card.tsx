@@ -142,10 +142,10 @@ function ActiveAndDeniedSummary(props: {
   readonly overrides: ReadonlyMap<BrandPermission, DirectOverrideState>;
 }) {
   const allowedEntries = props.catalog.filter(
-    (c) => c.key !== 'brand:ownership' && props.effectiveSet.has(c.key as BrandPermission),
+    (c) => c.key !== 'brand:ownership:hold' && props.effectiveSet.has(c.key as BrandPermission),
   );
   const explicitDeniedEntries = props.catalog.filter(
-    (c) => c.key !== 'brand:ownership' && props.overrides.get(c.key as BrandPermission) === 'DENY',
+    (c) => c.key !== 'brand:ownership:hold' && props.overrides.get(c.key as BrandPermission) === 'DENY',
   );
 
   return (
@@ -164,7 +164,7 @@ function ActiveAndDeniedSummary(props: {
           ) : (
             allowedEntries.map((entry) => {
               const isCustomAllow =
-                entry.key !== 'brand:ownership' &&
+                entry.key !== 'brand:ownership:hold' &&
                 props.overrides.get(entry.key as BrandPermission) === 'ALLOW';
               return (
                 <Badge
@@ -439,7 +439,7 @@ export function StaffBranchAccessCard(props: {
   });
   const effectiveSet = computeEffectivePermissions({
     rolePermissions: (selectedRole?.permissions ?? []).filter(
-      (p): p is BrandPermission => p !== 'brand:ownership',
+      (p): p is BrandPermission => p !== 'brand:ownership:hold',
     ),
     overrides: props.overrides,
   });
@@ -507,7 +507,7 @@ export function StaffBranchAccessCard(props: {
             roleBasePermissions={
               new Set<BrandPermission>(
                 (selectedRole?.permissions ?? []).filter(
-                  (p): p is BrandPermission => p !== 'brand:ownership',
+                  (p): p is BrandPermission => p !== 'brand:ownership:hold',
                 ),
               )
             }

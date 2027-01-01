@@ -50,7 +50,7 @@ export function CatalogPolicyTab({
   readonly policy: PricingPolicyResponse;
 }) {
   const qc = useQueryClient();
-  const canEditPolicy = authStore.hasPermission('pricing:policy:manage');
+  const canEditPolicy = authStore.hasPermission('catalog:policy:update');
 
   const [scope, setScope] = useState<'BRAND' | 'BRANCH'>('BRAND');
   const [mode, setMode] = useState<MenuPricingMode>(policy.menuPricingMode);

@@ -17,7 +17,7 @@ export function inferPosSubdomainHandle(): string {
   if (posMatch?.[1]) return posMatch[1];
   if (IS_DEV_DEBUG && host.endsWith('.localhost')) {
     const sub = host.slice(0, -'.localhost'.length);
-    if (sub && sub !== 'www' && sub !== 'admin') return sub;
+    if (sub && sub !== 'www' && sub !== 'admin' && sub !== 'platform') return sub;
   }
   return '';
 }

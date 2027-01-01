@@ -52,7 +52,7 @@ async function submitBasketCheckout(params: {
     promoCode: params.promoCode.trim() || undefined,
     loyaltyWalletScope: 'PLATFORM',
     items: params.basket.lines.map((l) => ({
-      menuItemId: l.menuItemId,
+      catalogItemId: l.catalogItemId,
       quantity: l.quantity,
       modifierIds: [],
     })),
@@ -197,7 +197,7 @@ function BasketDrawerBody({
 
       <div className='space-y-2'>
         {basket.lines.map((line) => (
-          <BasketLineRow key={line.menuItemId} line={line} basket={basket} />
+          <BasketLineRow key={line.catalogItemId} line={line} basket={basket} />
         ))}
       </div>
 
@@ -282,7 +282,7 @@ function GlobalBasketButton() {
           orderSource: basket.orderSource,
           promoCode: promoCode.trim() || undefined,
           items: basket.lines.map((l) => ({
-            menuItemId: l.menuItemId,
+            catalogItemId: l.catalogItemId,
             quantity: l.quantity,
             modifierIds: [],
           })),
