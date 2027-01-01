@@ -72,7 +72,6 @@ export class OrderPlacedEventHandler implements EventHandler<OrderPlacedPayload>
             branchId: p.branchId,
             currencyCode: p.currencyCode,
             customerId: p.customerId ?? null,
-            diningTableId: p.diningTableId ?? null,
             orderSource: p.orderSource,
             paymentMethod: p.paymentMethod,
             status: p.initialStatus,
@@ -104,7 +103,7 @@ export class OrderPlacedEventHandler implements EventHandler<OrderPlacedPayload>
           sqlInsert(OrderLineItemTable)
             .values({
               orderId: p.orderId,
-              menuItemId: item.menuItemId,
+              catalogItemId: item.catalogItemId,
               itemName: item.itemName,
               frozenPrice: item.unitPrice,
               quantity: item.quantity,

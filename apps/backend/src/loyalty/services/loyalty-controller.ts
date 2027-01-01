@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
-import type { AppEnv, RequestContext } from '@/container';
+import type { AppEnv } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
+import { getAmbientRequest } from '@/core/di/core-tokens';
 import { DomainError } from '@/core/domain/result';
 import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 import type { CustomerLoyaltySummaryDto } from '@/loyalty/application/wallet/get-customer-loyalty-query-handler';
@@ -10,12 +11,10 @@ import type { LoyaltyIssuerScope, LoyaltyProgramStatus } from '@/loyalty/domain/
 export class LoyaltyController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
-  private readonly request: RequestContext;
 
-  constructor(commandBus: CommandBus, queryBus: QueryBus, request: RequestContext) {
+  constructor(commandBus: CommandBus, queryBus: QueryBus) {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
-    this.request = request;
   }
 
   async getMyWallet(
@@ -27,7 +26,7 @@ export class LoyaltyController {
   ) {
     try {
       const summary: CustomerLoyaltySummaryDto = await this.queryBus.ask('GetCustomerLoyalty', {
-        userId: this.request.actorId,
+        userId: getAmbientRequest().actorId,
         issuerScope: query.scope,
         brandId: query.brandId,
       });
@@ -48,7 +47,7 @@ export class LoyaltyController {
       statusReason: string;
     },
   ) {
-    const brandId = body.brandId ?? this.request.brandId;
+    const brandId = body.brandId ?? getAmbientRequest().brandId;
     const res = await this.commandBus.dispatch('UpdateLoyaltyGovernance', {
       issuerScope: body.issuerScope,
       brandId,

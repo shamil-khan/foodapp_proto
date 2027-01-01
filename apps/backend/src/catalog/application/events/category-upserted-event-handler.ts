@@ -84,7 +84,7 @@ export class CategoryUpsertedEventHandler implements EventHandler<CategoryUpsert
           eventId: crypto.randomUUID(),
           aggregateId: p.brandId,
           aggregateType: 'CategoryAggregate',
-          eventType: 'BrandMenuUpdated',
+          eventType: 'BrandCatalogUpdated',
           version: 1,
           occurredAt: new Date(),
           payload: {

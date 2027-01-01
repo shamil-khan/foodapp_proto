@@ -1,19 +1,23 @@
 import type { Permission } from '@foodapp/db';
 import type { Context } from 'hono';
-import type { AppEnv, RequestContext } from '@/container';
+import type { AppEnv } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
+import { getAmbientRequest } from '@/core/di/core-tokens';
+import { DomainError } from '@/core/domain/result';
 import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 import type { ActiveActorProfileDto } from '@/iam/application/auth/get-current-actor-query-handler';
+import type { PlatformRoleSummaryDto } from '@/iam/application/platform-roles/list-platform-roles-query-handler';
 import type {
   CustomerSessionClaims,
   PlatformStaffSessionClaims,
   PosStaffSessionClaims,
   StaffAssignedBranchDto,
 } from '@/iam/domain/auth-actor';
-import { resolvePosHostBrandHandle } from '@/iam/domain/device-pairing';
-import { PosDeviceCookieService } from '@/iam/infrastructure/pos-device-cookie';
+import { resolvePosHostBrandHandle } from '@/iam/domain/terminal-pairing';
+import { PosTerminalCookieService } from '@/iam/infrastructure/pos-terminal-cookie';
 import { AppUserTokenService, PosTokenService } from '@/iam/infrastructure/pos-token-service';
 import type { TerminalActiveStaffTracker } from '@/iam/infrastructure/terminal-active-staff-tracker';
+import { PLATFORM_PERMISSION_REGISTRY } from '@/iam/services/auth/iam-auth-schemas';
 
 export interface CustomerPhoneAuthHttpDto {
   readonly success: true;
@@ -64,23 +68,20 @@ export interface CurrentActorHttpDto {
 
 // HTTP adapter for customer phone login, platform admin login, POS staff login, and actor profile
 export class IamAuthController {
-  private readonly deviceCookieService = new PosDeviceCookieService();
+  private readonly deviceCookieService = new PosTerminalCookieService();
   private readonly posTokenService = new PosTokenService();
   private readonly appUserTokenService = new AppUserTokenService();
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
-  private readonly request: RequestContext;
   private readonly activeStaffTracker?: TerminalActiveStaffTracker;
 
   constructor(
     commandBus: CommandBus,
     queryBus: QueryBus,
-    request: RequestContext,
     activeStaffTracker?: TerminalActiveStaffTracker,
   ) {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
-    this.request = request;
     this.activeStaffTracker = activeStaffTracker;
   }
 
@@ -217,7 +218,7 @@ export class IamAuthController {
     const token = await this.posTokenService.issueShiftSession(c, result.value);
     const rawDeviceToken = this.deviceCookieService.getDeviceToken(c);
     if (rawDeviceToken && this.activeStaffTracker) {
-      const deviceCtx = await this.queryBus.ask('ResolveDeviceContext', {
+      const deviceCtx = await this.queryBus.ask('ResolveTerminalContext', {
         hostHeader,
         rawDeviceToken,
       });
@@ -253,7 +254,7 @@ export class IamAuthController {
     const rawDeviceToken = this.deviceCookieService.getDeviceToken(c);
     if (rawDeviceToken && this.activeStaffTracker) {
       const hostHeader = c.req.header('x-forwarded-host') ?? c.req.header('host') ?? null;
-      const deviceCtx = await this.queryBus.ask('ResolveDeviceContext', {
+      const deviceCtx = await this.queryBus.ask('ResolveTerminalContext', {
         hostHeader,
         rawDeviceToken,
       });
@@ -268,6 +269,96 @@ export class IamAuthController {
       },
       200,
     );
+  }
+
+  async listPlatformRoles(c: Context<AppEnv>) {
+    try {
+      const roles: PlatformRoleSummaryDto[] = await this.queryBus.ask('ListPlatformRoles', {});
+      return c.json(
+        {
+          roles,
+          registry: PLATFORM_PERMISSION_REGISTRY,
+        },
+        200,
+      );
+    } catch (error) {
+      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
+      throw error;
+    }
+  }
+
+  async createPlatformRole(
+    c: Context<AppEnv>,
+    body: {
+      name: string;
+      description?: string | null;
+      permissions: string[];
+    },
+  ) {
+    const res = await this.commandBus.dispatch('CreatePlatformRole', body);
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(res.value, 201);
+  }
+
+  async updatePlatformRole(
+    c: Context<AppEnv>,
+    params: {
+      roleId: string;
+    },
+    body: {
+      name?: string;
+      description?: string | null;
+      permissions: string[];
+    },
+  ) {
+    const res = await this.commandBus.dispatch('UpdatePlatformRole', {
+      roleId: params.roleId,
+      name: body.name,
+      description: body.description,
+      permissions: body.permissions,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(
+      {
+        success: true as const,
+      },
+      200,
+    );
+  }
+
+  async deletePlatformRole(
+    c: Context<AppEnv>,
+    params: {
+      roleId: string;
+    },
+  ) {
+    const res = await this.commandBus.dispatch('DeletePlatformRole', {
+      roleId: params.roleId,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(
+      {
+        success: true as const,
+      },
+      200,
+    );
+  }
+
+  async assignPlatformStaffRole(
+    c: Context<AppEnv>,
+    params: {
+      userId: string;
+    },
+    body: {
+      platformStaffRoleId: string;
+    },
+  ) {
+    const res = await this.commandBus.dispatch('AssignPlatformStaffRole', {
+      userId: params.userId,
+      platformStaffRoleId: body.platformStaffRoleId,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(res.value, 200);
   }
 
   async getCurrentActor(c: Context<AppEnv>) {
@@ -292,8 +383,8 @@ export class IamAuthController {
         roleName: profile.roleName,
         brandId: profile.brandId,
         branchId: profile.branchId,
-        roleId: this.request.roleId,
-        permissions: Array.from(this.request.permissions),
+        roleId: getAmbientRequest().roleId,
+        permissions: Array.from(getAmbientRequest().permissions),
       },
     };
     return c.json(responseBody, 200);

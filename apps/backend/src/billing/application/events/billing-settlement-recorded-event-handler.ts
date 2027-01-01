@@ -1,7 +1,16 @@
-import { FinancialLedgerTable, ProcessedEventTable, sqlInsert, type UnitOfWork } from '@foodapp/db';
+import {
+  BrandSubscriptionTable,
+  FinancialLedgerTable,
+  ProcessedEventTable,
+  sqlInsert,
+  sqlSelect,
+  sqlUpdate,
+  type UnitOfWork,
+} from '@foodapp/db';
 import type { BillingSettlementRecordedPayload } from '@/billing/domain/billing-events';
 import type { EventHandler } from '@/core/application/event-bus';
 import { consumerScopedEventId, type DomainEvent } from '@/core/domain/domain-event';
+import { formatMoney, money } from '@/core/domain/money';
 
 // Idempotent read-model EventHandler projecting BillingSettlementRecorded onto FinancialLedgerTable
 export class BillingSettlementRecordedEventHandler
@@ -40,6 +49,34 @@ export class BillingSettlementRecordedEventHandler
           .compile(),
       );
       if (!claimed) return;
+
+      if (Number.parseFloat(p.shieldConsumedDelta) > 0) {
+        const sCols = BrandSubscriptionTable.cols;
+        const sub = await tx.queryOne(
+          sqlSelect(BrandSubscriptionTable)
+            .select([
+              sCols.id,
+              sCols.settledTurnoverUsed,
+            ])
+            .whereEq(sCols.brandId, p.brandId)
+            .activeOnly()
+            .compile(),
+        );
+        if (sub) {
+          const nextUsed = formatMoney(
+            money(sub.settledTurnoverUsed).plus(money(p.shieldConsumedDelta)),
+          );
+          await tx.execute(
+            sqlUpdate(BrandSubscriptionTable)
+              .set({
+                settledTurnoverUsed: nextUsed,
+              })
+              .withAuditBump(actorId)
+              .whereEq(sCols.id, sub.id)
+              .compile(),
+          );
+        }
+      }
 
       for (const line of p.journalLines) {
         await tx.execute(

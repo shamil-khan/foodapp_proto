@@ -36,6 +36,7 @@ import type {
 import { IamAuthRepository } from '@/iam/infrastructure/iam-auth-repository';
 import { IamCryptoAdapter } from '@/iam/infrastructure/iam-crypto-adapter';
 import { IamLookupAdapter } from '@/iam/infrastructure/iam-lookup-adapter';
+import { PlatformRolePermissionCache } from '@/iam/infrastructure/platform-role-permission-cache';
 import { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
 import { TerminalActiveStaffTracker } from '@/iam/infrastructure/terminal-active-staff-tracker';
 import { IamAuthController } from '@/iam/services/auth/iam-auth-controller';
@@ -58,6 +59,7 @@ declare module '@/core/application/cqrs' {
 export const IAM_AUTH_TOKENS = {
   CREDENTIAL_CRYPTO: 'iamCredentialCrypto',
   ROLE_PERMISSION_CACHE: 'rolePermissionCache',
+  PLATFORM_ROLE_CACHE: 'platformRolePermissionCache',
   AUTH_REPO: 'iamAuthRepo',
   LOOKUP_ADAPTER: 'iamLookupAdapter',
   ACTIVE_STAFF_TRACKER: 'terminalActiveStaffTracker',
@@ -73,6 +75,7 @@ export const IAM_AUTH_TOKENS = {
 export type IamAuthProvides = {
   iamCredentialCrypto: Spec<IamCryptoAdapter, 'singleton'>;
   rolePermissionCache: Spec<RolePermissionCache, 'singleton'>;
+  platformRolePermissionCache: Spec<PlatformRolePermissionCache, 'singleton'>;
   iamAuthRepo: Spec<IamAuthRepository, 'singleton'>;
   iamLookupAdapter: Spec<IamLookupAdapter, 'singleton'>;
   terminalActiveStaffTracker: Spec<TerminalActiveStaffTracker, 'singleton'>;
@@ -88,7 +91,7 @@ export type IamAuthProvides = {
     Spec<GetCurrentActorQueryHandler, 'scoped'>,
     'request'
   >;
-  iamAuthController: WithRequirements<Spec<IamAuthController, 'scoped'>, 'log' | 'request'>;
+  iamAuthController: Spec<IamAuthController, 'singleton'>;
 };
 
 // Registers shared IAM lookup/cache infrastructure, auth handlers, and IamAuthController
@@ -107,6 +110,15 @@ export function registerIamAuthBindings(
     .registerClass(
       IAM_AUTH_TOKENS.ROLE_PERMISSION_CACHE,
       RolePermissionCache,
+      [
+        CORE_TOKENS.READ_REPO,
+        CORE_TOKENS.REDIS,
+      ],
+      'singleton',
+    )
+    .registerClass(
+      IAM_AUTH_TOKENS.PLATFORM_ROLE_CACHE,
+      PlatformRolePermissionCache,
       [
         CORE_TOKENS.READ_REPO,
         CORE_TOKENS.REDIS,
@@ -153,6 +165,7 @@ export function registerIamAuthBindings(
       [
         IAM_AUTH_TOKENS.AUTH_REPO,
         IAM_AUTH_TOKENS.CREDENTIAL_CRYPTO,
+        IAM_AUTH_TOKENS.PLATFORM_ROLE_CACHE,
         CORE_TOKENS.ENV,
       ],
       'singleton',
@@ -203,10 +216,9 @@ export function registerIamAuthBindings(
       [
         CORE_TOKENS.COMMAND_BUS,
         CORE_TOKENS.QUERY_BUS,
-        CORE_TOKENS.REQUEST,
         IAM_AUTH_TOKENS.ACTIVE_STAFF_TRACKER,
       ],
-      'scoped',
+      'singleton',
     );
 }
 

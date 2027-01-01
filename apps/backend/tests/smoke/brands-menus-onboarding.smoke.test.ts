@@ -1,5 +1,6 @@
 import { redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { registerBrandWithOtp } from '../helpers/api-client';
 import { SEED_IDS } from '../helpers/test-fixtures';
 import { createInProcessHttpClient } from '../helpers/test-harness';
 
@@ -56,14 +57,15 @@ describe('Brands, Privacy Redaction, Menus & Seller Onboarding', () => {
     );
   });
 
-  it('registers Home Kitchen seller (201) and rejects duplicate (409) or reserved (400) handle', async () => {
+  it('registers Home Kitchen seller (201) via 2-step OTP and rejects duplicate (409) or reserved (400) handle', async () => {
     const uniqueHandle = `ellas-home-bakes-${Date.now()}`;
     const basePayload = {
       brandName: 'Ella Home Bakes',
       handle: uniqueHandle,
+      brandType: 'HOME_KITCHEN',
       countryCode: 'GB',
       currencyCode: 'GBP',
-      kitchenType: 'HOME_KITCHEN',
+      planId: SEED_IDS.GB_HOME_STARTER_PLAN,
       branchName: 'Ella Islington Kitchen',
       city: 'London',
       postcodeSector: 'N1',
@@ -75,27 +77,23 @@ describe('Brands, Privacy Redaction, Menus & Seller Onboarding', () => {
       ownerPassword: 'Password123!',
     };
 
-    const created = await client.post<{
-      brandHandle: string;
-      brandId: string;
-    }>('/api/brands/register', basePayload);
+    const created = await registerBrandWithOtp(client, basePayload);
     expect(created.status).toBe(201);
     expect(created.body.brandHandle).toBe(uniqueHandle);
 
-    const duplicate = await client.post<{
-      code: string;
-    }>('/api/brands/register', {
+    const duplicate = await registerBrandWithOtp(client, {
       ...basePayload,
       ownerEmail: `ella2-${Date.now()}@example.com`,
     });
     expect(duplicate.status).toBe(409);
     expect(duplicate.body.code).toBe('HANDLE_TAKEN');
 
-    const reserved = await client.post('/api/brands/register', {
+    const reserved = await registerBrandWithOtp(client, {
       ...basePayload,
       brandName: 'Admin Cafe',
       handle: 'admin',
-      kitchenType: 'BRAND_BRANCH',
+      brandType: 'SINGLE_BRANCH',
+      planId: SEED_IDS.GB_SINGLE_RESTAURANT_PLAN,
       ownerEmail: `mia-${Date.now()}@example.com`,
     });
     expect(reserved.status).toBe(400);

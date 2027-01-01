@@ -35,7 +35,7 @@ async function runSeed(): Promise<void> {
     await client.query('COMMIT');
 
     console.log(
-      '✅ Successfully seeded platform users, 5 brands, 8 branches, roles, menus, and promos!',
+      '✅ Successfully seeded platform users, 6 brands, 9 branches, roles, catalogs, and promos!',
     );
   } catch (error) {
     await client.query('ROLLBACK');

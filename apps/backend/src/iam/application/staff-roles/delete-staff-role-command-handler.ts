@@ -44,7 +44,7 @@ export class DeleteStaffRoleCommandHandler implements CommandHandler<DeleteStaff
       return err(new DomainError('ROLE_NOT_FOUND', `Role ${cmd.roleId} not found.`, 404));
     }
 
-    const access = this.authz.assertBrandAccess(aggregate.snapshot.brandId, 'staff:roles:manage');
+    const access = this.authz.assertBrandAccess(aggregate.snapshot.brandId, 'staff:role:delete');
     if (!access.ok) return access;
 
     const inUse = await this.directory.hasActiveRoleAssignments(aggregate.id);

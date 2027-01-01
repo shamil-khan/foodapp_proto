@@ -1,6 +1,7 @@
 import { redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loginPosStaff } from '../helpers/api-client';
+import { loginPosStaff, registerBrandWithOtp } from '../helpers/api-client';
+import { SEED_IDS } from '../helpers/test-fixtures';
 import { createInProcessHttpClient } from '../helpers/test-harness';
 
 interface RoleSummary {
@@ -24,16 +25,13 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
 
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
-    const reg = await client.post<{
-      branchId: string;
-      ownerStaffId: string;
-    }>('/api/brands/register', {
+    const reg = await registerBrandWithOtp(client, {
       brandName: 'PBAC Test Brand',
       handle,
+      brandType: 'MULTI_BRANCH',
       countryCode: 'GB',
       currencyCode: 'GBP',
-      kitchenType: 'BRAND_BRANCH',
-      isMultiBranchEnterprise: true,
+      planId: SEED_IDS.GB_MULTI_STANDARD_PLAN,
       branchName: 'Canary Wharf Branch',
       city: 'London',
       postcodeSector: 'E14',
@@ -62,7 +60,6 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
       {
         name: 'Piccadilly Branch',
         city: 'Manchester',
-        kitchenType: 'BRAND_BRANCH',
         postcodeSector: 'M1',
         streetAddress: '20 Piccadilly Gardens, Manchester M1 1RG',
         contactPersonName: 'PBAC Branch Lead',
@@ -122,7 +119,7 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
     if (redisClient.isOpen) await redisClient.quit();
   });
 
-  it('lists 19 delegable permissions and predefined brand roles', async () => {
+  it('lists 43 delegable permissions and predefined brand roles', async () => {
     const permsRes = await client.get<{
       permissions: unknown[];
       riskPolicies: Array<{
@@ -133,7 +130,7 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
       token: ownerToken,
     });
     expect(permsRes.status).toBe(200);
-    expect(permsRes.body.permissions).toHaveLength(19);
+    expect(permsRes.body.permissions).toHaveLength(43);
     expect(permsRes.body.riskPolicies.map((r) => r.code)).toEqual([
       'STANDARD',
       'OPERATIONAL',
@@ -166,9 +163,8 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
         name: 'EVENING_FLOOR_LEAD',
         description: 'Evening cashier and floor order taking',
         permissions: [
-          'orders:read',
-          'orders:place',
-          'orders:settle',
+          'orders:order:read',
+          'orders:order:place',
         ],
       },
       {
@@ -185,7 +181,7 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
       {
         name: 'EVENING_FLOOR_LEAD',
         permissions: [
-          'orders:read',
+          'orders:order:read',
         ],
       },
       {
@@ -201,11 +197,11 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
       `/api/pos/roles/${customRoleId}`,
       {
         permissions: [
-          'orders:read',
-          'orders:place',
-          'orders:settle',
-          'orders:discount:apply',
-          'staff:manage',
+          'orders:order:read',
+          'orders:order:place',
+          'orders:order:settle',
+          'orders:refund:create',
+          'staff:member:update',
         ],
       },
       {
@@ -219,11 +215,11 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
       `/api/pos/roles/${customRoleId}`,
       {
         permissions: [
-          'orders:read',
-          'orders:place',
-          'orders:settle',
-          'orders:discount:apply',
-          'staff:manage',
+          'orders:order:read',
+          'orders:order:place',
+          'orders:order:settle',
+          'orders:refund:create',
+          'staff:member:update',
         ],
         consentAcknowledged: true,
         auditReason: 'Promoted evening floor lead to manage shift rosters',
@@ -242,7 +238,7 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
       `/api/pos/roles/${sysRoleId}`,
       {
         permissions: [
-          'orders:read',
+          'orders:order:read',
         ],
       },
       {
@@ -321,7 +317,7 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
         branchId: secondaryBranchId,
         roleId: customRoleId,
         directPermissions: [
-          'branch:status:manage',
+          'brand:branch:update',
         ],
       },
       {
@@ -342,7 +338,7 @@ describe('PBAC Rights, Custom Roles & Privilege Guards', () => {
       {
         name: 'ESCALATED_ADMIN',
         permissions: [
-          'pricing:policy:manage',
+          'catalog:policy:update',
         ],
       },
       {

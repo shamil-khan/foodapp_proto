@@ -8,7 +8,6 @@ export interface PosOrderSummaryDto {
   readonly id: string;
   readonly branchId: string;
   readonly currencyCode: string;
-  readonly diningTableId: string | null;
   readonly orderSource: string;
   readonly status: string;
   readonly stateMachineCode: string;
@@ -42,7 +41,7 @@ export class GetBranchOrdersQueryHandler
   }
 
   async execute(query: GetBranchOrdersQuery): Promise<PosOrderSummaryDto[]> {
-    const access = this.authz.assertBranchAccess(query.branchId, 'orders:read');
+    const access = this.authz.assertBranchAccess(query.branchId, 'orders:order:read');
     if (!access.ok) {
       throw new DomainError(access.error.code, access.error.message, 403);
     }
@@ -53,7 +52,6 @@ export class GetBranchOrdersQueryHandler
         cols.id,
         cols.branchId,
         cols.currencyCode,
-        cols.diningTableId,
         cols.orderSource,
         cols.status,
         cols.stateMachineCode,
@@ -102,7 +100,6 @@ export class GetBranchOrdersQueryHandler
       id: o.id,
       branchId: o.branchId,
       currencyCode: o.currencyCode,
-      diningTableId: o.diningTableId,
       orderSource: o.orderSource,
       status: o.status,
       stateMachineCode: o.stateMachineCode,

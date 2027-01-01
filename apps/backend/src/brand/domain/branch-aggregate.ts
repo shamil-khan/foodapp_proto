@@ -1,18 +1,20 @@
 import type {
+  BrandType,
+  CatalogSelectionMode,
   HomePickupPrivacyMode,
-  KitchenType,
-  MenuSelectionMode,
   OperationalStatus,
 } from '@foodapp/db';
 import { slugifyKey } from '@/brand/application/onboarding/brand-command-helpers';
 import type {
   BranchCreatedPayload,
+  BranchDeactivatedPayload,
+  BranchRelocatedPayload,
   BranchSettingsUpdatedPayload,
   BranchStatusUpdatedPayload,
   TakeawayWhitelistReviewedPayload,
 } from '@/brand/domain/brand-events';
+import { resolveBrandOnboardingPolicy } from '@/brand/domain/brand-onboarding-policy';
 import type { DropPointConfig, TakeawayWhitelistEntry } from '@/brand/domain/location-privacy';
-import { resolveTenantBootstrapPlan } from '@/brand/domain/tenant-bootstrap-strategy';
 import { AggregateRoot } from '@/core/domain/aggregate-root';
 import type { DomainEvent, EventMetadata } from '@/core/domain/domain-event';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
@@ -26,7 +28,7 @@ export interface BranchAggregateState {
   cityKey: string;
   county: string | null;
   servesOnline: boolean;
-  kitchenType: KitchenType;
+  brandType: BrandType;
   postcodeSector: string;
   streetAddress: string;
   areaLocality: string | null;
@@ -43,9 +45,10 @@ export interface BranchAggregateState {
   supportsPlatformDelivery: boolean;
   homePickupPrivacyMode: HomePickupPrivacyMode;
   dropPointConfig: DropPointConfig | null;
-  menuSelectionMode: MenuSelectionMode;
+  catalogSelectionMode: CatalogSelectionMode;
   scheduleConfig?: Record<string, unknown>;
   approvedTakeawayUserIds: TakeawayWhitelistEntry[];
+  isDeactivated: boolean;
 }
 
 export interface BranchSettingsPatch {
@@ -56,7 +59,7 @@ export interface BranchSettingsPatch {
   readonly supportsPlatformDelivery?: boolean;
   readonly homePickupPrivacyMode?: HomePickupPrivacyMode;
   readonly dropPointConfig?: DropPointConfig | null;
-  readonly menuSelectionMode?: MenuSelectionMode;
+  readonly catalogSelectionMode?: CatalogSelectionMode;
   readonly scheduleConfig?: Record<string, unknown>;
   readonly contactPersonName?: string;
   readonly contactPersonPhone?: string;
@@ -73,7 +76,7 @@ function createEmptyBranchState(): BranchAggregateState {
     cityKey: '',
     county: null,
     servesOnline: true,
-    kitchenType: 'BRAND_BRANCH',
+    brandType: 'SINGLE_BRANCH',
     postcodeSector: '',
     streetAddress: '',
     areaLocality: null,
@@ -91,12 +94,13 @@ function createEmptyBranchState(): BranchAggregateState {
     homePickupPrivacyMode: 'ORDER_ACCEPTANCE',
     dropPointConfig: null,
     // OPT_OUT_DEFAULT: branch inherits all brand-wide items unless explicitly opted out
-    menuSelectionMode: 'OPT_OUT_DEFAULT',
+    catalogSelectionMode: 'OPT_OUT_DEFAULT',
     approvedTakeawayUserIds: [],
+    isDeactivated: false,
   };
 }
 
-// Event-sourced Aggregate Root governing branch creation, 1-hour cooldowns, settings, and whitelists
+// Event-sourced Aggregate Root governing branch creation, 1-hour cooldowns, relocation, deactivation, and settings
 export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
   private constructor(id: string, state: BranchAggregateState = createEmptyBranchState()) {
     super(id, 'BranchAggregate', state);
@@ -113,6 +117,7 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
     params: {
       readonly brandId: string;
       readonly brandName: string;
+      readonly brandType: BrandType;
       readonly countryCode: string;
       readonly currencyCode: string;
       readonly name: string;
@@ -120,7 +125,6 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
       readonly city: string;
       readonly county?: string;
       readonly servesOnline?: boolean;
-      readonly kitchenType: KitchenType;
       readonly postcodeSector: string;
       readonly streetAddress: string;
       readonly areaLocality?: string;
@@ -132,7 +136,7 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
       readonly supportsDineIn?: boolean;
       readonly supportsTakeaway?: boolean;
       readonly supportsPlatformDelivery?: boolean;
-      readonly menuSelectionMode?: MenuSelectionMode;
+      readonly catalogSelectionMode?: CatalogSelectionMode;
     },
     metadata: EventMetadata,
   ): Result<BranchAggregate> {
@@ -143,13 +147,17 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
       );
     }
 
-    const plan = resolveTenantBootstrapPlan({
-      kitchenType: params.kitchenType,
+    const plan = resolveBrandOnboardingPolicy({
+      brandType: params.brandType,
     });
     const cityKey = slugifyKey(params.city);
     const branchKey = slugifyKey(params.branchKey ?? cleanName);
     const postcodeSector = params.postcodeSector.trim().toUpperCase();
-    const menuSelectionMode = params.menuSelectionMode ?? 'OPT_OUT_DEFAULT';
+    const catalogSelectionMode = params.catalogSelectionMode ?? 'OPT_OUT_DEFAULT';
+    const supportsDineIn =
+      params.brandType === 'HOME_KITCHEN' || params.brandType === 'CLOUD_KITCHEN'
+        ? false
+        : (params.supportsDineIn ?? plan.fulfillmentDefaults.supportsDineIn);
     const supportsTakeaway = params.supportsTakeaway ?? plan.fulfillmentDefaults.supportsTakeaway;
     const supportsPlatformDelivery =
       params.supportsPlatformDelivery ?? plan.fulfillmentDefaults.supportsPlatformDelivery;
@@ -164,6 +172,7 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
       {
         brandId: params.brandId,
         brandName: params.brandName,
+        brandType: params.brandType,
         countryCode: params.countryCode,
         currencyCode: params.currencyCode,
         branchId,
@@ -173,7 +182,6 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
         cityKey,
         county: params.county?.trim() || null,
         servesOnline: params.servesOnline ?? (supportsTakeaway || supportsPlatformDelivery),
-        kitchenType: params.kitchenType,
         postcodeSector,
         streetAddress: params.streetAddress.trim(),
         areaLocality: params.areaLocality?.trim() ?? null,
@@ -182,10 +190,10 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
         contactPersonName: params.contactPersonName.trim(),
         contactPersonPhone: params.contactPersonPhone.trim(),
         contactPersonEmail: params.contactPersonEmail?.trim() ?? null,
-        supportsDineIn: params.supportsDineIn ?? plan.fulfillmentDefaults.supportsDineIn,
+        supportsDineIn,
         supportsTakeaway,
         supportsPlatformDelivery,
-        menuSelectionMode,
+        catalogSelectionMode,
       },
       {
         requestId: metadata.requestId,
@@ -207,6 +215,11 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
     },
     metadata: EventMetadata,
   ): Result<void> {
+    if (this.state.isDeactivated) {
+      return err(
+        new DomainError('BRANCH_DEACTIVATED', 'Deactivated branch cannot change status.', 409),
+      );
+    }
     const now = params.now ?? new Date();
     if (
       !params.bypassCooldown &&
@@ -249,6 +262,11 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
 
   // Updates branch fulfillment, schedule, privacy, or menu selection settings
   public updateSettings(patch: BranchSettingsPatch, metadata: EventMetadata): Result<void> {
+    if (this.state.isDeactivated) {
+      return err(
+        new DomainError('BRANCH_DEACTIVATED', 'Deactivated branch cannot change settings.', 409),
+      );
+    }
     this.raiseEvent<BranchSettingsUpdatedPayload>(
       'BranchSettingsUpdated',
       {
@@ -261,11 +279,110 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
         supportsPlatformDelivery: patch.supportsPlatformDelivery,
         homePickupPrivacyMode: patch.homePickupPrivacyMode,
         dropPointConfig: patch.dropPointConfig,
-        menuSelectionMode: patch.menuSelectionMode,
+        catalogSelectionMode: patch.catalogSelectionMode,
         scheduleConfig: patch.scheduleConfig,
         contactPersonName: patch.contactPersonName,
         contactPersonPhone: patch.contactPersonPhone,
         contactPersonEmail: patch.contactPersonEmail,
+      },
+      {
+        requestId: metadata.requestId,
+        actorId: metadata.actorId,
+        brandId: this.state.brandId,
+      },
+    );
+    return ok(undefined);
+  }
+
+  // Relocates physical branch address, postcode sector, city, and coordinates
+  public relocate(
+    params: {
+      readonly city: string;
+      readonly county?: string | null;
+      readonly postcodeSector: string;
+      readonly streetAddress: string;
+      readonly areaLocality?: string | null;
+      readonly latitude?: number;
+      readonly longitude?: number;
+      readonly auditReason: string;
+    },
+    metadata: EventMetadata,
+  ): Result<void> {
+    if (this.state.isDeactivated) {
+      return err(
+        new DomainError('BRANCH_DEACTIVATED', 'Deactivated branch cannot be relocated.', 409),
+      );
+    }
+    const cleanReason = params.auditReason.trim();
+    if (cleanReason.length < 3) {
+      return err(
+        new DomainError('AUDIT_REASON_REQUIRED', 'Audit reason (min 3 chars) is required.', 400),
+      );
+    }
+
+    this.raiseEvent<BranchRelocatedPayload>(
+      'BranchRelocated',
+      {
+        brandId: this.state.brandId,
+        branchId: this.id,
+        city: params.city.trim(),
+        cityKey: slugifyKey(params.city),
+        county: params.county !== undefined ? (params.county?.trim() ?? null) : this.state.county,
+        postcodeSector: params.postcodeSector.trim().toUpperCase(),
+        streetAddress: params.streetAddress.trim(),
+        areaLocality:
+          params.areaLocality !== undefined
+            ? (params.areaLocality?.trim() ?? null)
+            : this.state.areaLocality,
+        latitude: params.latitude !== undefined ? params.latitude.toFixed(6) : this.state.latitude,
+        longitude:
+          params.longitude !== undefined ? params.longitude.toFixed(6) : this.state.longitude,
+        auditReason: cleanReason,
+      },
+      {
+        requestId: metadata.requestId,
+        actorId: metadata.actorId,
+        brandId: this.state.brandId,
+      },
+    );
+    return ok(undefined);
+  }
+
+  // Permanently deactivates/closes a branch when no unsettled active orders remain
+  public deactivate(
+    params: {
+      readonly hasUnsettledOrders: boolean;
+      readonly auditReason: string;
+      readonly now?: Date;
+    },
+    metadata: EventMetadata,
+  ): Result<void> {
+    if (this.state.isDeactivated) {
+      return ok(undefined);
+    }
+    if (params.hasUnsettledOrders) {
+      return err(
+        new DomainError(
+          'BRANCH_HAS_ACTIVE_ORDERS',
+          'Cannot deactivate branch while open or unsettled orders remain.',
+          409,
+        ),
+      );
+    }
+    const cleanReason = params.auditReason.trim();
+    if (cleanReason.length < 3) {
+      return err(
+        new DomainError('AUDIT_REASON_REQUIRED', 'Audit reason (min 3 chars) is required.', 400),
+      );
+    }
+
+    this.raiseEvent<BranchDeactivatedPayload>(
+      'BranchDeactivated',
+      {
+        brandId: this.state.brandId,
+        branchId: this.id,
+        deactivatedAt: (params.now ?? new Date()).toISOString(),
+        auditReason: cleanReason,
       },
       {
         requestId: metadata.requestId,
@@ -313,7 +430,7 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
     this.state.cityKey = p.cityKey;
     this.state.county = p.county;
     this.state.servesOnline = p.servesOnline;
-    this.state.kitchenType = p.kitchenType;
+    this.state.brandType = p.brandType;
     this.state.postcodeSector = p.postcodeSector;
     this.state.streetAddress = p.streetAddress;
     this.state.areaLocality = p.areaLocality;
@@ -325,7 +442,7 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
     this.state.supportsDineIn = p.supportsDineIn;
     this.state.supportsTakeaway = p.supportsTakeaway;
     this.state.supportsPlatformDelivery = p.supportsPlatformDelivery;
-    this.state.menuSelectionMode = p.menuSelectionMode;
+    this.state.catalogSelectionMode = p.catalogSelectionMode;
   }
 
   private applySettingsPatch(p: BranchSettingsUpdatedPayload): void {
@@ -340,19 +457,12 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
       this.state.homePickupPrivacyMode = p.homePickupPrivacyMode;
     }
     if (p.dropPointConfig !== undefined) this.state.dropPointConfig = p.dropPointConfig;
-    if (p.menuSelectionMode !== undefined) {
-      this.state.menuSelectionMode = p.menuSelectionMode;
-    }
+    if (p.catalogSelectionMode !== undefined)
+      this.state.catalogSelectionMode = p.catalogSelectionMode;
     if (p.scheduleConfig !== undefined) this.state.scheduleConfig = p.scheduleConfig;
-    if (p.contactPersonName !== undefined) {
-      this.state.contactPersonName = p.contactPersonName;
-    }
-    if (p.contactPersonPhone !== undefined) {
-      this.state.contactPersonPhone = p.contactPersonPhone;
-    }
-    if (p.contactPersonEmail !== undefined) {
-      this.state.contactPersonEmail = p.contactPersonEmail;
-    }
+    if (p.contactPersonName !== undefined) this.state.contactPersonName = p.contactPersonName;
+    if (p.contactPersonPhone !== undefined) this.state.contactPersonPhone = p.contactPersonPhone;
+    if (p.contactPersonEmail !== undefined) this.state.contactPersonEmail = p.contactPersonEmail;
   }
 
   // Deterministic event-sourcing state reducer
@@ -371,6 +481,23 @@ export class BranchAggregate extends AggregateRoot<BranchAggregateState> {
       }
       case 'BranchSettingsUpdated': {
         this.applySettingsPatch(event.payload as BranchSettingsUpdatedPayload);
+        break;
+      }
+      case 'BranchRelocated': {
+        const p = event.payload as BranchRelocatedPayload;
+        this.state.city = p.city;
+        this.state.cityKey = p.cityKey;
+        this.state.county = p.county;
+        this.state.postcodeSector = p.postcodeSector;
+        this.state.streetAddress = p.streetAddress;
+        this.state.areaLocality = p.areaLocality;
+        this.state.latitude = p.latitude;
+        this.state.longitude = p.longitude;
+        break;
+      }
+      case 'BranchDeactivated': {
+        this.state.isDeactivated = true;
+        this.state.operationalStatus = 'CLOSED';
         break;
       }
       case 'TakeawayWhitelistReviewed': {

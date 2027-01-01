@@ -1,4 +1,4 @@
--- 7. SEED CATEGORIES, MENU ITEMS WITH INGREDIENT HASHTAGS & BRANCH MENU OVERRIDES
+-- 7. SEED CATEGORIES, MENU ITEMS WITH INGREDIENT HASHTAGS & BRANCH CATALOG OVERRIDES
 INSERT INTO
   "Category" (
     "id",
@@ -48,12 +48,20 @@ VALUES
     10,
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()
+  ),
+  (
+    'd0000000-0000-4000-8000-000000000006',
+    'a0000000-0000-4000-8000-000000000006',
+    'Zinger & Fried Chicken',
+    10,
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   )
 ON CONFLICT ("id") DO NOTHING;
 
 
 INSERT INTO
-  "MenuItem" (
+  "CatalogItem" (
     "id",
     "categoryId",
     "branchId",
@@ -156,14 +164,28 @@ VALUES
     'KITCHEN_SCREEN',
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()
+  ),
+  (
+    'e0000000-0000-4000-8000-000000000007',
+    'd0000000-0000-4000-8000-000000000006',
+    NULL,
+    'Zinger Burger Combo',
+    'Crispy spicy chicken fillet, iceberg lettuce, signature mayo, fries, and drink.',
+    7.99,
+    20.00,
+    ARRAY['Gluten', 'Dairy', 'Egg'],
+    ARRAY['#chicken', '#spicy'],
+    'KITCHEN_SCREEN',
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   )
 ON CONFLICT ("id") DO NOTHING;
 
 
 INSERT INTO
-  "BranchMenuOverride" (
+  "BranchCatalogOverride" (
     "branchId",
-    "menuItemId",
+    "catalogItemId",
     "isIncluded",
     "isAvailable",
     "priceOverride",

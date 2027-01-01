@@ -24,7 +24,7 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
         currencyCode: 'GBP',
         name: 'Clifton',
         city: 'Bristol',
-        kitchenType: 'HOME_KITCHEN',
+        brandType: 'HOME_KITCHEN',
         postcodeSector: 'BS8',
         streetAddress: '12 Queens Rd',
         contactPersonName: 'Tom',
@@ -41,7 +41,7 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
       {
         supportsTakeaway: true,
         homePickupPrivacyMode: 'WHITELIST',
-        menuSelectionMode: 'OPT_IN_ONLY',
+        catalogSelectionMode: 'OPT_IN_ONLY',
       },
       {
         actorId: SEED_IDS.TOM_STAFF,
@@ -57,7 +57,7 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
 
     expect(rehydrated.snapshot.supportsTakeaway).toBe(true);
     expect(rehydrated.snapshot.homePickupPrivacyMode).toBe('WHITELIST');
-    expect(rehydrated.snapshot.menuSelectionMode).toBe('OPT_IN_ONLY');
+    expect(rehydrated.snapshot.catalogSelectionMode).toBe('OPT_IN_ONLY');
     expect(rehydrated.snapshot.approvedTakeawayUserIds).toEqual([
       {
         userId: SEED_IDS.CUSTOMER_ALICE,
@@ -124,8 +124,7 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
         supportsTakeaway: true,
         supportsPlatformDelivery: true,
         dropPointConfig: null,
-        kitchenType: 'HOME_KITCHEN' as const,
-        isMultiBranchEnterprise: false,
+        brandType: 'HOME_KITCHEN' as const,
         ownerStaffId: 'staff-owner-1',
         ownerName: 'Alice',
         ownerEmail: 'alice@bakes.local',
@@ -139,7 +138,7 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
 
     await regHandler.execute(regEvent);
     await regHandler.execute(regEvent);
-    expect(sqlWrites).toBe(4);
+    expect(sqlWrites).toBe(3);
 
     const statusHandler = new BrandStatusUpdatedByAdminEventHandler(uow);
     const statusEvent = {
@@ -161,7 +160,7 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
 
     await statusHandler.execute(statusEvent);
     await statusHandler.execute(statusEvent);
-    expect(sqlWrites).toBe(5);
+    expect(sqlWrites).toBe(4);
   });
   it('projects BranchCreated, BranchStatusUpdated (with cache), BranchSettingsUpdated, and TakeawayWhitelistReviewed once', async () => {
     const claimed = new Set<string>();
@@ -217,7 +216,7 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
         cityKey: 'leeds',
         county: null,
         servesOnline: true,
-        kitchenType: 'BRAND_BRANCH' as const,
+        brandType: 'SINGLE_BRANCH' as const,
         postcodeSector: 'LS1',
         streetAddress: '10 Briggate',
         areaLocality: null,
@@ -229,7 +228,7 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
         supportsDineIn: true,
         supportsTakeaway: true,
         supportsPlatformDelivery: true,
-        menuSelectionMode: 'OPT_OUT_DEFAULT' as const,
+        catalogSelectionMode: 'OPT_OUT_DEFAULT' as const,
       },
       metadata: {
         actorId: SEED_IDS.TOM_STAFF,
@@ -307,8 +306,9 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
     expect(sqlWrites).toBe(4);
   });
 
-  it('completes BrandOnboardingSaga when both IAM and Catalog steps report completion', async () => {
+  it('completes BrandOnboardingSaga once all 3 module onboarding step rows are recorded', async () => {
     const claimed = new Set<string>();
+    const stepsByConsumer = new Map<string, Set<string>>();
     const uow = createFakeUnitOfWork({
       queryOne: async (compiled) => {
         if (compiled.text.includes('"ProcessedEvent"')) {
@@ -321,20 +321,40 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
         }
         return null;
       },
+      execute: async (compiled) => {
+        if (compiled.text.startsWith('INSERT') && compiled.text.includes('"ProcessedEvent"')) {
+          const stepId = String(compiled.params?.[0] ?? '');
+          const consumer = String(compiled.params?.[1] ?? '');
+          const set = stepsByConsumer.get(consumer) ?? new Set<string>();
+          set.add(stepId);
+          stepsByConsumer.set(consumer, set);
+        }
+        return 1;
+      },
+      queryMany: async (compiled) => {
+        if (compiled.text.startsWith('SELECT') && compiled.text.includes('"ProcessedEvent"')) {
+          const consumer = String(compiled.params?.[0] ?? '');
+          return Array.from(stepsByConsumer.get(consumer) ?? []).map((eventId) => ({
+            eventId,
+          }));
+        }
+        return [];
+      },
     });
 
     const sagaState = {
       id: 'saga-brand-1',
       sagaType: 'BrandOnboardingCoordinationSaga',
       correlationId: 'brand-1',
-      currentStep: 'AWAITING_IAM_AND_CATALOG_BOOTSTRAP',
+      currentStep: 'AWAITING_MODULE_ONBOARDING',
       status: 'RUNNING' as const,
       statePayload: {
         brandId: 'brand-1',
         branchId: 'branch-1',
         ownerStaffId: 'staff-1',
-        iamBootstrapped: false,
-        catalogInitialized: false,
+        iamCompleted: false,
+        catalogCompleted: false,
+        billingCompleted: false,
       },
       lastError: null,
       rowVersion: 1,
@@ -358,11 +378,11 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
     } as unknown as PgSagaRepository;
 
     const saga = new BrandOnboardingSaga(uow, new InMemoryEventBus(), fakeSagaRepo);
-    await saga.onBrandOwnerBootstrapped({
+    await saga.onIamBrandOnboardingCompleted({
       eventId: 'evt-iam-ok',
       aggregateId: 'brand-1',
       aggregateType: 'IamOnboarding',
-      eventType: 'BrandOwnerBootstrapped',
+      eventType: 'IamBrandOnboardingCompleted',
       version: 1,
       occurredAt: new Date(),
       payload: {
@@ -375,11 +395,11 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
         actorId: SEED_IDS.PLATFORM_ADMIN,
       },
     });
-    await saga.onBrandCatalogInitialized({
+    await saga.onCatalogBrandOnboardingCompleted({
       eventId: 'evt-cat-ok',
       aggregateId: 'brand-1',
       aggregateType: 'CatalogOnboarding',
-      eventType: 'BrandCatalogInitialized',
+      eventType: 'CatalogBrandOnboardingCompleted',
       version: 1,
       occurredAt: new Date(),
       payload: {
@@ -390,9 +410,25 @@ describe('brand.event-handlers — Idempotent Read-Model Projections & Determini
         actorId: SEED_IDS.PLATFORM_ADMIN,
       },
     });
+    await saga.onBillingBrandOnboardingCompleted({
+      eventId: 'evt-bill-ok',
+      aggregateId: 'brand-1',
+      aggregateType: 'BillingOnboarding',
+      eventType: 'BillingBrandOnboardingCompleted',
+      version: 1,
+      occurredAt: new Date(),
+      payload: {
+        brandId: 'brand-1',
+        subscriptionId: 'sub-1',
+      },
+      metadata: {
+        actorId: SEED_IDS.PLATFORM_ADMIN,
+      },
+    });
 
     expect(transitions).toEqual([
-      'PARTIAL_BOOTSTRAP_DONE:RUNNING',
+      'PARTIAL_ONBOARDING_DONE:RUNNING',
+      'PARTIAL_ONBOARDING_DONE:RUNNING',
       'COMPLETED:COMPLETED',
     ]);
   });

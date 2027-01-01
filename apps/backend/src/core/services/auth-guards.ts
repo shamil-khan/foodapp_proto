@@ -2,6 +2,7 @@ import * as crypto from 'node:crypto';
 import {
   BrandBranchTable,
   BrandTable,
+  type FeatureModuleKey,
   type Permission,
   PosTerminalDeviceTable,
   sqlSelect,
@@ -143,6 +144,26 @@ class PosStaffActorPolicy extends BaseGuardPolicy {
   }
 }
 
+class ModuleEnabledPolicy extends BaseGuardPolicy {
+  private readonly moduleKey: FeatureModuleKey;
+
+  constructor(moduleKey: FeatureModuleKey) {
+    super();
+    this.moduleKey = moduleKey;
+  }
+
+  evaluate({ request, authz }: GuardEvaluationContext): GuardOutcome {
+    if (request.actorSource === 'ANONYMOUS') {
+      return deny(401, 'UNAUTHORIZED', 'Authentication required');
+    }
+    const check = authz.assertModuleEnabled(this.moduleKey);
+    if (!check.ok) {
+      return deny(403, check.error.code, check.error.message);
+    }
+    return ALLOW;
+  }
+}
+
 class PermissionPolicy extends BaseGuardPolicy {
   private readonly permission: Permission;
 
@@ -191,7 +212,7 @@ class AnyPermissionPolicy extends BaseGuardPolicy {
  *   though `PLATFORM_ADMIN_PERMISSIONS` includes `platform:support:*` scopes by default.
  * - For all other authenticated actors: requires at least one of `tenantPermissions`.
  */
-class TenantOrElevatedPermissionPolicy extends BaseGuardPolicy {
+class BrandOrElevatedPermissionPolicy extends BaseGuardPolicy {
   private readonly elevatedPermission: Permission;
   private readonly tenantPermissions: readonly Permission[];
 
@@ -378,14 +399,16 @@ export const AuthPolicy = {
   posStaff: (allowedRoles?: readonly string[]): AccessGuardPolicy =>
     new PosStaffActorPolicy(allowedRoles),
   pairedTerminal: (): AccessGuardPolicy => new PairedTerminalPolicy(),
+  moduleEnabled: (moduleKey: FeatureModuleKey): AccessGuardPolicy =>
+    new ModuleEnabledPolicy(moduleKey),
   permission: (permission: Permission): AccessGuardPolicy => new PermissionPolicy(permission),
   anyPermission: (...permissions: readonly Permission[]): AccessGuardPolicy =>
     new AnyPermissionPolicy(permissions),
-  tenantOrElevatedPermission: (
+  brandOrElevatedPermission: (
     elevatedPermission: Permission,
     ...tenantPermissions: readonly Permission[]
   ): AccessGuardPolicy =>
-    new TenantOrElevatedPermissionPolicy(elevatedPermission, tenantPermissions),
+    new BrandOrElevatedPermissionPolicy(elevatedPermission, tenantPermissions),
 } as const;
 
 /**

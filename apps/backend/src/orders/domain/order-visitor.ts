@@ -5,7 +5,6 @@ export interface OrderVisitor<TResult> {
   visitOrder(order: {
     readonly id: string;
     readonly branchId: string;
-    readonly diningTableId?: string;
     readonly items: readonly OrderLineSnapshot[];
     readonly subtotal: string;
     readonly vatTotal: string;
@@ -23,7 +22,6 @@ export interface KdsStationLineSlip {
 export interface KdsTicketOutput {
   readonly orderId: string;
   readonly branchId: string;
-  readonly tableId?: string;
   readonly stationSlips: Record<KdsRoutingTarget, KdsStationLineSlip[]>;
 }
 
@@ -31,7 +29,6 @@ export class KdsTicketVisitor implements OrderVisitor<KdsTicketOutput> {
   visitOrder(order: {
     readonly id: string;
     readonly branchId: string;
-    readonly diningTableId?: string;
     readonly items: readonly OrderLineSnapshot[];
   }): KdsTicketOutput {
     const stationSlips: Record<KdsRoutingTarget, KdsStationLineSlip[]> = {
@@ -52,7 +49,6 @@ export class KdsTicketVisitor implements OrderVisitor<KdsTicketOutput> {
     return {
       orderId: order.id,
       branchId: order.branchId,
-      tableId: order.diningTableId,
       stationSlips,
     };
   }

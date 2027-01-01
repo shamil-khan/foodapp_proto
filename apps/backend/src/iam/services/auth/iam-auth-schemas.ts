@@ -4,6 +4,7 @@ import {
   CUSTOMER_PERMISSIONS,
   type Permission,
   PLATFORM_ADMIN_PERMISSIONS,
+  PLATFORM_PERMISSION_REGISTRY,
 } from '@foodapp/db';
 import { createRoute, z } from '@hono/zod-openapi';
 import {
@@ -403,3 +404,252 @@ export const loginPlatformAdminRoute = createRoute({
     409: ConflictResponse,
   },
 });
+
+export const PlatformPermissionRegistryEntrySchema = z
+  .object({
+    group: z.string(),
+    label: z.string(),
+    description: z.string(),
+    riskLevel: z.enum([
+      'STANDARD',
+      'OPERATIONAL',
+      'FINANCIAL',
+      'ADMINISTRATIVE',
+    ]),
+  })
+  .openapi('PlatformPermissionRegistryEntry');
+
+export const PlatformRoleSummarySchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string().nullable(),
+    isSystemRole: z.boolean(),
+    permissions: z.array(z.enum(PLATFORM_ADMIN_PERMISSIONS)),
+  })
+  .openapi('PlatformRoleSummary');
+
+export const listPlatformRolesRoute = createRoute({
+  method: 'get',
+  path: '/admin/roles',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'List system and custom internal platform staff roles and permission registry',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  responses: {
+    200: {
+      description: 'Platform roles and registry',
+      content: {
+        'application/json': {
+          schema: z
+            .object({
+              roles: z.array(PlatformRoleSummarySchema),
+              registry: z.record(z.string(), PlatformPermissionRegistryEntrySchema),
+            })
+            .openapi('ListPlatformRolesResponse'),
+        },
+      },
+    },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: ConflictResponse,
+  },
+});
+
+export const createPlatformRoleRoute = createRoute({
+  method: 'post',
+  path: '/admin/roles',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'Create a custom internal platform staff role',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: z.object({
+            name: z.string().min(3).max(64),
+            description: z.string().max(255).nullable().optional(),
+            permissions: z.array(z.enum(PLATFORM_ADMIN_PERMISSIONS)).min(1),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Platform role created',
+      content: {
+        'application/json': {
+          schema: z.object({
+            roleId: z.string(),
+            name: z.string(),
+            permissions: z.array(z.enum(PLATFORM_ADMIN_PERMISSIONS)),
+          }),
+        },
+      },
+    },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: ConflictResponse,
+  },
+});
+
+export const updatePlatformRoleRoute = createRoute({
+  method: 'patch',
+  path: '/admin/roles/{roleId}',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'Update a custom internal platform staff role',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    params: z.object({
+      roleId: z.uuid().openapi({
+        param: {
+          name: 'roleId',
+          in: 'path',
+        },
+      }),
+    }),
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: z.object({
+            name: z.string().min(3).max(64).optional(),
+            description: z.string().max(255).nullable().optional(),
+            permissions: z.array(z.enum(PLATFORM_ADMIN_PERMISSIONS)).min(1),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Platform role updated',
+      content: {
+        'application/json': {
+          schema: SuccessFlagResponseSchema,
+        },
+      },
+    },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: ConflictResponse,
+  },
+});
+
+export const deletePlatformRoleRoute = createRoute({
+  method: 'delete',
+  path: '/admin/roles/{roleId}',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'Soft-delete an unused custom internal platform staff role',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    params: z.object({
+      roleId: z.uuid().openapi({
+        param: {
+          name: 'roleId',
+          in: 'path',
+        },
+      }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Platform role deleted',
+      content: {
+        'application/json': {
+          schema: SuccessFlagResponseSchema,
+        },
+      },
+    },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: ConflictResponse,
+  },
+});
+
+export const assignPlatformStaffRoleRoute = createRoute({
+  method: 'post',
+  path: '/admin/staff/{userId}/role',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'Assign a PlatformStaffRole bundle to an internal PLATFORM_ADMIN user',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    params: z.object({
+      userId: z.uuid().openapi({
+        param: {
+          name: 'userId',
+          in: 'path',
+        },
+      }),
+    }),
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: z.object({
+            platformStaffRoleId: z.uuid(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Platform staff role assigned',
+      content: {
+        'application/json': {
+          schema: z.object({
+            userId: z.string(),
+            platformStaffRoleId: z.string(),
+          }),
+        },
+      },
+    },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: ConflictResponse,
+  },
+});
+
+export { PLATFORM_PERMISSION_REGISTRY };

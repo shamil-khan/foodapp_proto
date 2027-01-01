@@ -7,7 +7,7 @@ INSERT INTO
   )
 SELECT
   sr."id",
-  'pos:devices:pair',
+  'pos:terminal:pair',
   pg_temp.seed_actor ()::UUID,
   pg_temp.seed_actor ()::UUID
 FROM
@@ -91,7 +91,18 @@ WITH
     SELECT
       "id",
       (
-        100 + row_number() OVER (
+        coalesce(
+          (
+            SELECT
+              max(existing."staffCode"::INT)
+            FROM
+              "BrandStaff" existing
+            WHERE
+              existing."brandId" = "BrandStaff"."brandId"
+              AND existing."staffCode" ~ '^[0-9]+$'
+          ),
+          100
+        ) + row_number() OVER (
           PARTITION BY
             "brandId"
           ORDER BY
@@ -160,4 +171,17 @@ WHERE
     WHERE
       d."branchId" = b."id"
       AND d."deletedAt" IS NULL
+  );
+
+
+UPDATE "BrandStaff"
+SET
+  "pinHash" = 'scrypt$fappseedpin00001$dfc7e50e28a1bd159b440b7e91d222a793ca59314e4d6c0c1af3cb36cd45cd33b2e4c0ba348b4a137db9ac0f5c3db2f26730948f73078fd7f99a955af7c7537f',
+  "updatedAt" = CURRENT_TIMESTAMP,
+  "updatedBy" = pg_temp.seed_actor ()::UUID
+WHERE
+  "id" IN (
+    'c0000000-0000-4000-8000-000000000011'::UUID,
+    'c0000000-0000-4000-8000-000000000012'::UUID,
+    'c0000000-0000-4000-8000-000000000013'::UUID
   );

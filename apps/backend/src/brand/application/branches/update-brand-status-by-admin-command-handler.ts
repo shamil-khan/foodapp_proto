@@ -1,5 +1,4 @@
 import { BrandAggregate } from '@/brand/domain/brand-aggregate';
-import type { BrandLookupAdapter } from '@/brand/infrastructure/brand-lookup-adapter';
 import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
@@ -17,30 +16,27 @@ export class UpdateBrandStatusByAdminCommandHandler
 {
   private readonly rehydrator: AggregateRehydrator;
   private readonly committer: DomainEventCommitter;
-  private readonly lookup: BrandLookupAdapter;
   private readonly authz: AuthorizationPolicy;
   private readonly request: RequestContext;
 
   constructor(
     rehydrator: AggregateRehydrator,
     committer: DomainEventCommitter,
-    lookup: BrandLookupAdapter,
     authz: AuthorizationPolicy,
     request: RequestContext,
   ) {
     this.rehydrator = rehydrator;
     this.committer = committer;
-    this.lookup = lookup;
     this.authz = authz;
     this.request = request;
   }
 
   async execute(cmd: UpdateBrandStatusByAdminCommand): Promise<Result<void>> {
-    const permCheck = this.authz.assertPermission('platform:brands:manage');
+    const permCheck = this.authz.assertPermission('platform:brand:status-update');
     if (!permCheck.ok) return permCheck;
 
-    const baseline = await this.lookup.loadBrandBaseline(cmd.brandId);
-    const aggregate = await this.rehydrator.rehydrate(cmd.brandId, BrandAggregate.empty, baseline);
+    // Pure event-sourced rehydration from PgEventStore
+    const aggregate = await this.rehydrator.rehydrate(cmd.brandId, BrandAggregate.empty);
     if (!aggregate) {
       return err(new DomainError('BRAND_NOT_FOUND', 'Brand not found.', 404));
     }

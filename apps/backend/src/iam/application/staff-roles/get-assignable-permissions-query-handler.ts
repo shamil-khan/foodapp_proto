@@ -7,7 +7,7 @@ import {
 } from '@/core/domain/shared-types';
 import type { BrandDirectory } from '@/iam/application/contracts/brand-directory';
 import type { BrandEntitlements } from '@/iam/application/contracts/brand-entitlements';
-import type { RiskPolicyLookupEntry } from '@/iam/domain/device-pairing';
+import type { RiskPolicyLookupEntry } from '@/iam/domain/terminal-pairing';
 
 export interface AssignablePermissionsResponseDto {
   readonly permissions: readonly BrandPermission[];
@@ -51,6 +51,7 @@ export class GetAssignablePermissionsQueryHandler
       return {
         key: entry.key,
         group: entry.group,
+        moduleKey: entry.moduleKey,
         label: entry.label,
         description: entry.description,
         riskLevel: entry.riskLevel,

@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loginPosStaff } from '../helpers/api-client';
+import { loginPosStaff, registerBrandWithOtp } from '../helpers/api-client';
+import { SEED_IDS } from '../helpers/test-fixtures';
 import { createInProcessHttpClient } from '../helpers/test-harness';
 
 const client = createInProcessHttpClient();
@@ -21,16 +22,13 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
   beforeAll(async () => {
     if (!redisClient.isOpen) await redisClient.connect();
 
-    const regRes = await client.post<{
-      brandId: string;
-      branchId: string;
-    }>('/api/brands/register', {
+    const regRes = await registerBrandWithOtp(client, {
       brandName: `Fanout Grill ${uniqueSuffix}`,
       handle: brandHandle,
+      brandType: 'MULTI_BRANCH',
       countryCode: 'GB',
       currencyCode: 'GBP',
-      kitchenType: 'BRAND_BRANCH',
-      isMultiBranchEnterprise: true,
+      planId: SEED_IDS.GB_MULTI_STANDARD_PLAN,
       branchName: 'Central Kitchen',
       city: 'London',
       postcodeSector: 'E1',
@@ -61,7 +59,6 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
         brandId,
         name: 'West End Branch',
         city: 'London',
-        kitchenType: 'BRAND_BRANCH',
         postcodeSector: 'W1',
         streetAddress: '25 Oxford Street, London W1D 2DW',
         contactPersonName: 'Manager',
@@ -91,7 +88,7 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
     const defaultCategoryId = createBaseCat.body.categoryId;
 
     const baseItemRes = await client.post<{
-      menuItemId: string;
+      catalogItemId: string;
     }>(
       '/api/pos/catalog/items',
       {
@@ -106,7 +103,7 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
       },
     );
     expect(baseItemRes.status).toBe(201);
-    baseMenuItemId = baseItemRes.body.menuItemId;
+    baseMenuItemId = baseItemRes.body.catalogItemId;
   });
 
   afterAll(async () => {
@@ -144,7 +141,7 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
     expect(patchCat.status).toBe(200);
 
     const createBrandItem = await client.post<{
-      menuItemId: string;
+      catalogItemId: string;
     }>(
       '/api/pos/catalog/items',
       {
@@ -170,7 +167,7 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
       },
     );
     expect(createBrandItem.status).toBe(201);
-    const { menuItemId } = createBrandItem.body;
+    const { catalogItemId: menuItemId } = createBrandItem.body;
 
     const upsertMods = await client.put<{
       modifiers: Array<{
@@ -240,7 +237,7 @@ describe('catalog-crud-fanout — Category/Item/Modifier CRUD, Brand Snapshot Fa
             paymentMethod: 'CASH',
             items: [
               {
-                menuItemId: baseMenuItemId,
+                catalogItemId: baseMenuItemId,
                 quantity: 1,
                 modifierIds: [
                   foreignModId,

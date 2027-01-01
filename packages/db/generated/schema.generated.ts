@@ -1,5 +1,5 @@
 // AUTO-GENERATED FILE — DO NOT EDIT MANUALLY
-// Generated at: 2026-12-26T05:53:52.006Z
+// Generated at: 2027-01-01T01:08:21.285Z
 // Run `pnpm db:codegen` after applying new SQL migrations.
 
 export interface TableMeta<TCols extends Record<string, string>, TRow, TInsert = Partial<TRow>> {
@@ -123,10 +123,358 @@ export const AggregateMementoTable: TableMeta<
   },
 } as const;
 
-export interface BranchMenuOverrideRow {
+export interface BillingAddonPolicyRow {
+  id: string;
+  countryCode: string;
+  currencyCode: string;
+  moduleKey: string;
+  name: string;
+  description: string | null;
+  monthlyFee: string;
+  perOrderFee: string;
+  isActive: boolean;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface BillingAddonPolicyInsert {
+  id?: string;
+  countryCode: string;
+  currencyCode: string;
+  moduleKey: string;
+  name: string;
+  description?: string | null;
+  monthlyFee: string;
+  perOrderFee?: string;
+  isActive?: boolean;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const BillingAddonPolicyTable: TableMeta<
+  {
+    id: '"id"';
+    countryCode: '"countryCode"';
+    currencyCode: '"currencyCode"';
+    moduleKey: '"moduleKey"';
+    name: '"name"';
+    description: '"description"';
+    monthlyFee: '"monthlyFee"';
+    perOrderFee: '"perOrderFee"';
+    isActive: '"isActive"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  BillingAddonPolicyRow,
+  BillingAddonPolicyInsert
+> = {
+  table: '"BillingAddonPolicy"',
+  cols: {
+    id: '"id"',
+    countryCode: '"countryCode"',
+    currencyCode: '"currencyCode"',
+    moduleKey: '"moduleKey"',
+    name: '"name"',
+    description: '"description"',
+    monthlyFee: '"monthlyFee"',
+    perOrderFee: '"perOrderFee"',
+    isActive: '"isActive"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface BillingComplianceAuditLogRow {
+  id: string;
+  brandId: string;
+  subscriptionId: string | null;
+  agreementId: string | null;
+  riskHoldId: string | null;
+  eventType: string;
+  agreementVersion: string | null;
+  agreementSha256: string | null;
+  noticeDaysApplied: number | null;
+  noticeEffectiveAt: Date | null;
+  actorId: string;
+  actorSource: string;
+  actorIp: string | null;
+  actorUserAgent: string | null;
+  reason: string;
+  createdAt: Date;
+}
+
+export interface BillingComplianceAuditLogInsert {
+  id?: string;
+  brandId: string;
+  subscriptionId?: string | null;
+  agreementId?: string | null;
+  riskHoldId?: string | null;
+  eventType: string;
+  agreementVersion?: string | null;
+  agreementSha256?: string | null;
+  noticeDaysApplied?: number | null;
+  noticeEffectiveAt?: Date | null;
+  actorId: string;
+  actorSource: string;
+  actorIp?: string | null;
+  actorUserAgent?: string | null;
+  reason: string;
+  createdAt?: Date;
+}
+
+export const BillingComplianceAuditLogTable: TableMeta<
+  {
+    id: '"id"';
+    brandId: '"brandId"';
+    subscriptionId: '"subscriptionId"';
+    agreementId: '"agreementId"';
+    riskHoldId: '"riskHoldId"';
+    eventType: '"eventType"';
+    agreementVersion: '"agreementVersion"';
+    agreementSha256: '"agreementSha256"';
+    noticeDaysApplied: '"noticeDaysApplied"';
+    noticeEffectiveAt: '"noticeEffectiveAt"';
+    actorId: '"actorId"';
+    actorSource: '"actorSource"';
+    actorIp: '"actorIp"';
+    actorUserAgent: '"actorUserAgent"';
+    reason: '"reason"';
+    createdAt: '"createdAt"';
+  },
+  BillingComplianceAuditLogRow,
+  BillingComplianceAuditLogInsert
+> = {
+  table: '"BillingComplianceAuditLog"',
+  cols: {
+    id: '"id"',
+    brandId: '"brandId"',
+    subscriptionId: '"subscriptionId"',
+    agreementId: '"agreementId"',
+    riskHoldId: '"riskHoldId"',
+    eventType: '"eventType"',
+    agreementVersion: '"agreementVersion"',
+    agreementSha256: '"agreementSha256"',
+    noticeDaysApplied: '"noticeDaysApplied"',
+    noticeEffectiveAt: '"noticeEffectiveAt"',
+    actorId: '"actorId"',
+    actorSource: '"actorSource"',
+    actorIp: '"actorIp"',
+    actorUserAgent: '"actorUserAgent"',
+    reason: '"reason"',
+    createdAt: '"createdAt"',
+  },
+} as const;
+
+export interface BillingDiscountPolicyRow {
+  id: string;
+  countryCode: string;
+  currencyCode: string;
+  name: string;
+  halfYearlyDiscountPercent: string;
+  yearlyDiscountPercent: string;
+  launchPromoPercent: string;
+  launchPromoMonths: number;
+  referralBonusPercent: string;
+  isActive: boolean;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface BillingDiscountPolicyInsert {
+  id?: string;
+  countryCode: string;
+  currencyCode: string;
+  name: string;
+  halfYearlyDiscountPercent: string;
+  yearlyDiscountPercent: string;
+  launchPromoPercent: string;
+  launchPromoMonths: number;
+  referralBonusPercent?: string;
+  isActive?: boolean;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const BillingDiscountPolicyTable: TableMeta<
+  {
+    id: '"id"';
+    countryCode: '"countryCode"';
+    currencyCode: '"currencyCode"';
+    name: '"name"';
+    halfYearlyDiscountPercent: '"halfYearlyDiscountPercent"';
+    yearlyDiscountPercent: '"yearlyDiscountPercent"';
+    launchPromoPercent: '"launchPromoPercent"';
+    launchPromoMonths: '"launchPromoMonths"';
+    referralBonusPercent: '"referralBonusPercent"';
+    isActive: '"isActive"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  BillingDiscountPolicyRow,
+  BillingDiscountPolicyInsert
+> = {
+  table: '"BillingDiscountPolicy"',
+  cols: {
+    id: '"id"',
+    countryCode: '"countryCode"',
+    currencyCode: '"currencyCode"',
+    name: '"name"',
+    halfYearlyDiscountPercent: '"halfYearlyDiscountPercent"',
+    yearlyDiscountPercent: '"yearlyDiscountPercent"',
+    launchPromoPercent: '"launchPromoPercent"',
+    launchPromoMonths: '"launchPromoMonths"',
+    referralBonusPercent: '"referralBonusPercent"',
+    isActive: '"isActive"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface BillingPlanPolicyRow {
+  id: string;
+  countryCode: string;
+  currencyCode: string;
+  brandType: string;
+  planCode: string;
+  name: string;
+  description: string | null;
+  pricingModel: string;
+  monthlyBaseFee: string;
+  commissionRatePercent: string;
+  freeTurnoverShieldAmount: string;
+  includedModuleKeys: string;
+  isActive: boolean;
+  sortOrder: number;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface BillingPlanPolicyInsert {
+  id?: string;
+  countryCode: string;
+  currencyCode: string;
+  brandType: string;
+  planCode: string;
+  name: string;
+  description?: string | null;
+  pricingModel: string;
+  monthlyBaseFee: string;
+  commissionRatePercent: string;
+  freeTurnoverShieldAmount: string;
+  includedModuleKeys: string;
+  isActive?: boolean;
+  sortOrder?: number;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const BillingPlanPolicyTable: TableMeta<
+  {
+    id: '"id"';
+    countryCode: '"countryCode"';
+    currencyCode: '"currencyCode"';
+    brandType: '"brandType"';
+    planCode: '"planCode"';
+    name: '"name"';
+    description: '"description"';
+    pricingModel: '"pricingModel"';
+    monthlyBaseFee: '"monthlyBaseFee"';
+    commissionRatePercent: '"commissionRatePercent"';
+    freeTurnoverShieldAmount: '"freeTurnoverShieldAmount"';
+    includedModuleKeys: '"includedModuleKeys"';
+    isActive: '"isActive"';
+    sortOrder: '"sortOrder"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  BillingPlanPolicyRow,
+  BillingPlanPolicyInsert
+> = {
+  table: '"BillingPlanPolicy"',
+  cols: {
+    id: '"id"',
+    countryCode: '"countryCode"',
+    currencyCode: '"currencyCode"',
+    brandType: '"brandType"',
+    planCode: '"planCode"',
+    name: '"name"',
+    description: '"description"',
+    pricingModel: '"pricingModel"',
+    monthlyBaseFee: '"monthlyBaseFee"',
+    commissionRatePercent: '"commissionRatePercent"',
+    freeTurnoverShieldAmount: '"freeTurnoverShieldAmount"',
+    includedModuleKeys: '"includedModuleKeys"',
+    isActive: '"isActive"',
+    sortOrder: '"sortOrder"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface BranchCatalogOverrideRow {
   id: string;
   branchId: string;
-  menuItemId: string;
+  catalogItemId: string;
   isIncluded: boolean;
   isAvailable: boolean;
   priceOverride: string | null;
@@ -144,10 +492,10 @@ export interface BranchMenuOverrideRow {
   deletedBy: string | null;
 }
 
-export interface BranchMenuOverrideInsert {
+export interface BranchCatalogOverrideInsert {
   id?: string;
   branchId: string;
-  menuItemId: string;
+  catalogItemId: string;
   isIncluded?: boolean;
   isAvailable?: boolean;
   priceOverride?: string | null;
@@ -165,11 +513,11 @@ export interface BranchMenuOverrideInsert {
   deletedBy?: string | null;
 }
 
-export const BranchMenuOverrideTable: TableMeta<
+export const BranchCatalogOverrideTable: TableMeta<
   {
     id: '"id"';
     branchId: '"branchId"';
-    menuItemId: '"menuItemId"';
+    catalogItemId: '"catalogItemId"';
     isIncluded: '"isIncluded"';
     isAvailable: '"isAvailable"';
     priceOverride: '"priceOverride"';
@@ -186,14 +534,14 @@ export const BranchMenuOverrideTable: TableMeta<
     deletedAt: '"deletedAt"';
     deletedBy: '"deletedBy"';
   },
-  BranchMenuOverrideRow,
-  BranchMenuOverrideInsert
+  BranchCatalogOverrideRow,
+  BranchCatalogOverrideInsert
 > = {
-  table: '"BranchMenuOverride"',
+  table: '"BranchCatalogOverride"',
   cols: {
     id: '"id"',
     branchId: '"branchId"',
-    menuItemId: '"menuItemId"',
+    catalogItemId: '"catalogItemId"',
     isIncluded: '"isIncluded"',
     isAvailable: '"isAvailable"',
     priceOverride: '"priceOverride"',
@@ -221,7 +569,6 @@ export interface BrandRow {
   defaultPrepTimeMinutes: number;
   payoutFrequency: string;
   isActiveOverride: boolean;
-  platformFeeRate: string;
   createdAt: Date;
   updatedAt: Date;
   rowVersion: number;
@@ -234,6 +581,24 @@ export interface BrandRow {
   description: string | null;
   countryCode: string;
   currencyCode: string;
+  brandType: string;
+  legalEntityName: string | null;
+  companyRegistrationNumber: string | null;
+  enableCustomerDiscounts: boolean;
+  isVatRegistered: boolean;
+  billingEmail: string;
+  referralPartnerCode: string | null;
+  selectedGatewayCode: string;
+  payoutAccountId: string | null;
+  termsAcceptedVersion: string;
+  termsAcceptedAt: Date;
+  acceptedIp: string;
+  acceptedUserAgent: string | null;
+  isPayoutHeld: boolean;
+  activeRiskHoldCount: number;
+  recoveryPublicKey: string;
+  recoveryPrivateKeyEncrypted: string;
+  recoveryKeyVersion: number;
 }
 
 export interface BrandInsert {
@@ -245,7 +610,6 @@ export interface BrandInsert {
   defaultPrepTimeMinutes?: number;
   payoutFrequency?: string;
   isActiveOverride?: boolean;
-  platformFeeRate?: string;
   createdAt?: Date;
   updatedAt?: Date;
   rowVersion?: number;
@@ -258,6 +622,24 @@ export interface BrandInsert {
   description?: string | null;
   countryCode: string;
   currencyCode: string;
+  brandType: string;
+  legalEntityName?: string | null;
+  companyRegistrationNumber?: string | null;
+  enableCustomerDiscounts?: boolean;
+  isVatRegistered?: boolean;
+  billingEmail: string;
+  referralPartnerCode?: string | null;
+  selectedGatewayCode: string;
+  payoutAccountId?: string | null;
+  termsAcceptedVersion: string;
+  termsAcceptedAt: Date;
+  acceptedIp: string;
+  acceptedUserAgent?: string | null;
+  isPayoutHeld?: boolean;
+  activeRiskHoldCount?: number;
+  recoveryPublicKey: string;
+  recoveryPrivateKeyEncrypted: string;
+  recoveryKeyVersion?: number;
 }
 
 export const BrandTable: TableMeta<
@@ -270,7 +652,6 @@ export const BrandTable: TableMeta<
     defaultPrepTimeMinutes: '"defaultPrepTimeMinutes"';
     payoutFrequency: '"payoutFrequency"';
     isActiveOverride: '"isActiveOverride"';
-    platformFeeRate: '"platformFeeRate"';
     createdAt: '"createdAt"';
     updatedAt: '"updatedAt"';
     rowVersion: '"rowVersion"';
@@ -283,6 +664,24 @@ export const BrandTable: TableMeta<
     description: '"description"';
     countryCode: '"countryCode"';
     currencyCode: '"currencyCode"';
+    brandType: '"brandType"';
+    legalEntityName: '"legalEntityName"';
+    companyRegistrationNumber: '"companyRegistrationNumber"';
+    enableCustomerDiscounts: '"enableCustomerDiscounts"';
+    isVatRegistered: '"isVatRegistered"';
+    billingEmail: '"billingEmail"';
+    referralPartnerCode: '"referralPartnerCode"';
+    selectedGatewayCode: '"selectedGatewayCode"';
+    payoutAccountId: '"payoutAccountId"';
+    termsAcceptedVersion: '"termsAcceptedVersion"';
+    termsAcceptedAt: '"termsAcceptedAt"';
+    acceptedIp: '"acceptedIp"';
+    acceptedUserAgent: '"acceptedUserAgent"';
+    isPayoutHeld: '"isPayoutHeld"';
+    activeRiskHoldCount: '"activeRiskHoldCount"';
+    recoveryPublicKey: '"recoveryPublicKey"';
+    recoveryPrivateKeyEncrypted: '"recoveryPrivateKeyEncrypted"';
+    recoveryKeyVersion: '"recoveryKeyVersion"';
   },
   BrandRow,
   BrandInsert
@@ -297,7 +696,6 @@ export const BrandTable: TableMeta<
     defaultPrepTimeMinutes: '"defaultPrepTimeMinutes"',
     payoutFrequency: '"payoutFrequency"',
     isActiveOverride: '"isActiveOverride"',
-    platformFeeRate: '"platformFeeRate"',
     createdAt: '"createdAt"',
     updatedAt: '"updatedAt"',
     rowVersion: '"rowVersion"',
@@ -310,6 +708,24 @@ export const BrandTable: TableMeta<
     description: '"description"',
     countryCode: '"countryCode"',
     currencyCode: '"currencyCode"',
+    brandType: '"brandType"',
+    legalEntityName: '"legalEntityName"',
+    companyRegistrationNumber: '"companyRegistrationNumber"',
+    enableCustomerDiscounts: '"enableCustomerDiscounts"',
+    isVatRegistered: '"isVatRegistered"',
+    billingEmail: '"billingEmail"',
+    referralPartnerCode: '"referralPartnerCode"',
+    selectedGatewayCode: '"selectedGatewayCode"',
+    payoutAccountId: '"payoutAccountId"',
+    termsAcceptedVersion: '"termsAcceptedVersion"',
+    termsAcceptedAt: '"termsAcceptedAt"',
+    acceptedIp: '"acceptedIp"',
+    acceptedUserAgent: '"acceptedUserAgent"',
+    isPayoutHeld: '"isPayoutHeld"',
+    activeRiskHoldCount: '"activeRiskHoldCount"',
+    recoveryPublicKey: '"recoveryPublicKey"',
+    recoveryPrivateKeyEncrypted: '"recoveryPrivateKeyEncrypted"',
+    recoveryKeyVersion: '"recoveryKeyVersion"',
   },
 } as const;
 
@@ -320,7 +736,6 @@ export interface BrandBranchRow {
   branchKey: string;
   city: string;
   cityKey: string;
-  kitchenType: string;
   postcodeSector: string;
   streetAddress: string;
   areaLocality: string | null;
@@ -339,7 +754,7 @@ export interface BrandBranchRow {
   homePickupPrivacyMode: string;
   dropPointConfig: Record<string, unknown> | null;
   approvedTakeawayUserIds: Record<string, unknown>;
-  menuSelectionMode: string;
+  catalogSelectionMode: string;
   averagePrepTimeMinutes: number;
   isActive: boolean;
   rowVersion: number;
@@ -357,6 +772,7 @@ export interface BrandBranchRow {
   county: string | null;
   servesOnline: boolean;
   allowedCidrs: string | null;
+  brandType: string;
 }
 
 export interface BrandBranchInsert {
@@ -366,7 +782,6 @@ export interface BrandBranchInsert {
   branchKey: string;
   city: string;
   cityKey: string;
-  kitchenType?: string;
   postcodeSector?: string;
   streetAddress: string;
   areaLocality?: string | null;
@@ -385,7 +800,7 @@ export interface BrandBranchInsert {
   homePickupPrivacyMode?: string;
   dropPointConfig?: Record<string, unknown> | null;
   approvedTakeawayUserIds?: Record<string, unknown>;
-  menuSelectionMode?: string;
+  catalogSelectionMode?: string;
   averagePrepTimeMinutes?: number;
   isActive?: boolean;
   rowVersion?: number;
@@ -403,6 +818,7 @@ export interface BrandBranchInsert {
   county?: string | null;
   servesOnline?: boolean;
   allowedCidrs?: string | null;
+  brandType: string;
 }
 
 export const BrandBranchTable: TableMeta<
@@ -413,7 +829,6 @@ export const BrandBranchTable: TableMeta<
     branchKey: '"branchKey"';
     city: '"city"';
     cityKey: '"cityKey"';
-    kitchenType: '"kitchenType"';
     postcodeSector: '"postcodeSector"';
     streetAddress: '"streetAddress"';
     areaLocality: '"areaLocality"';
@@ -432,7 +847,7 @@ export const BrandBranchTable: TableMeta<
     homePickupPrivacyMode: '"homePickupPrivacyMode"';
     dropPointConfig: '"dropPointConfig"';
     approvedTakeawayUserIds: '"approvedTakeawayUserIds"';
-    menuSelectionMode: '"menuSelectionMode"';
+    catalogSelectionMode: '"catalogSelectionMode"';
     averagePrepTimeMinutes: '"averagePrepTimeMinutes"';
     isActive: '"isActive"';
     rowVersion: '"rowVersion"';
@@ -450,6 +865,7 @@ export const BrandBranchTable: TableMeta<
     county: '"county"';
     servesOnline: '"servesOnline"';
     allowedCidrs: '"allowedCidrs"';
+    brandType: '"brandType"';
   },
   BrandBranchRow,
   BrandBranchInsert
@@ -462,7 +878,6 @@ export const BrandBranchTable: TableMeta<
     branchKey: '"branchKey"',
     city: '"city"',
     cityKey: '"cityKey"',
-    kitchenType: '"kitchenType"',
     postcodeSector: '"postcodeSector"',
     streetAddress: '"streetAddress"',
     areaLocality: '"areaLocality"',
@@ -481,7 +896,7 @@ export const BrandBranchTable: TableMeta<
     homePickupPrivacyMode: '"homePickupPrivacyMode"',
     dropPointConfig: '"dropPointConfig"',
     approvedTakeawayUserIds: '"approvedTakeawayUserIds"',
-    menuSelectionMode: '"menuSelectionMode"',
+    catalogSelectionMode: '"catalogSelectionMode"',
     averagePrepTimeMinutes: '"averagePrepTimeMinutes"',
     isActive: '"isActive"',
     rowVersion: '"rowVersion"',
@@ -499,6 +914,84 @@ export const BrandBranchTable: TableMeta<
     county: '"county"',
     servesOnline: '"servesOnline"',
     allowedCidrs: '"allowedCidrs"',
+    brandType: '"brandType"',
+  },
+} as const;
+
+export interface BrandDiscountPresetRow {
+  id: string;
+  brandId: string;
+  branchId: string | null;
+  label: string;
+  discountType: string;
+  discountValue: string;
+  isActive: boolean;
+  sortOrder: number;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface BrandDiscountPresetInsert {
+  id?: string;
+  brandId: string;
+  branchId?: string | null;
+  label: string;
+  discountType: string;
+  discountValue: string;
+  isActive?: boolean;
+  sortOrder?: number;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const BrandDiscountPresetTable: TableMeta<
+  {
+    id: '"id"';
+    brandId: '"brandId"';
+    branchId: '"branchId"';
+    label: '"label"';
+    discountType: '"discountType"';
+    discountValue: '"discountValue"';
+    isActive: '"isActive"';
+    sortOrder: '"sortOrder"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  BrandDiscountPresetRow,
+  BrandDiscountPresetInsert
+> = {
+  table: '"BrandDiscountPreset"',
+  cols: {
+    id: '"id"',
+    brandId: '"brandId"',
+    branchId: '"branchId"',
+    label: '"label"',
+    discountType: '"discountType"',
+    discountValue: '"discountValue"',
+    isActive: '"isActive"',
+    sortOrder: '"sortOrder"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
   },
 } as const;
 
@@ -572,6 +1065,248 @@ export const BrandLayoutTable: TableMeta<
     deletedAt: '"deletedAt"',
     deletedBy: '"deletedBy"',
     galleryImages: '"galleryImages"',
+  },
+} as const;
+
+export interface BrandPaymentCardRow {
+  id: string;
+  brandId: string;
+  gatewayCode: string;
+  gatewayCustomerId: string;
+  paymentMethodToken: string;
+  cardFingerprint: string | null;
+  cardBrand: string;
+  last4: string;
+  expiryMonth: number;
+  expiryYear: number;
+  holderName: string;
+  billingPostcode: string | null;
+  billingCountryCode: string;
+  isPrimary: boolean;
+  status: string;
+  lastChargedAt: Date | null;
+  lastFailureCode: string | null;
+  consecutiveFailures: number;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface BrandPaymentCardInsert {
+  id?: string;
+  brandId: string;
+  gatewayCode: string;
+  gatewayCustomerId: string;
+  paymentMethodToken: string;
+  cardFingerprint?: string | null;
+  cardBrand: string;
+  last4: string;
+  expiryMonth: number;
+  expiryYear: number;
+  holderName: string;
+  billingPostcode?: string | null;
+  billingCountryCode: string;
+  isPrimary?: boolean;
+  status?: string;
+  lastChargedAt?: Date | null;
+  lastFailureCode?: string | null;
+  consecutiveFailures?: number;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const BrandPaymentCardTable: TableMeta<
+  {
+    id: '"id"';
+    brandId: '"brandId"';
+    gatewayCode: '"gatewayCode"';
+    gatewayCustomerId: '"gatewayCustomerId"';
+    paymentMethodToken: '"paymentMethodToken"';
+    cardFingerprint: '"cardFingerprint"';
+    cardBrand: '"cardBrand"';
+    last4: '"last4"';
+    expiryMonth: '"expiryMonth"';
+    expiryYear: '"expiryYear"';
+    holderName: '"holderName"';
+    billingPostcode: '"billingPostcode"';
+    billingCountryCode: '"billingCountryCode"';
+    isPrimary: '"isPrimary"';
+    status: '"status"';
+    lastChargedAt: '"lastChargedAt"';
+    lastFailureCode: '"lastFailureCode"';
+    consecutiveFailures: '"consecutiveFailures"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  BrandPaymentCardRow,
+  BrandPaymentCardInsert
+> = {
+  table: '"BrandPaymentCard"',
+  cols: {
+    id: '"id"',
+    brandId: '"brandId"',
+    gatewayCode: '"gatewayCode"',
+    gatewayCustomerId: '"gatewayCustomerId"',
+    paymentMethodToken: '"paymentMethodToken"',
+    cardFingerprint: '"cardFingerprint"',
+    cardBrand: '"cardBrand"',
+    last4: '"last4"',
+    expiryMonth: '"expiryMonth"',
+    expiryYear: '"expiryYear"',
+    holderName: '"holderName"',
+    billingPostcode: '"billingPostcode"',
+    billingCountryCode: '"billingCountryCode"',
+    isPrimary: '"isPrimary"',
+    status: '"status"',
+    lastChargedAt: '"lastChargedAt"',
+    lastFailureCode: '"lastFailureCode"',
+    consecutiveFailures: '"consecutiveFailures"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface BrandRiskHoldRow {
+  id: string;
+  brandId: string;
+  caseReference: string;
+  caseCategory: string;
+  severity: string;
+  holdScope: string;
+  status: string;
+  title: string;
+  merchantVisibleReason: string;
+  internalInvestigationNotes: string | null;
+  heldAmountAtStart: string;
+  currencyCode: string;
+  holdStartedAt: Date;
+  holdExpiresAt: Date;
+  nextReviewAt: Date | null;
+  placedByUserId: string;
+  assignedComplianceUserId: string | null;
+  resolvedAt: Date | null;
+  resolvedByUserId: string | null;
+  resolutionOutcome: string | null;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface BrandRiskHoldInsert {
+  id?: string;
+  brandId: string;
+  caseReference: string;
+  caseCategory: string;
+  severity: string;
+  holdScope: string;
+  status?: string;
+  title: string;
+  merchantVisibleReason: string;
+  internalInvestigationNotes?: string | null;
+  heldAmountAtStart?: string;
+  currencyCode: string;
+  holdStartedAt: Date;
+  holdExpiresAt: Date;
+  nextReviewAt?: Date | null;
+  placedByUserId: string;
+  assignedComplianceUserId?: string | null;
+  resolvedAt?: Date | null;
+  resolvedByUserId?: string | null;
+  resolutionOutcome?: string | null;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const BrandRiskHoldTable: TableMeta<
+  {
+    id: '"id"';
+    brandId: '"brandId"';
+    caseReference: '"caseReference"';
+    caseCategory: '"caseCategory"';
+    severity: '"severity"';
+    holdScope: '"holdScope"';
+    status: '"status"';
+    title: '"title"';
+    merchantVisibleReason: '"merchantVisibleReason"';
+    internalInvestigationNotes: '"internalInvestigationNotes"';
+    heldAmountAtStart: '"heldAmountAtStart"';
+    currencyCode: '"currencyCode"';
+    holdStartedAt: '"holdStartedAt"';
+    holdExpiresAt: '"holdExpiresAt"';
+    nextReviewAt: '"nextReviewAt"';
+    placedByUserId: '"placedByUserId"';
+    assignedComplianceUserId: '"assignedComplianceUserId"';
+    resolvedAt: '"resolvedAt"';
+    resolvedByUserId: '"resolvedByUserId"';
+    resolutionOutcome: '"resolutionOutcome"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  BrandRiskHoldRow,
+  BrandRiskHoldInsert
+> = {
+  table: '"BrandRiskHold"',
+  cols: {
+    id: '"id"',
+    brandId: '"brandId"',
+    caseReference: '"caseReference"',
+    caseCategory: '"caseCategory"',
+    severity: '"severity"',
+    holdScope: '"holdScope"',
+    status: '"status"',
+    title: '"title"',
+    merchantVisibleReason: '"merchantVisibleReason"',
+    internalInvestigationNotes: '"internalInvestigationNotes"',
+    heldAmountAtStart: '"heldAmountAtStart"',
+    currencyCode: '"currencyCode"',
+    holdStartedAt: '"holdStartedAt"',
+    holdExpiresAt: '"holdExpiresAt"',
+    nextReviewAt: '"nextReviewAt"',
+    placedByUserId: '"placedByUserId"',
+    assignedComplianceUserId: '"assignedComplianceUserId"',
+    resolvedAt: '"resolvedAt"',
+    resolvedByUserId: '"resolvedByUserId"',
+    resolutionOutcome: '"resolutionOutcome"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
   },
 } as const;
 
@@ -744,6 +1479,184 @@ export const BrandStaffTable: TableMeta<
   },
 } as const;
 
+export interface BrandSubscriptionRow {
+  id: string;
+  brandId: string;
+  planId: string;
+  planCode: string;
+  countryCode: string;
+  currencyCode: string;
+  brandType: string;
+  billingCycle: string;
+  lockedMonthlyBaseFee: string;
+  lockedCommissionRatePercent: string;
+  lockedFreeTurnoverShieldAmount: string;
+  settledTurnoverUsed: string;
+  lockedDiscountPercent: string;
+  promoEndsAt: Date | null;
+  commitmentEndsAt: Date;
+  subscriptionStatus: string;
+  noticeEffectiveAt: Date | null;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface BrandSubscriptionInsert {
+  id?: string;
+  brandId: string;
+  planId: string;
+  planCode: string;
+  countryCode: string;
+  currencyCode: string;
+  brandType: string;
+  billingCycle: string;
+  lockedMonthlyBaseFee: string;
+  lockedCommissionRatePercent: string;
+  lockedFreeTurnoverShieldAmount: string;
+  settledTurnoverUsed?: string;
+  lockedDiscountPercent?: string;
+  promoEndsAt?: Date | null;
+  commitmentEndsAt: Date;
+  subscriptionStatus?: string;
+  noticeEffectiveAt?: Date | null;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const BrandSubscriptionTable: TableMeta<
+  {
+    id: '"id"';
+    brandId: '"brandId"';
+    planId: '"planId"';
+    planCode: '"planCode"';
+    countryCode: '"countryCode"';
+    currencyCode: '"currencyCode"';
+    brandType: '"brandType"';
+    billingCycle: '"billingCycle"';
+    lockedMonthlyBaseFee: '"lockedMonthlyBaseFee"';
+    lockedCommissionRatePercent: '"lockedCommissionRatePercent"';
+    lockedFreeTurnoverShieldAmount: '"lockedFreeTurnoverShieldAmount"';
+    settledTurnoverUsed: '"settledTurnoverUsed"';
+    lockedDiscountPercent: '"lockedDiscountPercent"';
+    promoEndsAt: '"promoEndsAt"';
+    commitmentEndsAt: '"commitmentEndsAt"';
+    subscriptionStatus: '"subscriptionStatus"';
+    noticeEffectiveAt: '"noticeEffectiveAt"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  BrandSubscriptionRow,
+  BrandSubscriptionInsert
+> = {
+  table: '"BrandSubscription"',
+  cols: {
+    id: '"id"',
+    brandId: '"brandId"',
+    planId: '"planId"',
+    planCode: '"planCode"',
+    countryCode: '"countryCode"',
+    currencyCode: '"currencyCode"',
+    brandType: '"brandType"',
+    billingCycle: '"billingCycle"',
+    lockedMonthlyBaseFee: '"lockedMonthlyBaseFee"',
+    lockedCommissionRatePercent: '"lockedCommissionRatePercent"',
+    lockedFreeTurnoverShieldAmount: '"lockedFreeTurnoverShieldAmount"',
+    settledTurnoverUsed: '"settledTurnoverUsed"',
+    lockedDiscountPercent: '"lockedDiscountPercent"',
+    promoEndsAt: '"promoEndsAt"',
+    commitmentEndsAt: '"commitmentEndsAt"',
+    subscriptionStatus: '"subscriptionStatus"',
+    noticeEffectiveAt: '"noticeEffectiveAt"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface BrandSubscriptionAddonRow {
+  id: string;
+  subscriptionId: string;
+  moduleKey: string;
+  lockedMonthlyFee: string;
+  lockedPerOrderFee: string;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface BrandSubscriptionAddonInsert {
+  id?: string;
+  subscriptionId: string;
+  moduleKey: string;
+  lockedMonthlyFee: string;
+  lockedPerOrderFee?: string;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const BrandSubscriptionAddonTable: TableMeta<
+  {
+    id: '"id"';
+    subscriptionId: '"subscriptionId"';
+    moduleKey: '"moduleKey"';
+    lockedMonthlyFee: '"lockedMonthlyFee"';
+    lockedPerOrderFee: '"lockedPerOrderFee"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  BrandSubscriptionAddonRow,
+  BrandSubscriptionAddonInsert
+> = {
+  table: '"BrandSubscriptionAddon"',
+  cols: {
+    id: '"id"',
+    subscriptionId: '"subscriptionId"',
+    moduleKey: '"moduleKey"',
+    lockedMonthlyFee: '"lockedMonthlyFee"',
+    lockedPerOrderFee: '"lockedPerOrderFee"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
 export interface CatalogBranchProjectionRow {
   id: string;
   branchId: string;
@@ -751,7 +1664,7 @@ export interface CatalogBranchProjectionRow {
   brandName: string;
   branchName: string;
   postcodeSector: string;
-  menuSelectionMode: string;
+  catalogSelectionMode: string;
   rowVersion: number;
   createdAt: Date;
   createdBy: string | null;
@@ -770,7 +1683,7 @@ export interface CatalogBranchProjectionInsert {
   brandName: string;
   branchName: string;
   postcodeSector?: string;
-  menuSelectionMode?: string;
+  catalogSelectionMode?: string;
   rowVersion?: number;
   createdAt?: Date;
   createdBy?: string | null;
@@ -790,7 +1703,7 @@ export const CatalogBranchProjectionTable: TableMeta<
     brandName: '"brandName"';
     branchName: '"branchName"';
     postcodeSector: '"postcodeSector"';
-    menuSelectionMode: '"menuSelectionMode"';
+    catalogSelectionMode: '"catalogSelectionMode"';
     rowVersion: '"rowVersion"';
     createdAt: '"createdAt"';
     createdBy: '"createdBy"';
@@ -812,7 +1725,7 @@ export const CatalogBranchProjectionTable: TableMeta<
     brandName: '"brandName"',
     branchName: '"branchName"',
     postcodeSector: '"postcodeSector"',
-    menuSelectionMode: '"menuSelectionMode"',
+    catalogSelectionMode: '"catalogSelectionMode"',
     rowVersion: '"rowVersion"',
     createdAt: '"createdAt"',
     createdBy: '"createdBy"',
@@ -822,6 +1735,160 @@ export const CatalogBranchProjectionTable: TableMeta<
     deletedBy: '"deletedBy"',
     countryCode: '"countryCode"',
     currencyCode: '"currencyCode"',
+  },
+} as const;
+
+export interface CatalogItemRow {
+  id: string;
+  categoryId: string;
+  name: string;
+  description: string | null;
+  basePrice: string;
+  vatRate: string;
+  allergenFlags: string[] | null;
+  kdsTarget: string;
+  imageUrl: string | null;
+  isActive: boolean;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+  branchId: string | null;
+  ingredientTags: string[];
+}
+
+export interface CatalogItemInsert {
+  id?: string;
+  categoryId: string;
+  name: string;
+  description?: string | null;
+  basePrice?: string;
+  vatRate?: string;
+  allergenFlags?: string[] | null;
+  kdsTarget?: string;
+  imageUrl?: string | null;
+  isActive?: boolean;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+  branchId?: string | null;
+  ingredientTags?: string[];
+}
+
+export const CatalogItemTable: TableMeta<
+  {
+    id: '"id"';
+    categoryId: '"categoryId"';
+    name: '"name"';
+    description: '"description"';
+    basePrice: '"basePrice"';
+    vatRate: '"vatRate"';
+    allergenFlags: '"allergenFlags"';
+    kdsTarget: '"kdsTarget"';
+    imageUrl: '"imageUrl"';
+    isActive: '"isActive"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+    branchId: '"branchId"';
+    ingredientTags: '"ingredientTags"';
+  },
+  CatalogItemRow,
+  CatalogItemInsert
+> = {
+  table: '"CatalogItem"',
+  cols: {
+    id: '"id"',
+    categoryId: '"categoryId"',
+    name: '"name"',
+    description: '"description"',
+    basePrice: '"basePrice"',
+    vatRate: '"vatRate"',
+    allergenFlags: '"allergenFlags"',
+    kdsTarget: '"kdsTarget"',
+    imageUrl: '"imageUrl"',
+    isActive: '"isActive"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+    branchId: '"branchId"',
+    ingredientTags: '"ingredientTags"',
+  },
+} as const;
+
+export interface CatalogSnapshotRow {
+  id: string;
+  versionHash: string;
+  serializedMenu: Record<string, unknown>;
+  updatedAt: Date;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+  branchId: string;
+}
+
+export interface CatalogSnapshotInsert {
+  id?: string;
+  versionHash: string;
+  serializedMenu: Record<string, unknown>;
+  updatedAt?: Date;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+  branchId: string;
+}
+
+export const CatalogSnapshotTable: TableMeta<
+  {
+    id: '"id"';
+    versionHash: '"versionHash"';
+    serializedMenu: '"serializedMenu"';
+    updatedAt: '"updatedAt"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+    branchId: '"branchId"';
+  },
+  CatalogSnapshotRow,
+  CatalogSnapshotInsert
+> = {
+  table: '"CatalogSnapshot"',
+  cols: {
+    id: '"id"',
+    versionHash: '"versionHash"',
+    serializedMenu: '"serializedMenu"',
+    updatedAt: '"updatedAt"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+    branchId: '"branchId"',
   },
 } as const;
 
@@ -1508,7 +2575,7 @@ export const FinancialLedgerTable: TableMeta<
 
 export interface ItemModifierRow {
   id: string;
-  menuItemId: string;
+  catalogItemId: string;
   name: string;
   extraPrice: string;
   rowVersion: number;
@@ -1522,7 +2589,7 @@ export interface ItemModifierRow {
 
 export interface ItemModifierInsert {
   id?: string;
-  menuItemId: string;
+  catalogItemId: string;
   name: string;
   extraPrice?: string;
   rowVersion?: number;
@@ -1537,7 +2604,7 @@ export interface ItemModifierInsert {
 export const ItemModifierTable: TableMeta<
   {
     id: '"id"';
-    menuItemId: '"menuItemId"';
+    catalogItemId: '"catalogItemId"';
     name: '"name"';
     extraPrice: '"extraPrice"';
     rowVersion: '"rowVersion"';
@@ -1554,7 +2621,7 @@ export const ItemModifierTable: TableMeta<
   table: '"ItemModifier"',
   cols: {
     id: '"id"',
-    menuItemId: '"menuItemId"',
+    catalogItemId: '"catalogItemId"',
     name: '"name"',
     extraPrice: '"extraPrice"',
     rowVersion: '"rowVersion"',
@@ -1761,160 +2828,6 @@ export const LoyaltyProgramPolicyTable: TableMeta<
   },
 } as const;
 
-export interface MenuItemRow {
-  id: string;
-  categoryId: string;
-  name: string;
-  description: string | null;
-  basePrice: string;
-  vatRate: string;
-  allergenFlags: string[] | null;
-  kdsTarget: string;
-  imageUrl: string | null;
-  isActive: boolean;
-  rowVersion: number;
-  createdAt: Date;
-  createdBy: string | null;
-  updatedAt: Date;
-  updatedBy: string | null;
-  deletedAt: Date | null;
-  deletedBy: string | null;
-  branchId: string | null;
-  ingredientTags: string[];
-}
-
-export interface MenuItemInsert {
-  id?: string;
-  categoryId: string;
-  name: string;
-  description?: string | null;
-  basePrice?: string;
-  vatRate?: string;
-  allergenFlags?: string[] | null;
-  kdsTarget?: string;
-  imageUrl?: string | null;
-  isActive?: boolean;
-  rowVersion?: number;
-  createdAt?: Date;
-  createdBy?: string | null;
-  updatedAt?: Date;
-  updatedBy?: string | null;
-  deletedAt?: Date | null;
-  deletedBy?: string | null;
-  branchId?: string | null;
-  ingredientTags?: string[];
-}
-
-export const MenuItemTable: TableMeta<
-  {
-    id: '"id"';
-    categoryId: '"categoryId"';
-    name: '"name"';
-    description: '"description"';
-    basePrice: '"basePrice"';
-    vatRate: '"vatRate"';
-    allergenFlags: '"allergenFlags"';
-    kdsTarget: '"kdsTarget"';
-    imageUrl: '"imageUrl"';
-    isActive: '"isActive"';
-    rowVersion: '"rowVersion"';
-    createdAt: '"createdAt"';
-    createdBy: '"createdBy"';
-    updatedAt: '"updatedAt"';
-    updatedBy: '"updatedBy"';
-    deletedAt: '"deletedAt"';
-    deletedBy: '"deletedBy"';
-    branchId: '"branchId"';
-    ingredientTags: '"ingredientTags"';
-  },
-  MenuItemRow,
-  MenuItemInsert
-> = {
-  table: '"MenuItem"',
-  cols: {
-    id: '"id"',
-    categoryId: '"categoryId"',
-    name: '"name"',
-    description: '"description"',
-    basePrice: '"basePrice"',
-    vatRate: '"vatRate"',
-    allergenFlags: '"allergenFlags"',
-    kdsTarget: '"kdsTarget"',
-    imageUrl: '"imageUrl"',
-    isActive: '"isActive"',
-    rowVersion: '"rowVersion"',
-    createdAt: '"createdAt"',
-    createdBy: '"createdBy"',
-    updatedAt: '"updatedAt"',
-    updatedBy: '"updatedBy"',
-    deletedAt: '"deletedAt"',
-    deletedBy: '"deletedBy"',
-    branchId: '"branchId"',
-    ingredientTags: '"ingredientTags"',
-  },
-} as const;
-
-export interface MenuSnapshotRow {
-  id: string;
-  versionHash: string;
-  serializedMenu: Record<string, unknown>;
-  updatedAt: Date;
-  rowVersion: number;
-  createdAt: Date;
-  createdBy: string | null;
-  updatedBy: string | null;
-  deletedAt: Date | null;
-  deletedBy: string | null;
-  branchId: string;
-}
-
-export interface MenuSnapshotInsert {
-  id?: string;
-  versionHash: string;
-  serializedMenu: Record<string, unknown>;
-  updatedAt?: Date;
-  rowVersion?: number;
-  createdAt?: Date;
-  createdBy?: string | null;
-  updatedBy?: string | null;
-  deletedAt?: Date | null;
-  deletedBy?: string | null;
-  branchId: string;
-}
-
-export const MenuSnapshotTable: TableMeta<
-  {
-    id: '"id"';
-    versionHash: '"versionHash"';
-    serializedMenu: '"serializedMenu"';
-    updatedAt: '"updatedAt"';
-    rowVersion: '"rowVersion"';
-    createdAt: '"createdAt"';
-    createdBy: '"createdBy"';
-    updatedBy: '"updatedBy"';
-    deletedAt: '"deletedAt"';
-    deletedBy: '"deletedBy"';
-    branchId: '"branchId"';
-  },
-  MenuSnapshotRow,
-  MenuSnapshotInsert
-> = {
-  table: '"MenuSnapshot"',
-  cols: {
-    id: '"id"',
-    versionHash: '"versionHash"',
-    serializedMenu: '"serializedMenu"',
-    updatedAt: '"updatedAt"',
-    rowVersion: '"rowVersion"',
-    createdAt: '"createdAt"',
-    createdBy: '"createdBy"',
-    updatedBy: '"updatedBy"',
-    deletedAt: '"deletedAt"',
-    deletedBy: '"deletedBy"',
-    branchId: '"branchId"',
-  },
-} as const;
-
 export interface MerchantSettlementRow {
   id: string;
   brandId: string;
@@ -2011,7 +2924,6 @@ export const MerchantSettlementTable: TableMeta<
 export interface OrderRow {
   id: string;
   customerId: string | null;
-  diningTableId: string | null;
   driverId: string | null;
   orderSource: string;
   paymentMethod: string;
@@ -2049,7 +2961,6 @@ export interface OrderRow {
 export interface OrderInsert {
   id?: string;
   customerId?: string | null;
-  diningTableId?: string | null;
   driverId?: string | null;
   orderSource?: string;
   paymentMethod?: string;
@@ -2088,7 +2999,6 @@ export const OrderTable: TableMeta<
   {
     id: '"id"';
     customerId: '"customerId"';
-    diningTableId: '"diningTableId"';
     driverId: '"driverId"';
     orderSource: '"orderSource"';
     paymentMethod: '"paymentMethod"';
@@ -2129,7 +3039,6 @@ export const OrderTable: TableMeta<
   cols: {
     id: '"id"',
     customerId: '"customerId"',
-    diningTableId: '"diningTableId"',
     driverId: '"driverId"',
     orderSource: '"orderSource"',
     paymentMethod: '"paymentMethod"',
@@ -2178,7 +3087,7 @@ export interface OrderLineItemRow {
   updatedBy: string | null;
   deletedAt: Date | null;
   deletedBy: string | null;
-  menuItemId: string | null;
+  catalogItemId: string | null;
   vatRateSnapshot: string;
   vatAmountSnapshot: string;
   allergenFlagsSnapshot: string[];
@@ -2198,7 +3107,7 @@ export interface OrderLineItemInsert {
   updatedBy?: string | null;
   deletedAt?: Date | null;
   deletedBy?: string | null;
-  menuItemId?: string | null;
+  catalogItemId?: string | null;
   vatRateSnapshot?: string;
   vatAmountSnapshot?: string;
   allergenFlagsSnapshot?: string[];
@@ -2219,7 +3128,7 @@ export const OrderLineItemTable: TableMeta<
     updatedBy: '"updatedBy"';
     deletedAt: '"deletedAt"';
     deletedBy: '"deletedBy"';
-    menuItemId: '"menuItemId"';
+    catalogItemId: '"catalogItemId"';
     vatRateSnapshot: '"vatRateSnapshot"';
     vatAmountSnapshot: '"vatAmountSnapshot"';
     allergenFlagsSnapshot: '"allergenFlagsSnapshot"';
@@ -2242,7 +3151,7 @@ export const OrderLineItemTable: TableMeta<
     updatedBy: '"updatedBy"',
     deletedAt: '"deletedAt"',
     deletedBy: '"deletedBy"',
-    menuItemId: '"menuItemId"',
+    catalogItemId: '"catalogItemId"',
     vatRateSnapshot: '"vatRateSnapshot"',
     vatAmountSnapshot: '"vatAmountSnapshot"',
     allergenFlagsSnapshot: '"allergenFlagsSnapshot"',
@@ -2429,67 +3338,6 @@ export const OrderOfferTable: TableMeta<
   },
 } as const;
 
-export interface PaymentConfigRow {
-  id: string;
-  brandId: string;
-  routingPolicy: string;
-  merchantToken: string | null;
-  rowVersion: number;
-  createdAt: Date;
-  createdBy: string | null;
-  updatedAt: Date;
-  updatedBy: string | null;
-  deletedAt: Date | null;
-  deletedBy: string | null;
-}
-
-export interface PaymentConfigInsert {
-  id?: string;
-  brandId: string;
-  routingPolicy?: string;
-  merchantToken?: string | null;
-  rowVersion?: number;
-  createdAt?: Date;
-  createdBy?: string | null;
-  updatedAt?: Date;
-  updatedBy?: string | null;
-  deletedAt?: Date | null;
-  deletedBy?: string | null;
-}
-
-export const PaymentConfigTable: TableMeta<
-  {
-    id: '"id"';
-    brandId: '"brandId"';
-    routingPolicy: '"routingPolicy"';
-    merchantToken: '"merchantToken"';
-    rowVersion: '"rowVersion"';
-    createdAt: '"createdAt"';
-    createdBy: '"createdBy"';
-    updatedAt: '"updatedAt"';
-    updatedBy: '"updatedBy"';
-    deletedAt: '"deletedAt"';
-    deletedBy: '"deletedBy"';
-  },
-  PaymentConfigRow,
-  PaymentConfigInsert
-> = {
-  table: '"PaymentConfig"',
-  cols: {
-    id: '"id"',
-    brandId: '"brandId"',
-    routingPolicy: '"routingPolicy"',
-    merchantToken: '"merchantToken"',
-    rowVersion: '"rowVersion"',
-    createdAt: '"createdAt"',
-    createdBy: '"createdBy"',
-    updatedAt: '"updatedAt"',
-    updatedBy: '"updatedBy"',
-    deletedAt: '"deletedAt"',
-    deletedBy: '"deletedBy"',
-  },
-} as const;
-
 export interface PermissionRiskLevelRow {
   code: string;
   label: string;
@@ -2549,6 +3397,124 @@ export const PermissionRiskLevelTable: TableMeta<
     requiresConsent: '"requiresConsent"',
     requiresAuditReason: '"requiresAuditReason"',
     sortOrder: '"sortOrder"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface PlatformStaffRoleRow {
+  id: string;
+  name: string;
+  description: string | null;
+  isSystemRole: boolean;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface PlatformStaffRoleInsert {
+  id?: string;
+  name: string;
+  description?: string | null;
+  isSystemRole?: boolean;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const PlatformStaffRoleTable: TableMeta<
+  {
+    id: '"id"';
+    name: '"name"';
+    description: '"description"';
+    isSystemRole: '"isSystemRole"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  PlatformStaffRoleRow,
+  PlatformStaffRoleInsert
+> = {
+  table: '"PlatformStaffRole"',
+  cols: {
+    id: '"id"',
+    name: '"name"',
+    description: '"description"',
+    isSystemRole: '"isSystemRole"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface PlatformStaffRolePermissionRow {
+  id: string;
+  platformStaffRoleId: string;
+  permission: string;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface PlatformStaffRolePermissionInsert {
+  id?: string;
+  platformStaffRoleId: string;
+  permission: string;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const PlatformStaffRolePermissionTable: TableMeta<
+  {
+    id: '"id"';
+    platformStaffRoleId: '"platformStaffRoleId"';
+    permission: '"permission"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  PlatformStaffRolePermissionRow,
+  PlatformStaffRolePermissionInsert
+> = {
+  table: '"PlatformStaffRolePermission"',
+  cols: {
+    id: '"id"',
+    platformStaffRoleId: '"platformStaffRoleId"',
+    permission: '"permission"',
     rowVersion: '"rowVersion"',
     createdAt: '"createdAt"',
     createdBy: '"createdBy"',
@@ -2954,6 +3920,220 @@ export const PromotionApplicationTable: TableMeta<
     orderId: '"orderId"',
     userId: '"userId"',
     amountSaved: '"amountSaved"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface RegionalLegalAgreementRow {
+  id: string;
+  countryCode: string;
+  agreementType: string;
+  version: string;
+  locale: string;
+  title: string;
+  summaryOfChanges: string | null;
+  contentMarkdown: string;
+  contentSha256: string;
+  governingLawJurisdiction: string;
+  disputeResolutionVenue: string;
+  feeChangeNoticeDays: number;
+  deactivationNoticeDays: number;
+  payoutHoldMaxDays: number;
+  requiresExplicitScrollToBottom: boolean;
+  effectiveFrom: Date;
+  supersededAt: Date | null;
+  publishedByUserId: string;
+  approvedByLegalUserId: string | null;
+  isActive: boolean;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface RegionalLegalAgreementInsert {
+  id?: string;
+  countryCode: string;
+  agreementType: string;
+  version: string;
+  locale: string;
+  title: string;
+  summaryOfChanges?: string | null;
+  contentMarkdown: string;
+  contentSha256: string;
+  governingLawJurisdiction: string;
+  disputeResolutionVenue: string;
+  feeChangeNoticeDays: number;
+  deactivationNoticeDays: number;
+  payoutHoldMaxDays: number;
+  requiresExplicitScrollToBottom?: boolean;
+  effectiveFrom: Date;
+  supersededAt?: Date | null;
+  publishedByUserId: string;
+  approvedByLegalUserId?: string | null;
+  isActive?: boolean;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const RegionalLegalAgreementTable: TableMeta<
+  {
+    id: '"id"';
+    countryCode: '"countryCode"';
+    agreementType: '"agreementType"';
+    version: '"version"';
+    locale: '"locale"';
+    title: '"title"';
+    summaryOfChanges: '"summaryOfChanges"';
+    contentMarkdown: '"contentMarkdown"';
+    contentSha256: '"contentSha256"';
+    governingLawJurisdiction: '"governingLawJurisdiction"';
+    disputeResolutionVenue: '"disputeResolutionVenue"';
+    feeChangeNoticeDays: '"feeChangeNoticeDays"';
+    deactivationNoticeDays: '"deactivationNoticeDays"';
+    payoutHoldMaxDays: '"payoutHoldMaxDays"';
+    requiresExplicitScrollToBottom: '"requiresExplicitScrollToBottom"';
+    effectiveFrom: '"effectiveFrom"';
+    supersededAt: '"supersededAt"';
+    publishedByUserId: '"publishedByUserId"';
+    approvedByLegalUserId: '"approvedByLegalUserId"';
+    isActive: '"isActive"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  RegionalLegalAgreementRow,
+  RegionalLegalAgreementInsert
+> = {
+  table: '"RegionalLegalAgreement"',
+  cols: {
+    id: '"id"',
+    countryCode: '"countryCode"',
+    agreementType: '"agreementType"',
+    version: '"version"',
+    locale: '"locale"',
+    title: '"title"',
+    summaryOfChanges: '"summaryOfChanges"',
+    contentMarkdown: '"contentMarkdown"',
+    contentSha256: '"contentSha256"',
+    governingLawJurisdiction: '"governingLawJurisdiction"',
+    disputeResolutionVenue: '"disputeResolutionVenue"',
+    feeChangeNoticeDays: '"feeChangeNoticeDays"',
+    deactivationNoticeDays: '"deactivationNoticeDays"',
+    payoutHoldMaxDays: '"payoutHoldMaxDays"',
+    requiresExplicitScrollToBottom: '"requiresExplicitScrollToBottom"',
+    effectiveFrom: '"effectiveFrom"',
+    supersededAt: '"supersededAt"',
+    publishedByUserId: '"publishedByUserId"',
+    approvedByLegalUserId: '"approvedByLegalUserId"',
+    isActive: '"isActive"',
+    rowVersion: '"rowVersion"',
+    createdAt: '"createdAt"',
+    createdBy: '"createdBy"',
+    updatedAt: '"updatedAt"',
+    updatedBy: '"updatedBy"',
+    deletedAt: '"deletedAt"',
+    deletedBy: '"deletedBy"',
+  },
+} as const;
+
+export interface RegionalPaymentGatewayPolicyRow {
+  id: string;
+  countryCode: string;
+  currencyCode: string;
+  gatewayCode: string;
+  displayName: string;
+  supportedMethods: string;
+  supportsAutoDebit: boolean;
+  supportsPayouts: boolean;
+  isDefaultForRegion: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  rowVersion: number;
+  createdAt: Date;
+  createdBy: string | null;
+  updatedAt: Date;
+  updatedBy: string | null;
+  deletedAt: Date | null;
+  deletedBy: string | null;
+}
+
+export interface RegionalPaymentGatewayPolicyInsert {
+  id?: string;
+  countryCode: string;
+  currencyCode: string;
+  gatewayCode: string;
+  displayName: string;
+  supportedMethods: string;
+  supportsAutoDebit?: boolean;
+  supportsPayouts?: boolean;
+  isDefaultForRegion?: boolean;
+  isActive?: boolean;
+  sortOrder?: number;
+  rowVersion?: number;
+  createdAt?: Date;
+  createdBy?: string | null;
+  updatedAt?: Date;
+  updatedBy?: string | null;
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+}
+
+export const RegionalPaymentGatewayPolicyTable: TableMeta<
+  {
+    id: '"id"';
+    countryCode: '"countryCode"';
+    currencyCode: '"currencyCode"';
+    gatewayCode: '"gatewayCode"';
+    displayName: '"displayName"';
+    supportedMethods: '"supportedMethods"';
+    supportsAutoDebit: '"supportsAutoDebit"';
+    supportsPayouts: '"supportsPayouts"';
+    isDefaultForRegion: '"isDefaultForRegion"';
+    isActive: '"isActive"';
+    sortOrder: '"sortOrder"';
+    rowVersion: '"rowVersion"';
+    createdAt: '"createdAt"';
+    createdBy: '"createdBy"';
+    updatedAt: '"updatedAt"';
+    updatedBy: '"updatedBy"';
+    deletedAt: '"deletedAt"';
+    deletedBy: '"deletedBy"';
+  },
+  RegionalPaymentGatewayPolicyRow,
+  RegionalPaymentGatewayPolicyInsert
+> = {
+  table: '"RegionalPaymentGatewayPolicy"',
+  cols: {
+    id: '"id"',
+    countryCode: '"countryCode"',
+    currencyCode: '"currencyCode"',
+    gatewayCode: '"gatewayCode"',
+    displayName: '"displayName"',
+    supportedMethods: '"supportedMethods"',
+    supportsAutoDebit: '"supportsAutoDebit"',
+    supportsPayouts: '"supportsPayouts"',
+    isDefaultForRegion: '"isDefaultForRegion"',
+    isActive: '"isActive"',
+    sortOrder: '"sortOrder"',
     rowVersion: '"rowVersion"',
     createdAt: '"createdAt"',
     createdBy: '"createdBy"',
@@ -3462,6 +4642,7 @@ export interface UserRow {
   banned: boolean | null;
   banReason: string | null;
   banExpires: Date | null;
+  platformStaffRoleId: string | null;
 }
 
 export interface UserInsert {
@@ -3483,6 +4664,7 @@ export interface UserInsert {
   banned?: boolean | null;
   banReason?: string | null;
   banExpires?: Date | null;
+  platformStaffRoleId?: string | null;
 }
 
 export const UserTable: TableMeta<
@@ -3505,6 +4687,7 @@ export const UserTable: TableMeta<
     banned: '"banned"';
     banReason: '"banReason"';
     banExpires: '"banExpires"';
+    platformStaffRoleId: '"platformStaffRoleId"';
   },
   UserRow,
   UserInsert
@@ -3529,6 +4712,7 @@ export const UserTable: TableMeta<
     banned: '"banned"',
     banReason: '"banReason"',
     banExpires: '"banExpires"',
+    platformStaffRoleId: '"platformStaffRoleId"',
   },
 } as const;
 

@@ -1,9 +1,10 @@
 import {
   BrandBranchTable,
+  BrandRiskHoldTable,
   BrandTable,
+  CatalogItemTable,
   CategoryTable,
   type KdsRoutingTarget,
-  MenuItemTable,
   OrderTable,
   sqlSelect,
   type UnitOfWork,
@@ -28,6 +29,27 @@ export class OrderLookupAdapter {
 
   constructor(uow: UnitOfWork) {
     this.uow = uow;
+  }
+
+  // Returns true when the brand has an active risk hold that freezes incoming orders
+  async hasActiveOrderBlockingHold(brandId: string): Promise<boolean> {
+    const hCols = BrandRiskHoldTable.cols;
+    const holds = await this.uow.queryMany(
+      sqlSelect(BrandRiskHoldTable)
+        .select([
+          hCols.status,
+          hCols.holdScope,
+        ])
+        .whereEq(hCols.brandId, brandId)
+        .activeOnly()
+        .compile(),
+    );
+    return holds.some(
+      (h) =>
+        h.status !== 'RESOLVED_CLEARED' &&
+        h.status !== 'ESCALATED_DEACTIVATED' &&
+        (h.holdScope === 'NEW_ORDERS_AND_PAYOUTS' || h.holdScope === 'FULL_BRAND_FREEZE'),
+    );
   }
 
   // Loads runtime branch operational status, channel capabilities, and cash credit limit
@@ -158,17 +180,17 @@ export class OrderLookupAdapter {
     brandId: string,
     items: readonly CartLineInput[],
   ): Promise<Result<HydratedCartLineInput[]>> {
-    const mCols = MenuItemTable.cols;
+    const mCols = CatalogItemTable.cols;
     const cCols = CategoryTable.cols;
     const out: HydratedCartLineInput[] = [];
 
     for (const item of items) {
       const mRow = await this.uow.queryOne(
-        sqlSelect(MenuItemTable).whereEq(mCols.id, item.menuItemId).activeOnly().compile(),
+        sqlSelect(CatalogItemTable).whereEq(mCols.id, item.catalogItemId).activeOnly().compile(),
       );
       if (!mRow) {
         return err(
-          new DomainError('ITEM_NOT_FOUND', `Menu item ${item.menuItemId} not found.`, 404),
+          new DomainError('ITEM_NOT_FOUND', `Menu item ${item.catalogItemId} not found.`, 404),
         );
       }
 
@@ -187,12 +209,12 @@ export class OrderLookupAdapter {
         );
       }
 
-      const modsRes = await resolveItemModifiers(this.uow, item.menuItemId, item.modifierIds);
+      const modsRes = await resolveItemModifiers(this.uow, item.catalogItemId, item.modifierIds);
       if (!modsRes.ok) return modsRes;
 
       out.push({
         lineId: crypto.randomUUID(),
-        menuItemId: mRow.id,
+        catalogItemId: mRow.id,
         itemName: mRow.name,
         quantity: item.quantity,
         unitPrice: new Decimal(mRow.basePrice),

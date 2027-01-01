@@ -57,7 +57,7 @@ export class ItemModifiersReplacedEventHandler
           .select([
             modCols.id,
           ])
-          .whereEq(modCols.menuItemId, p.menuItemId)
+          .whereEq(modCols.catalogItemId, p.catalogItemId)
           .activeOnly()
           .compile(),
       );
@@ -83,7 +83,7 @@ export class ItemModifiersReplacedEventHandler
             sqlInsert(ItemModifierTable)
               .values({
                 id: entry.id,
-                menuItemId: p.menuItemId,
+                catalogItemId: p.catalogItemId,
                 name: entry.name,
                 extraPrice: entry.extraPrice.toFixed(2),
                 createdBy: actorId,
@@ -107,13 +107,13 @@ export class ItemModifiersReplacedEventHandler
         {
           eventId: crypto.randomUUID(),
           aggregateId: p.brandId,
-          aggregateType: 'MenuItemAggregate',
-          eventType: 'BrandMenuUpdated',
+          aggregateType: 'CatalogItemAggregate',
+          eventType: 'BrandCatalogUpdated',
           version: 1,
           occurredAt: new Date(),
           payload: {
             brandId: p.brandId,
-            menuItemId: p.menuItemId,
+            catalogItemId: p.catalogItemId,
           },
           metadata: event.metadata,
         },

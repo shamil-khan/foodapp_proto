@@ -84,6 +84,7 @@ export function registerBrandAdminBindings(
       [
         CORE_TOKENS.COMMITTER,
         BRAND_ONBOARDING_TOKENS.LOOKUP_ADAPTER,
+        CORE_TOKENS.REDIS,
         CORE_TOKENS.AUTHZ,
         CORE_TOKENS.REQUEST,
       ],
@@ -95,7 +96,6 @@ export function registerBrandAdminBindings(
       [
         CORE_TOKENS.REHYDRATOR,
         CORE_TOKENS.COMMITTER,
-        BRAND_ONBOARDING_TOKENS.LOOKUP_ADAPTER,
         CORE_TOKENS.AUTHZ,
         CORE_TOKENS.REQUEST,
       ],
@@ -111,14 +111,14 @@ export function registerBrandAdminCommands(
     'CreateBrandByAdmin',
     c.get(BRAND_ADMIN_TOKENS.CREATE_BRAND_BY_ADMIN_HANDLER),
     {
-      requiredPermission: 'platform:brands:manage',
+      requiredPermission: 'platform:brand:create',
     },
   );
   commandBus.register(
     'UpdateBrandStatusByAdmin',
     c.get(BRAND_ADMIN_TOKENS.UPDATE_BRAND_STATUS_BY_ADMIN_HANDLER),
     {
-      requiredPermission: 'platform:brands:manage',
+      requiredPermission: 'platform:brand:status-update',
     },
   );
 }
@@ -128,7 +128,7 @@ export function registerBrandAdminQueries(
   queryBus: QueryBus,
 ): void {
   queryBus.register('ListAdminBrands', c.get(BRAND_ADMIN_TOKENS.LIST_ADMIN_BRANDS_HANDLER), {
-    requiredPermission: 'platform:brands:manage',
+    requiredPermission: 'platform:brand:read',
   });
 }
 

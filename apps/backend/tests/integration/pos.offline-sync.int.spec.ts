@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { pgPool, redisClient } from '@foodapp/db';
+import { OrderTable, pgPool, redisClient, sqlSelect } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loginPosStaff } from '../helpers/api-client';
 import { SEED_IDS } from '../helpers/test-fixtures';
@@ -32,7 +32,7 @@ describe('pos.offline-sync — Offline POS Terminal Batch Sync & Deduplication',
           paymentMethod: 'CARD_TERMINAL',
           items: [
             {
-              menuItemId: SEED_IDS.MARGHERITA_ITEM,
+              catalogItemId: SEED_IDS.MARGHERITA_ITEM,
               quantity: 1,
             },
           ],
@@ -66,12 +66,15 @@ describe('pos.offline-sync — Offline POS Terminal Batch Sync & Deduplication',
     expect(secondRes.body.results[0]?.orderId).toBe(firstRes.body.results[0]?.orderId);
     expect(secondRes.body.results[0]?.status).toBe('DUPLICATE_SKIPPED');
 
-    const dbRows = await pgPool.query<{
-      count: string;
-    }>(`SELECT count(*)::text FROM "Order" WHERE "idempotencyKey" = $1`, [
-      clientOrderId,
-    ]);
-    expect(Number(dbRows.rows[0]?.count)).toBe(1);
+    const oCols = OrderTable.cols;
+    const dbQuery = sqlSelect(OrderTable)
+      .select([
+        oCols.id,
+      ])
+      .whereEq(oCols.idempotencyKey, clientOrderId)
+      .compile();
+    const dbRows = await pgPool.query(dbQuery.text, Array.from(dbQuery.params));
+    expect(dbRows.rows).toHaveLength(1);
   });
 
   it('rejects offline sync batch containing menu items from another brand', async () => {
@@ -88,7 +91,7 @@ describe('pos.offline-sync — Offline POS Terminal Batch Sync & Deduplication',
             paymentMethod: 'CASH',
             items: [
               {
-                menuItemId: SEED_IDS.PIZZAIN_ITEM,
+                catalogItemId: SEED_IDS.PIZZAIN_ITEM,
                 quantity: 1,
               },
             ],

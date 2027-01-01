@@ -1,29 +1,47 @@
 import type { Container, Spec, WithRequirements } from '@inferdi/inferdi';
+import { BranchCatalogOverrideReviewedEventHandler } from '@/catalog/application/events/branch-catalog-override-reviewed-event-handler';
+import { BranchCatalogOverrideUpsertedEventHandler } from '@/catalog/application/events/branch-catalog-override-upserted-event-handler';
 import { BranchCatalogSyncSaga } from '@/catalog/application/events/branch-catalog-sync-saga';
-import { BranchMenuOverrideReviewedEventHandler } from '@/catalog/application/events/branch-menu-override-reviewed-event-handler';
-import { BranchMenuOverrideUpsertedEventHandler } from '@/catalog/application/events/branch-menu-override-upserted-event-handler';
 import {
   BrandCompensationEventHandler,
   type CompensationCatalogPayload,
 } from '@/catalog/application/events/brand-compensation-event-handler';
+import { BrandDiscountPresetProjectedEventHandler } from '@/catalog/application/events/brand-discount-preset-projected-event-handler';
 import {
   BrandOnboardingEventHandler,
   type BrandRegisteredCatalogPayload,
 } from '@/catalog/application/events/brand-onboarding-event-handler';
 import { PricingPolicyUpsertedEventHandler } from '@/catalog/application/events/pricing-policy-upserted-event-handler';
 import {
+  type CreateBrandDiscountPresetCommand,
+  CreateBrandDiscountPresetCommandHandler,
+} from '@/catalog/application/pricing/create-brand-discount-preset-command-handler';
+import {
+  type DeleteBrandDiscountPresetCommand,
+  DeleteBrandDiscountPresetCommandHandler,
+} from '@/catalog/application/pricing/delete-brand-discount-preset-command-handler';
+import {
   type GetPricingPolicyQuery,
   GetPricingPolicyQueryHandler,
 } from '@/catalog/application/pricing/get-pricing-policy-query-handler';
+import {
+  type BrandDiscountPresetsResponseDto,
+  type ListBrandDiscountPresetsQuery,
+  ListBrandDiscountPresetsQueryHandler,
+} from '@/catalog/application/pricing/list-brand-discount-presets-query-handler';
 import {
   type ReviewPriceOverrideCommand,
   ReviewPriceOverrideCommandHandler,
 } from '@/catalog/application/pricing/review-price-override-command-handler';
 import {
-  type UpsertBranchMenuOverrideCommand,
-  UpsertBranchMenuOverrideCommandHandler,
-  type UpsertBranchMenuOverrideResultDto,
-} from '@/catalog/application/pricing/upsert-branch-menu-override-command-handler';
+  type UpdateBrandDiscountPresetCommand,
+  UpdateBrandDiscountPresetCommandHandler,
+} from '@/catalog/application/pricing/update-brand-discount-preset-command-handler';
+import {
+  type UpsertBranchCatalogOverrideCommand,
+  UpsertBranchCatalogOverrideCommandHandler,
+  type UpsertBranchCatalogOverrideResultDto,
+} from '@/catalog/application/pricing/upsert-branch-catalog-override-command-handler';
 import {
   type UpsertPricingPolicyCommand,
   UpsertPricingPolicyCommandHandler,
@@ -33,12 +51,15 @@ import {
   type CatalogDiscoveryProvides,
 } from '@/catalog/di/slices/catalog-discovery-slice';
 import type {
+  BranchCatalogOverrideReviewedPayload,
+  BranchCatalogOverrideUpsertedPayload,
+  BranchCatalogUpdatedEvent,
   BranchCreatedCatalogEvent,
-  BranchMenuOverrideReviewedPayload,
-  BranchMenuOverrideUpsertedPayload,
-  BranchMenuUpdatedEvent,
   BranchSettingsUpdatedCatalogEvent,
-  BrandMenuUpdatedEvent,
+  BrandCatalogUpdatedEvent,
+  BrandDiscountPresetCreatedPayload,
+  BrandDiscountPresetDeletedPayload,
+  BrandDiscountPresetUpdatedPayload,
   PricingPolicyUpsertedPayload,
 } from '@/catalog/domain/catalog-events';
 import type { PricingPolicyConfig } from '@/catalog/domain/pricing-workflow';
@@ -53,35 +74,58 @@ import type { Result } from '@/core/domain/result';
 declare module '@/core/application/cqrs' {
   interface AppCommandMap {
     UpsertPricingPolicy: CommandSpec<UpsertPricingPolicyCommand, Result<void>>;
-    UpsertBranchMenuOverride: CommandSpec<
-      UpsertBranchMenuOverrideCommand,
-      Result<UpsertBranchMenuOverrideResultDto>
+    UpsertBranchCatalogOverride: CommandSpec<
+      UpsertBranchCatalogOverrideCommand,
+      Result<UpsertBranchCatalogOverrideResultDto>
     >;
     ReviewPriceOverride: CommandSpec<ReviewPriceOverrideCommand, Result<void>>;
+    CreateBrandDiscountPreset: CommandSpec<
+      CreateBrandDiscountPresetCommand,
+      Result<{
+        readonly presetId: string;
+      }>
+    >;
+    UpdateBrandDiscountPreset: CommandSpec<UpdateBrandDiscountPresetCommand, Result<void>>;
+    DeleteBrandDiscountPreset: CommandSpec<DeleteBrandDiscountPresetCommand, Result<void>>;
   }
 
   interface AppQueryMap {
     GetPricingPolicy: QuerySpec<GetPricingPolicyQuery, PricingPolicyConfig>;
+    ListBrandDiscountPresets: QuerySpec<
+      ListBrandDiscountPresetsQuery,
+      BrandDiscountPresetsResponseDto
+    >;
   }
 }
 
 const CATALOG_PRICING_TOKENS = {
   POLICY_UPSERTED_EVENT_HANDLER: 'pricingPolicyUpsertedEventHandler',
-  OVERRIDE_UPSERTED_EVENT_HANDLER: 'branchMenuOverrideUpsertedEventHandler',
-  OVERRIDE_REVIEWED_EVENT_HANDLER: 'branchMenuOverrideReviewedEventHandler',
+  BRANCH_CATALOG_OVERRIDE_UPSERTED_EVENT_HANDLER: 'branchCatalogOverrideUpsertedEventHandler',
+  BRANCH_CATALOG_OVERRIDE_REVIEWED_EVENT_HANDLER: 'branchCatalogOverrideReviewedEventHandler',
   BRAND_ONBOARDING_EVENT_HANDLER: 'catalogBrandOnboardingEventHandler',
   BRAND_COMPENSATION_EVENT_HANDLER: 'catalogBrandCompensationEventHandler',
   BRANCH_SYNC_SAGA: 'branchCatalogSyncSaga',
   GET_PRICING_POLICY_HANDLER: 'getPricingPolicyQueryHandler',
   UPSERT_PRICING_POLICY_HANDLER: 'upsertPricingPolicyCommandHandler',
-  UPSERT_BRANCH_MENU_OVERRIDE_HANDLER: 'upsertBranchMenuOverrideCommandHandler',
+  UPSERT_BRANCH_CATALOG_OVERRIDE_HANDLER: 'upsertBranchCatalogOverrideCommandHandler',
   REVIEW_PRICE_OVERRIDE_HANDLER: 'reviewPriceOverrideCommandHandler',
+  DISCOUNT_PRESET_PROJECTED_EVENT_HANDLER: 'brandDiscountPresetProjectedEventHandler',
+  LIST_DISCOUNT_PRESETS_HANDLER: 'listBrandDiscountPresetsQueryHandler',
+  CREATE_DISCOUNT_PRESET_HANDLER: 'createBrandDiscountPresetCommandHandler',
+  UPDATE_DISCOUNT_PRESET_HANDLER: 'updateBrandDiscountPresetCommandHandler',
+  DELETE_DISCOUNT_PRESET_HANDLER: 'deleteBrandDiscountPresetCommandHandler',
 } as const;
 
 export type CatalogPricingProvides = {
   pricingPolicyUpsertedEventHandler: Spec<PricingPolicyUpsertedEventHandler, 'singleton'>;
-  branchMenuOverrideUpsertedEventHandler: Spec<BranchMenuOverrideUpsertedEventHandler, 'singleton'>;
-  branchMenuOverrideReviewedEventHandler: Spec<BranchMenuOverrideReviewedEventHandler, 'singleton'>;
+  branchCatalogOverrideUpsertedEventHandler: Spec<
+    BranchCatalogOverrideUpsertedEventHandler,
+    'singleton'
+  >;
+  branchCatalogOverrideReviewedEventHandler: Spec<
+    BranchCatalogOverrideReviewedEventHandler,
+    'singleton'
+  >;
   catalogBrandOnboardingEventHandler: Spec<BrandOnboardingEventHandler, 'singleton'>;
   catalogBrandCompensationEventHandler: Spec<BrandCompensationEventHandler, 'singleton'>;
   branchCatalogSyncSaga: Spec<BranchCatalogSyncSaga, 'singleton'>;
@@ -93,12 +137,32 @@ export type CatalogPricingProvides = {
     Spec<UpsertPricingPolicyCommandHandler, 'scoped'>,
     'request'
   >;
-  upsertBranchMenuOverrideCommandHandler: WithRequirements<
-    Spec<UpsertBranchMenuOverrideCommandHandler, 'scoped'>,
+  upsertBranchCatalogOverrideCommandHandler: WithRequirements<
+    Spec<UpsertBranchCatalogOverrideCommandHandler, 'scoped'>,
     'request'
   >;
   reviewPriceOverrideCommandHandler: WithRequirements<
     Spec<ReviewPriceOverrideCommandHandler, 'scoped'>,
+    'request'
+  >;
+  brandDiscountPresetProjectedEventHandler: Spec<
+    BrandDiscountPresetProjectedEventHandler,
+    'singleton'
+  >;
+  listBrandDiscountPresetsQueryHandler: WithRequirements<
+    Spec<ListBrandDiscountPresetsQueryHandler, 'scoped'>,
+    'request'
+  >;
+  createBrandDiscountPresetCommandHandler: WithRequirements<
+    Spec<CreateBrandDiscountPresetCommandHandler, 'scoped'>,
+    'request'
+  >;
+  updateBrandDiscountPresetCommandHandler: WithRequirements<
+    Spec<UpdateBrandDiscountPresetCommandHandler, 'scoped'>,
+    'request'
+  >;
+  deleteBrandDiscountPresetCommandHandler: WithRequirements<
+    Spec<DeleteBrandDiscountPresetCommandHandler, 'scoped'>,
     'request'
   >;
 };
@@ -117,8 +181,8 @@ export function registerCatalogPricingBindings(
       'singleton',
     )
     .registerClass(
-      CATALOG_PRICING_TOKENS.OVERRIDE_UPSERTED_EVENT_HANDLER,
-      BranchMenuOverrideUpsertedEventHandler,
+      CATALOG_PRICING_TOKENS.BRANCH_CATALOG_OVERRIDE_UPSERTED_EVENT_HANDLER,
+      BranchCatalogOverrideUpsertedEventHandler,
       [
         CORE_TOKENS.UOW,
         CORE_TOKENS.EVENT_BUS,
@@ -126,8 +190,8 @@ export function registerCatalogPricingBindings(
       'singleton',
     )
     .registerClass(
-      CATALOG_PRICING_TOKENS.OVERRIDE_REVIEWED_EVENT_HANDLER,
-      BranchMenuOverrideReviewedEventHandler,
+      CATALOG_PRICING_TOKENS.BRANCH_CATALOG_OVERRIDE_REVIEWED_EVENT_HANDLER,
+      BranchCatalogOverrideReviewedEventHandler,
       [
         CORE_TOKENS.UOW,
         CORE_TOKENS.EVENT_BUS,
@@ -185,8 +249,61 @@ export function registerCatalogPricingBindings(
       'scoped',
     )
     .registerClass(
-      CATALOG_PRICING_TOKENS.UPSERT_BRANCH_MENU_OVERRIDE_HANDLER,
-      UpsertBranchMenuOverrideCommandHandler,
+      CATALOG_PRICING_TOKENS.UPSERT_BRANCH_CATALOG_OVERRIDE_HANDLER,
+      UpsertBranchCatalogOverrideCommandHandler,
+      [
+        CORE_TOKENS.REHYDRATOR,
+        CORE_TOKENS.COMMITTER,
+        CATALOG_DISCOVERY_TOKENS.LOOKUP_ADAPTER,
+        CORE_TOKENS.AUTHZ,
+        CORE_TOKENS.REQUEST,
+      ],
+      'scoped',
+    )
+    .registerClass(
+      CATALOG_PRICING_TOKENS.DISCOUNT_PRESET_PROJECTED_EVENT_HANDLER,
+      BrandDiscountPresetProjectedEventHandler,
+      [
+        CORE_TOKENS.UOW,
+      ],
+      'singleton',
+    )
+    .registerClass(
+      CATALOG_PRICING_TOKENS.LIST_DISCOUNT_PRESETS_HANDLER,
+      ListBrandDiscountPresetsQueryHandler,
+      [
+        CORE_TOKENS.READ_REPO,
+        CORE_TOKENS.AUTHZ,
+        CORE_TOKENS.REQUEST,
+      ],
+      'scoped',
+    )
+    .registerClass(
+      CATALOG_PRICING_TOKENS.CREATE_DISCOUNT_PRESET_HANDLER,
+      CreateBrandDiscountPresetCommandHandler,
+      [
+        CORE_TOKENS.COMMITTER,
+        CATALOG_DISCOVERY_TOKENS.LOOKUP_ADAPTER,
+        CORE_TOKENS.AUTHZ,
+        CORE_TOKENS.REQUEST,
+      ],
+      'scoped',
+    )
+    .registerClass(
+      CATALOG_PRICING_TOKENS.UPDATE_DISCOUNT_PRESET_HANDLER,
+      UpdateBrandDiscountPresetCommandHandler,
+      [
+        CORE_TOKENS.REHYDRATOR,
+        CORE_TOKENS.COMMITTER,
+        CATALOG_DISCOVERY_TOKENS.LOOKUP_ADAPTER,
+        CORE_TOKENS.AUTHZ,
+        CORE_TOKENS.REQUEST,
+      ],
+      'scoped',
+    )
+    .registerClass(
+      CATALOG_PRICING_TOKENS.DELETE_DISCOUNT_PRESET_HANDLER,
+      DeleteBrandDiscountPresetCommandHandler,
       [
         CORE_TOKENS.REHYDRATOR,
         CORE_TOKENS.COMMITTER,
@@ -219,18 +336,39 @@ export function registerCatalogPricingCommands(
     'UpsertPricingPolicy',
     c.get(CATALOG_PRICING_TOKENS.UPSERT_PRICING_POLICY_HANDLER),
     {
-      requiredPermission: 'pricing:policy:manage',
+      requiredPermission: 'catalog:policy:update',
     },
   );
   commandBus.register(
-    'UpsertBranchMenuOverride',
-    c.get(CATALOG_PRICING_TOKENS.UPSERT_BRANCH_MENU_OVERRIDE_HANDLER),
+    'UpsertBranchCatalogOverride',
+    c.get(CATALOG_PRICING_TOKENS.UPSERT_BRANCH_CATALOG_OVERRIDE_HANDLER),
   );
   commandBus.register(
     'ReviewPriceOverride',
     c.get(CATALOG_PRICING_TOKENS.REVIEW_PRICE_OVERRIDE_HANDLER),
     {
-      requiredPermission: 'catalog:price:approve',
+      requiredPermission: 'catalog:price:review',
+    },
+  );
+  commandBus.register(
+    'CreateBrandDiscountPreset',
+    c.get(CATALOG_PRICING_TOKENS.CREATE_DISCOUNT_PRESET_HANDLER),
+    {
+      requiredPermission: 'catalog:policy:update',
+    },
+  );
+  commandBus.register(
+    'UpdateBrandDiscountPreset',
+    c.get(CATALOG_PRICING_TOKENS.UPDATE_DISCOUNT_PRESET_HANDLER),
+    {
+      requiredPermission: 'catalog:policy:update',
+    },
+  );
+  commandBus.register(
+    'DeleteBrandDiscountPreset',
+    c.get(CATALOG_PRICING_TOKENS.DELETE_DISCOUNT_PRESET_HANDLER),
+    {
+      requiredPermission: 'catalog:policy:update',
     },
   );
 }
@@ -240,7 +378,18 @@ export function registerCatalogPricingQueries(
   c: ContextResolver<InferContextResolved<CatalogPricingProvides>>,
   queryBus: QueryBus,
 ): void {
-  queryBus.register('GetPricingPolicy', c.get(CATALOG_PRICING_TOKENS.GET_PRICING_POLICY_HANDLER));
+  queryBus.register('GetPricingPolicy', c.get(CATALOG_PRICING_TOKENS.GET_PRICING_POLICY_HANDLER), {
+    requiredPermission: 'catalog:item:read',
+    elevatedPermission: 'platform:support:catalog-override',
+  });
+  queryBus.register(
+    'ListBrandDiscountPresets',
+    c.get(CATALOG_PRICING_TOKENS.LIST_DISCOUNT_PRESETS_HANDLER),
+    {
+      requiredPermission: 'catalog:item:read',
+      elevatedPermission: 'platform:support:catalog-override',
+    },
+  );
 }
 
 // Subscribes pricing EventHandlers, onboarding EventHandlers, and BranchCatalogSyncSaga onto EventBus
@@ -249,22 +398,36 @@ export function registerCatalogPricingSubscribers(
   bus: InMemoryEventBus,
 ): void {
   const policyUpserted = scope.get(CATALOG_PRICING_TOKENS.POLICY_UPSERTED_EVENT_HANDLER);
-  const overrideUpserted = scope.get(CATALOG_PRICING_TOKENS.OVERRIDE_UPSERTED_EVENT_HANDLER);
-  const overrideReviewed = scope.get(CATALOG_PRICING_TOKENS.OVERRIDE_REVIEWED_EVENT_HANDLER);
+  const overrideUpserted = scope.get(
+    CATALOG_PRICING_TOKENS.BRANCH_CATALOG_OVERRIDE_UPSERTED_EVENT_HANDLER,
+  );
+  const overrideReviewed = scope.get(
+    CATALOG_PRICING_TOKENS.BRANCH_CATALOG_OVERRIDE_REVIEWED_EVENT_HANDLER,
+  );
   const onboardingHandler = scope.get(CATALOG_PRICING_TOKENS.BRAND_ONBOARDING_EVENT_HANDLER);
   const compensationHandler = scope.get(CATALOG_PRICING_TOKENS.BRAND_COMPENSATION_EVENT_HANDLER);
   const syncSaga = scope.get(CATALOG_PRICING_TOKENS.BRANCH_SYNC_SAGA);
 
+  const presetProjector = scope.get(CATALOG_PRICING_TOKENS.DISCOUNT_PRESET_PROJECTED_EVENT_HANDLER);
   bus.subscribe('PricingPolicyUpserted', (event) =>
     policyUpserted.execute(event as DomainEvent<PricingPolicyUpsertedPayload>),
   );
-  bus.subscribe('BranchMenuOverrideUpserted', (event) =>
-    overrideUpserted.execute(event as DomainEvent<BranchMenuOverrideUpsertedPayload>),
+  bus.subscribe('BrandDiscountPresetCreated', (event) =>
+    presetProjector.execute(event as DomainEvent<BrandDiscountPresetCreatedPayload>),
   );
-  bus.subscribe('BranchMenuOverrideReviewed', (event) =>
-    overrideReviewed.execute(event as DomainEvent<BranchMenuOverrideReviewedPayload>),
+  bus.subscribe('BrandDiscountPresetUpdated', (event) =>
+    presetProjector.execute(event as DomainEvent<BrandDiscountPresetUpdatedPayload>),
   );
-  bus.subscribe('BrandProvisioned', (event) =>
+  bus.subscribe('BrandDiscountPresetDeleted', (event) =>
+    presetProjector.execute(event as DomainEvent<BrandDiscountPresetDeletedPayload>),
+  );
+  bus.subscribe('BranchCatalogOverrideUpserted', (event) =>
+    overrideUpserted.execute(event as DomainEvent<BranchCatalogOverrideUpsertedPayload>),
+  );
+  bus.subscribe('BranchCatalogOverrideReviewed', (event) =>
+    overrideReviewed.execute(event as DomainEvent<BranchCatalogOverrideReviewedPayload>),
+  );
+  bus.subscribe('BrandOnboarded', (event) =>
     onboardingHandler.execute(event as DomainEvent<BrandRegisteredCatalogPayload>),
   );
   bus.subscribe('BrandOnboardingCompensationRequested', (event) =>
@@ -276,10 +439,10 @@ export function registerCatalogPricingSubscribers(
   bus.subscribe('BranchSettingsUpdated', (event) =>
     syncSaga.onBranchSettingsUpdated(event as BranchSettingsUpdatedCatalogEvent),
   );
-  bus.subscribe('BranchMenuUpdated', (event) =>
-    syncSaga.onBranchMenuUpdated(event as BranchMenuUpdatedEvent),
+  bus.subscribe('BranchCatalogUpdated', (event) =>
+    syncSaga.onBranchMenuUpdated(event as BranchCatalogUpdatedEvent),
   );
-  bus.subscribe('BrandMenuUpdated', (event) =>
-    syncSaga.onBrandMenuUpdated(event as BrandMenuUpdatedEvent),
+  bus.subscribe('BrandCatalogUpdated', (event) =>
+    syncSaga.onBrandMenuUpdated(event as BrandCatalogUpdatedEvent),
   );
 }

@@ -1,4 +1,4 @@
-import type { KdsRoutingTarget, MenuSelectionMode } from '@/catalog/domain/catalog-events';
+import type { CatalogSelectionMode, KdsRoutingTarget } from '@/catalog/domain/catalog-events';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 
 export function normalizeIngredientTags(tags?: readonly string[]): string[] {
@@ -19,7 +19,7 @@ export function normalizeAllergenFlags(flags?: readonly string[]): string[] {
   return Array.from(new Set((flags ?? []).map((f) => f.trim().toUpperCase()).filter(Boolean)));
 }
 
-export interface NormalizedMenuItemDraft {
+export interface NormalizedCatalogItemDraft {
   readonly name: string;
   readonly description: string | null;
   readonly basePrice: number;
@@ -30,7 +30,7 @@ export interface NormalizedMenuItemDraft {
   readonly kdsTarget: KdsRoutingTarget;
 }
 
-export function validateMenuItemDraft(input: {
+export function validateCatalogItemDraft(input: {
   readonly name: string;
   readonly description?: string | null;
   readonly basePrice: number;
@@ -39,7 +39,7 @@ export function validateMenuItemDraft(input: {
   readonly allergenFlags?: readonly string[];
   readonly ingredientTags?: readonly string[];
   readonly kdsTarget?: KdsRoutingTarget;
-}): Result<NormalizedMenuItemDraft> {
+}): Result<NormalizedCatalogItemDraft> {
   const name = input.name.trim();
   if (name.length < 2) {
     return err(
@@ -68,7 +68,7 @@ export function validateMenuItemDraft(input: {
   });
 }
 
-export interface NormalizedMenuItemPatch {
+export interface NormalizedCatalogItemPatch {
   readonly categoryId?: string;
   readonly name?: string;
   readonly description?: string | null;
@@ -100,7 +100,7 @@ function normalizeOptionalTrimmed(value?: string | null): string | null | undefi
   return trimmed ? trimmed : null;
 }
 
-export function validateMenuItemPatch(input: {
+export function validateCatalogItemPatch(input: {
   readonly categoryId?: string;
   readonly name?: string;
   readonly description?: string | null;
@@ -111,7 +111,7 @@ export function validateMenuItemPatch(input: {
   readonly ingredientTags?: readonly string[];
   readonly kdsTarget?: KdsRoutingTarget;
   readonly isActive?: boolean;
-}): Result<NormalizedMenuItemPatch> {
+}): Result<NormalizedCatalogItemPatch> {
   if (input.name !== undefined && input.name.trim().length < 2) {
     return err(
       new DomainError('INVALID_ITEM_NAME', 'Menu item name must be at least 2 characters.', 400),
@@ -188,9 +188,9 @@ export function validateAndNormalizeModifiers(
 }
 
 // Evaluates whether a menu item is visible in a branch menu under OPT_OUT_DEFAULT or OPT_IN_ONLY mode
-export function isItemVisibleInBranchMenu(params: {
+export function isItemVisibleInBranchCatalog(params: {
   readonly branchId: string;
-  readonly menuSelectionMode: MenuSelectionMode;
+  readonly catalogSelectionMode: CatalogSelectionMode;
   readonly itemBranchId: string | null;
   readonly isItemActive?: boolean;
   readonly override?: {
@@ -202,7 +202,7 @@ export function isItemVisibleInBranchMenu(params: {
   if (params.itemBranchId !== null && params.itemBranchId !== params.branchId) return false;
   if (params.override && !params.override.isAvailable) return false;
 
-  if (params.menuSelectionMode === 'OPT_IN_ONLY') {
+  if (params.catalogSelectionMode === 'OPT_IN_ONLY') {
     return params.itemBranchId === params.branchId || Boolean(params.override?.isIncluded);
   }
   return params.override ? params.override.isIncluded : true;

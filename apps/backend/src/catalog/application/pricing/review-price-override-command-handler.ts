@@ -1,4 +1,4 @@
-import { MenuItemAggregate } from '@/catalog/domain/menu-item-aggregate';
+import { CatalogItemAggregate } from '@/catalog/domain/catalog-item-aggregate';
 import type { CatalogLookupAdapter } from '@/catalog/infrastructure/catalog-lookup-adapter';
 import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
@@ -8,12 +8,12 @@ import { DomainError, err, ok, type Result } from '@/core/domain/result';
 
 export interface ReviewPriceOverrideCommand extends Command {
   readonly branchId: string;
-  readonly menuItemId: string;
+  readonly catalogItemId: string;
   readonly decision: 'APPROVED' | 'REJECTED';
   readonly reviewNote?: string;
 }
 
-// Rehydrates MenuItemAggregate with v0 baseline, approves or rejects pending branch price changes, and commits
+// Rehydrates CatalogItemAggregate with v0 baseline, approves or rejects pending branch price changes, and commits
 export class ReviewPriceOverrideCommandHandler
   implements CommandHandler<ReviewPriceOverrideCommand>
 {
@@ -38,17 +38,17 @@ export class ReviewPriceOverrideCommandHandler
   }
 
   async execute(cmd: ReviewPriceOverrideCommand): Promise<Result<void>> {
-    const baseline = await this.lookup.findMenuItemBaseline(cmd.menuItemId);
+    const baseline = await this.lookup.findCatalogItemBaseline(cmd.catalogItemId);
     const item = await this.rehydrator.rehydrate(
-      cmd.menuItemId,
-      MenuItemAggregate.empty,
+      cmd.catalogItemId,
+      CatalogItemAggregate.empty,
       baseline ?? undefined,
     );
     if (!item || item.snapshot.isDeleted) {
       return err(new DomainError('ITEM_NOT_FOUND', 'Menu item not found.', 404));
     }
 
-    const access = this.authz.assertBrandAccess(item.snapshot.brandId, 'catalog:price:approve');
+    const access = this.authz.assertBrandAccess(item.snapshot.brandId, 'catalog:price:review');
     if (!access.ok) return access;
 
     const branch = await this.lookup.findBranchContext(cmd.branchId);
@@ -62,7 +62,10 @@ export class ReviewPriceOverrideCommandHandler
       );
     }
 
-    const overrideRow = await this.lookup.findBranchMenuOverrideRow(cmd.branchId, cmd.menuItemId);
+    const overrideRow = await this.lookup.findBranchCatalogOverrideRow(
+      cmd.branchId,
+      cmd.catalogItemId,
+    );
     if (!overrideRow) {
       return err(
         new DomainError('OVERRIDE_NOT_FOUND', 'No pending price change found for this item.', 404),

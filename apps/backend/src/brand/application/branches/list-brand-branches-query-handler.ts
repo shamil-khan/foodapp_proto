@@ -1,12 +1,14 @@
 import {
   BrandBranchTable,
+  type BrandType,
+  type CatalogSelectionMode,
   type HomePickupPrivacyMode,
-  type KitchenType,
-  type MenuSelectionMode,
   type OperationalStatus,
   sqlSelect,
 } from '@foodapp/db';
+import type { AuthorizationPolicy } from '@/core/application/authorization';
 import type { Query, QueryHandler } from '@/core/application/cqrs';
+import { DomainError } from '@/core/domain/result';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
 
 export interface BrandBranchSummaryDto {
@@ -19,7 +21,7 @@ export interface BrandBranchSummaryDto {
   readonly county: string | null;
   readonly servesOnline: boolean;
   readonly postcodeSector: string;
-  readonly kitchenType: KitchenType;
+  readonly brandType: BrandType;
   readonly streetAddress: string;
   readonly operationalStatus: OperationalStatus;
   readonly statusLockedUntil: string | null;
@@ -27,7 +29,7 @@ export interface BrandBranchSummaryDto {
   readonly supportsTakeaway: boolean;
   readonly supportsPlatformDelivery: boolean;
   readonly homePickupPrivacyMode: HomePickupPrivacyMode;
-  readonly menuSelectionMode: MenuSelectionMode;
+  readonly catalogSelectionMode: CatalogSelectionMode;
 }
 
 export interface ListBrandBranchesQuery extends Query<BrandBranchSummaryDto[]> {
@@ -39,12 +41,19 @@ export class ListBrandBranchesQueryHandler
   implements QueryHandler<ListBrandBranchesQuery, BrandBranchSummaryDto[]>
 {
   private readonly readRepo: ReadRepository;
+  private readonly authz: AuthorizationPolicy;
 
-  constructor(readRepo: ReadRepository) {
+  constructor(readRepo: ReadRepository, authz: AuthorizationPolicy) {
     this.readRepo = readRepo;
+    this.authz = authz;
   }
 
   async execute(query: ListBrandBranchesQuery): Promise<BrandBranchSummaryDto[]> {
+    const access = this.authz.assertBrandAccess(query.brandId, 'brand:branch:read');
+    if (!access.ok) {
+      throw new DomainError(access.error.code, access.error.message, 403);
+    }
+
     const bCols = BrandBranchTable.cols;
     const rows = await this.readRepo.findMany(
       sqlSelect(BrandBranchTable)
@@ -65,7 +74,7 @@ export class ListBrandBranchesQueryHandler
       county: b.county,
       servesOnline: b.servesOnline,
       postcodeSector: b.postcodeSector,
-      kitchenType: b.kitchenType as KitchenType,
+      brandType: b.brandType as BrandType,
       streetAddress: b.streetAddress,
       operationalStatus: b.operationalStatus as OperationalStatus,
       statusLockedUntil: b.statusLockedUntil ? new Date(b.statusLockedUntil).toISOString() : null,
@@ -73,7 +82,7 @@ export class ListBrandBranchesQueryHandler
       supportsTakeaway: b.supportsTakeaway,
       supportsPlatformDelivery: b.supportsPlatformDelivery,
       homePickupPrivacyMode: b.homePickupPrivacyMode as HomePickupPrivacyMode,
-      menuSelectionMode: b.menuSelectionMode as MenuSelectionMode,
+      catalogSelectionMode: b.catalogSelectionMode as CatalogSelectionMode,
     }));
   }
 }

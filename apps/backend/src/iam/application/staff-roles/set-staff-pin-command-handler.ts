@@ -5,8 +5,8 @@ import type { DomainEventCommitter } from '@/core/application/domain-event-commi
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 import type { BrandDirectory } from '@/iam/application/contracts/brand-directory';
 import type { CredentialCrypto } from '@/iam/application/contracts/credential-crypto';
-import { validateNumericPin, validateStaffCode } from '@/iam/domain/device-pairing';
 import { StaffMemberAggregate } from '@/iam/domain/staff-member-aggregate';
+import { validateNumericPin, validateStaffCode } from '@/iam/domain/terminal-pairing';
 
 export interface SetStaffPinResult {
   readonly staffId: string;
@@ -61,7 +61,7 @@ export class SetStaffPinCommandHandler
     const brandId = staff.snapshot.brandId;
     const isSelf = this.request.actorSource === 'POS_STAFF' && this.request.actorId === staff.id;
     if (!isSelf) {
-      const access = this.authz.assertBrandAccess(brandId, 'staff:manage');
+      const access = this.authz.assertBrandAccess(brandId, 'staff:pin:update');
       if (!access.ok) return access;
     }
 
@@ -99,7 +99,7 @@ export class SetStaffPinCommandHandler
     requestedCode?: string,
   ): Promise<Result<void>> {
     if (requestedCode === undefined) return ok(undefined);
-    if (isSelf && !this.authz.hasPermission('staff:manage')) {
+    if (isSelf && !this.authz.hasPermission('staff:pin:update')) {
       return err(
         new DomainError(
           'FORBIDDEN',

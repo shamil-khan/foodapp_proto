@@ -3,12 +3,17 @@ import type { AppEnv } from '@/container';
 import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { auth } from '@/iam/infrastructure/better-auth';
 import {
+  assignPlatformStaffRoleRoute,
+  createPlatformRoleRoute,
+  deletePlatformRoleRoute,
   getCurrentActorRoute,
+  listPlatformRolesRoute,
   loginCustomerPhoneRoute,
   loginPlatformAdminRoute,
   loginPosStaffRoute,
   logoutPosStaffRoute,
   switchPosBranchRoute,
+  updatePlatformRoleRoute,
 } from '@/iam/services/auth/iam-auth-schemas';
 
 // Mounts customer, platform admin, Better Auth, and POS shift authentication endpoints
@@ -40,5 +45,34 @@ export function mountIamAuthRoutes(router: OpenAPIHono<AppEnv>): void {
   );
 
   router.openapi(logoutPosStaffRoute, (c) => c.var.di.get('iamAuthController').logoutPosStaff(c));
+  router.get('/admin/roles', guard(AuthPolicy.permission('platform:role:read')));
+  router.post('/admin/roles', guard(AuthPolicy.permission('platform:role:create')));
+  router.patch('/admin/roles/:roleId', guard(AuthPolicy.permission('platform:role:update')));
+  router.delete('/admin/roles/:roleId', guard(AuthPolicy.permission('platform:role:delete')));
+  router.post(
+    '/admin/staff/:userId/role',
+    guard(AuthPolicy.permission('platform:staff:assign-role')),
+  );
+
+  router.openapi(listPlatformRolesRoute, (c) =>
+    c.var.di.get('iamAuthController').listPlatformRoles(c),
+  );
+  router.openapi(createPlatformRoleRoute, (c) =>
+    c.var.di.get('iamAuthController').createPlatformRole(c, c.req.valid('json')),
+  );
+  router.openapi(updatePlatformRoleRoute, (c) =>
+    c.var.di
+      .get('iamAuthController')
+      .updatePlatformRole(c, c.req.valid('param'), c.req.valid('json')),
+  );
+  router.openapi(deletePlatformRoleRoute, (c) =>
+    c.var.di.get('iamAuthController').deletePlatformRole(c, c.req.valid('param')),
+  );
+  router.openapi(assignPlatformStaffRoleRoute, (c) =>
+    c.var.di
+      .get('iamAuthController')
+      .assignPlatformStaffRole(c, c.req.valid('param'), c.req.valid('json')),
+  );
+
   router.openapi(getCurrentActorRoute, (c) => c.var.di.get('iamAuthController').getCurrentActor(c));
 }

@@ -1,8 +1,8 @@
 import { type BackendEnvConfig, env } from '@/config/env';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
-import { PLATFORM_ADMIN_PERMISSIONS } from '@/core/domain/shared-types';
 import type { CredentialCrypto } from '@/iam/application/contracts/credential-crypto';
+import type { PlatformRolePermissionStore } from '@/iam/application/contracts/effective-permission-store';
 import type { IdentityDirectory } from '@/iam/application/contracts/identity-directory';
 import type { PlatformStaffSessionClaims } from '@/iam/domain/auth-actor';
 
@@ -17,15 +17,18 @@ export class LoginPlatformAdminCommandHandler
 {
   private readonly directory: IdentityDirectory;
   private readonly crypto: CredentialCrypto;
+  private readonly roleCache: PlatformRolePermissionStore;
   private readonly config: BackendEnvConfig;
 
   constructor(
     directory: IdentityDirectory,
     cryptoService: CredentialCrypto,
+    roleCache: PlatformRolePermissionStore,
     config: BackendEnvConfig = env,
   ) {
     this.directory = directory;
     this.crypto = cryptoService;
+    this.roleCache = roleCache;
     this.config = config;
   }
 
@@ -57,7 +60,7 @@ export class LoginPlatformAdminCommandHandler
       platformStaffId: user.id,
       email: user.email,
       name: user.name,
-      permissions: PLATFORM_ADMIN_PERMISSIONS,
+      permissions: await this.roleCache.getPermissionsForPlatformUser(user.id),
     });
   }
 }

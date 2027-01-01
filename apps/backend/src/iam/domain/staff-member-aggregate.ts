@@ -6,7 +6,6 @@ import {
   type PermissionEffect,
   STAFF_SUSPENSION_REASON_MIN_LENGTH,
 } from '@/core/domain/shared-types';
-import { type RiskPolicyLookupEntry, validateStaffCode } from '@/iam/domain/device-pairing';
 import type {
   PosStaffProfileUpdatedPayload,
   PosStaffProvisionedPayload,
@@ -27,6 +26,7 @@ import {
   normalizeOptionalText,
   normalizeStaffIdProofs,
 } from '@/iam/domain/staff-access-policy';
+import { type RiskPolicyLookupEntry, validateStaffCode } from '@/iam/domain/terminal-pairing';
 
 export interface StaffMemberAggregateState {
   id: string;

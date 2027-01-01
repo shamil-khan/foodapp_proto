@@ -1,13 +1,13 @@
 import {
-  BranchMenuOverrideTable,
+  BranchCatalogOverrideTable,
   BrandBranchTable,
   BrandTable,
   CatalogBranchProjectionTable,
+  CatalogItemTable,
+  type CatalogSelectionMode,
   CategoryTable,
   ItemModifierTable,
   type KdsRoutingTarget,
-  MenuItemTable,
-  type MenuSelectionMode,
   type PriceApprovalStatus,
   sqlSelect,
 } from '@foodapp/db';
@@ -18,9 +18,9 @@ import type { Query, QueryHandler } from '@/core/application/cqrs';
 import { DomainError } from '@/core/domain/result';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
 
-type MenuItemRow = NonNullable<typeof MenuItemTable._row>;
+type MenuItemRow = NonNullable<typeof CatalogItemTable._row>;
 
-type BranchOverrideRow = NonNullable<typeof BranchMenuOverrideTable._row>;
+type BranchOverrideRow = NonNullable<typeof BranchCatalogOverrideTable._row>;
 
 export interface PosCatalogModifierDto {
   readonly id: string;
@@ -69,7 +69,7 @@ interface PosBranchContextRow {
   readonly brandId: string;
   readonly branchName: string;
   readonly currencyCode: string;
-  readonly menuSelectionMode: string;
+  readonly catalogSelectionMode: string;
 }
 
 export interface PosBranchCatalogDto {
@@ -77,7 +77,7 @@ export interface PosBranchCatalogDto {
   readonly branchId: string;
   readonly branchName: string;
   readonly currencyCode: string;
-  readonly menuSelectionMode: MenuSelectionMode;
+  readonly catalogSelectionMode: CatalogSelectionMode;
   readonly pricingPolicy: PricingPolicyConfig;
   readonly canManageBrandCatalog: boolean;
   readonly canManageBranchLocalItems: boolean;
@@ -93,7 +93,7 @@ export interface GetPosBranchCatalogQuery extends Query<PosBranchCatalogDto> {
 function buildPosCatalogItemDto(params: {
   readonly item: MenuItemRow;
   readonly branchId: string;
-  readonly selectionMode: MenuSelectionMode;
+  readonly selectionMode: CatalogSelectionMode;
   readonly categoryName: string;
   readonly modifiers: readonly PosCatalogModifierDto[];
   readonly override?: BranchOverrideRow;
@@ -156,7 +156,7 @@ export class GetPosBranchCatalogQueryHandler
           pCols.brandId,
           pCols.branchName,
           pCols.currencyCode,
-          pCols.menuSelectionMode,
+          pCols.catalogSelectionMode,
         ])
         .whereEq(pCols.branchId, branchId)
         .activeOnly()
@@ -172,7 +172,7 @@ export class GetPosBranchCatalogQueryHandler
           bCols.id,
           bCols.brandId,
           bCols.name,
-          bCols.menuSelectionMode,
+          bCols.catalogSelectionMode,
         ])
         .whereEq(bCols.id, branchId)
         .activeOnly()
@@ -196,7 +196,7 @@ export class GetPosBranchCatalogQueryHandler
       brandId: rawBranch.brandId,
       branchName: rawBranch.name,
       currencyCode: brand?.currencyCode ?? 'GBP',
-      menuSelectionMode: rawBranch.menuSelectionMode,
+      catalogSelectionMode: rawBranch.catalogSelectionMode,
     };
   }
 
@@ -205,10 +205,12 @@ export class GetPosBranchCatalogQueryHandler
     if (!access.ok) throw new DomainError(access.error.code, access.error.message, 403);
 
     const permCheck = this.authz.assertAnyPermission([
-      'catalog:menu:manage',
+      'catalog:item:read',
+      'catalog:item:create',
+      'catalog:item:update',
       'catalog:price:update',
-      'catalog:price:approve',
-      'pricing:policy:manage',
+      'catalog:price:review',
+      'catalog:policy:update',
       'platform:support:catalog-override',
     ]);
     if (!permCheck.ok) throw new DomainError(permCheck.error.code, permCheck.error.message, 403);
@@ -243,8 +245,8 @@ export class GetPosBranchCatalogQueryHandler
       ]),
     );
 
-    const mCols = MenuItemTable.cols;
-    const oCols = BranchMenuOverrideTable.cols;
+    const mCols = CatalogItemTable.cols;
+    const oCols = BranchCatalogOverrideTable.cols;
     const [menuItems, overrides] =
       categories.length === 0
         ? [
@@ -253,7 +255,7 @@ export class GetPosBranchCatalogQueryHandler
           ]
         : await Promise.all([
             this.readRepo.findMany(
-              sqlSelect(MenuItemTable)
+              sqlSelect(CatalogItemTable)
                 .whereIn(
                   mCols.categoryId,
                   categories.map((c) => c.id),
@@ -263,7 +265,7 @@ export class GetPosBranchCatalogQueryHandler
                 .compile(),
             ),
             this.readRepo.findMany(
-              sqlSelect(BranchMenuOverrideTable)
+              sqlSelect(BranchCatalogOverrideTable)
                 .whereEq(oCols.branchId, branch.branchId)
                 .activeOnly()
                 .compile(),
@@ -281,12 +283,12 @@ export class GetPosBranchCatalogQueryHandler
             sqlSelect(ItemModifierTable)
               .select([
                 modCols.id,
-                modCols.menuItemId,
+                modCols.catalogItemId,
                 modCols.name,
                 modCols.extraPrice,
               ])
               .whereIn(
-                modCols.menuItemId,
+                modCols.catalogItemId,
                 visibleItems.map((i) => i.id),
               )
               .activeOnly()
@@ -295,39 +297,39 @@ export class GetPosBranchCatalogQueryHandler
 
     const modsByItem = new Map<string, PosCatalogModifierDto[]>();
     for (const mod of modifiers) {
-      const list = modsByItem.get(mod.menuItemId) ?? [];
+      const list = modsByItem.get(mod.catalogItemId) ?? [];
       list.push({
         id: mod.id,
         name: mod.name,
         extraPrice: Number.parseFloat(mod.extraPrice),
       });
-      modsByItem.set(mod.menuItemId, list);
+      modsByItem.set(mod.catalogItemId, list);
     }
 
     const overrideMap = new Map(
       overrides.map((o) => [
-        o.menuItemId,
+        o.catalogItemId,
         o,
       ]),
     );
-    const selectionMode = branch.menuSelectionMode as MenuSelectionMode;
+    const selectionMode = branch.catalogSelectionMode as CatalogSelectionMode;
     const canManageBrandCatalog =
       this.authz.isPlatformAdmin() ||
-      (this.authz.hasPermission('catalog:menu:manage') &&
-        this.authz.hasPermission('pricing:policy:manage'));
+      (this.authz.hasPermission('catalog:item:update') &&
+        this.authz.hasPermission('catalog:policy:update'));
     const canManageBranchLocalItems =
       canManageBrandCatalog ||
-      (this.authz.hasPermission('catalog:menu:manage') && policy.allowBranchLocalItems);
+      (this.authz.hasPermission('catalog:item:update') && policy.allowBranchLocalItems);
     return {
       brandId: branch.brandId,
       branchId: branch.branchId,
       branchName: branch.branchName,
       currencyCode: branch.currencyCode,
-      menuSelectionMode: selectionMode,
+      catalogSelectionMode: selectionMode,
       pricingPolicy: policy,
       canManageBrandCatalog,
       canManageBranchLocalItems,
-      canApprovePrices: this.authz.hasPermission('catalog:price:approve'),
+      canApprovePrices: this.authz.hasPermission('catalog:price:review'),
       categories: categories.map((c) => ({
         id: c.id,
         name: c.name,

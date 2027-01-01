@@ -1,4 +1,4 @@
-import type Decimal from 'decimal.js';
+import Decimal from 'decimal.js';
 import type { PaymentChannelMode } from '@/billing/domain/billing-events';
 import { FinancialLedgerAggregate } from '@/billing/domain/financial-ledger-aggregate';
 import { StandardVatStrategy } from '@/billing/domain/vat-strategy';
@@ -45,8 +45,17 @@ export class RecordOrderFinancialsCommandHandler
   }
 
   async execute(cmd: RecordOrderFinancialsCommand): Promise<Result<void>> {
-    const commissionRate = await this.lookup.getBrandPlatformFeeRate(cmd.brandId);
-    const commissionNet = roundMoney(cmd.subtotal.mul(commissionRate).div(100));
+    const terms = await this.lookup.getBrandSubscriptionTerms(cmd.brandId);
+    const shieldRemaining = Decimal.max(
+      new Decimal(0),
+      terms.freeTurnoverShieldAmount.minus(terms.settledTurnoverUsed),
+    );
+    const commissionableSubtotal = roundMoney(
+      Decimal.max(new Decimal(0), cmd.subtotal.minus(shieldRemaining)),
+    );
+    const commissionNet = roundMoney(
+      commissionableSubtotal.mul(terms.commissionRatePercent).div(100),
+    );
     const commissionVat = this.vatStrategy.calculateCommissionVat(commissionNet);
 
     // Rehydrate purely from PgEventStore when stream exists; only load v0 SQL baseline on first event
@@ -68,7 +77,9 @@ export class RecordOrderFinancialsCommandHandler
         vat: cmd.vat,
         deliveryFee: cmd.deliveryFee,
         loyaltyDiscount: cmd.loyaltyDiscount,
-        commissionRatePercent: commissionRate,
+        commissionRatePercent: terms.commissionRatePercent,
+        freeTurnoverShieldAmount: terms.freeTurnoverShieldAmount,
+        settledTurnoverUsed: terms.settledTurnoverUsed,
         commissionVat,
         allowLoyaltyEarn: cmd.allowLoyaltyEarn,
       },

@@ -1,6 +1,6 @@
 import { BrandTable, FinancialLedgerTable, MerchantSettlementTable, sqlSelect } from '@foodapp/db';
 import Decimal from 'decimal.js';
-import type { AuthorizationPolicy } from '@/core/application/authorization';
+import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
 import type { Query, QueryHandler } from '@/core/application/cqrs';
 import { formatMoney } from '@/core/domain/money';
 import { DomainError } from '@/core/domain/result';
@@ -36,7 +36,7 @@ export interface BrandBillingSummaryDto {
 }
 
 export interface GetBrandBillingQuery extends Query<BrandBillingSummaryDto> {
-  readonly brandId: string;
+  readonly brandId?: string;
 }
 
 // Read-only query handler returning unsettled ledger balances, journal lines, and merchant settlements
@@ -45,15 +45,18 @@ export class GetBrandBillingQueryHandler
 {
   private readonly readRepo: ReadRepository;
   private readonly authz: AuthorizationPolicy;
+  private readonly request: RequestContext;
 
-  constructor(readRepo: ReadRepository, authz: AuthorizationPolicy) {
+  constructor(readRepo: ReadRepository, authz: AuthorizationPolicy, request: RequestContext) {
     this.readRepo = readRepo;
     this.authz = authz;
+    this.request = request;
   }
 
   async execute(query: GetBrandBillingQuery): Promise<BrandBillingSummaryDto> {
+    const brandId = query.brandId ?? this.request.brandId ?? '';
     if (!this.authz.isPlatformAdmin()) {
-      const access = this.authz.assertBrandAccess(query.brandId, 'ledger:read');
+      const access = this.authz.assertBrandAccess(brandId, 'ledger:entry:read');
       if (!access.ok) {
         throw new DomainError(access.error.code, access.error.message, 403);
       }
@@ -65,7 +68,7 @@ export class GetBrandBillingQueryHandler
         .select([
           rCols.currencyCode,
         ])
-        .whereEq(rCols.id, query.brandId)
+        .whereEq(rCols.id, brandId)
         .activeOnly()
         .compile(),
     );
@@ -80,7 +83,7 @@ export class GetBrandBillingQueryHandler
         fCols.debitAmount,
         fCols.creditAmount,
       ])
-      .whereEq(fCols.brandId, query.brandId)
+      .whereEq(fCols.brandId, brandId)
       .whereNull(fCols.settlementId)
       .activeOnly()
       .compile();
@@ -95,7 +98,7 @@ export class GetBrandBillingQueryHandler
         fCols.description,
         fCols.createdAt,
       ])
-      .whereEq(fCols.brandId, query.brandId)
+      .whereEq(fCols.brandId, brandId)
       .activeOnly()
       .orderBy(fCols.createdAt, 'DESC')
       .take(50)
@@ -103,7 +106,7 @@ export class GetBrandBillingQueryHandler
 
     const mCols = MerchantSettlementTable.cols;
     const sQ = sqlSelect(MerchantSettlementTable)
-      .whereEq(mCols.brandId, query.brandId)
+      .whereEq(mCols.brandId, brandId)
       .activeOnly()
       .orderBy(mCols.createdAt, 'DESC')
       .take(20)
@@ -128,7 +131,7 @@ export class GetBrandBillingQueryHandler
     }
 
     return {
-      brandId: query.brandId,
+      brandId: brandId,
       currencyCode: brandRow.currencyCode,
       unsettledOnlinePayable: formatMoney(payable),
       unsettledCashReceivable: formatMoney(cashReceivable),

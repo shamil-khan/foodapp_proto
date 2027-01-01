@@ -9,10 +9,18 @@ import {
 } from '@/core/services/openapi-shared';
 
 // Shared storefront & onboarding OpenAPI schemas
-export const KitchenTypeSchema = z.enum([
-  'BRAND_BRANCH',
-  'HOME_KITCHEN',
+export const BrandTypeSchema = z.enum([
+  'SINGLE_BRANCH',
+  'MULTI_BRANCH',
   'CLOUD_KITCHEN',
+  'HOME_KITCHEN',
+]);
+
+export const BillingCycleSchema = z.enum([
+  'MONTHLY',
+  'HALF_YEARLY',
+  'YEARLY',
+  'CUSTOM',
 ]);
 
 export const OperationalStatusSchema = z.enum([
@@ -62,7 +70,7 @@ export const StorefrontBranchSchema = z
     cityKey: z.string(),
     county: z.string().nullable(),
     servesOnline: z.boolean(),
-    kitchenType: KitchenTypeSchema,
+    brandType: BrandTypeSchema,
     operationalStatus: OperationalStatusSchema,
     statusLockedUntil: z.string().nullable(),
     supportsDineIn: z.boolean(),
@@ -95,10 +103,38 @@ export const StorefrontBrandSchema = z
   })
   .openapi('StorefrontBrand');
 
+export const RequestBrandOnboardingOtpBodySchema = z
+  .object({
+    handle: z
+      .string()
+      .min(2)
+      .max(63)
+      .regex(/^[a-z0-9-]+$/i),
+    ownerName: z.string().min(2).max(100),
+    ownerEmail: z.email(),
+    ownerPhone: z.string().min(6).max(30).optional(),
+    countryCode: CountryCodeSchema,
+    planId: z.uuid(),
+    selectedGatewayCode: z.string().min(2).max(32),
+    termsAcceptedVersion: z.string().min(1).max(32),
+    referralPartnerCode: z.string().max(64).nullable().optional(),
+  })
+  .openapi('RequestBrandOnboardingOtpBody');
+
+export const RequestBrandOnboardingOtpResponseSchema = z
+  .object({
+    otpRequestId: z.string(),
+    maskedDestination: z.string(),
+    expiresAt: z.string(),
+    devOtpPreview: z.string().optional(),
+  })
+  .openapi('RequestBrandOnboardingOtpResponse');
+
 export const RegisterBrandResponseSchema = z
   .object({
     brandId: z.string(),
     brandHandle: z.string(),
+    brandType: BrandTypeSchema,
     countryCode: z.string(),
     currencyCode: z.string(),
     branchId: z.string(),
@@ -188,6 +224,8 @@ export const BranchSlugParamsSchema = z.object({
 
 export const RegisterBrandBodySchema = z
   .object({
+    otpRequestId: z.uuid().optional(),
+    otpCode: z.string().length(6).optional(),
     brandName: z.string().min(2).max(120),
     handle: z
       .string()
@@ -197,12 +235,25 @@ export const RegisterBrandBodySchema = z
       .refine((val) => !RESERVED_BRAND_HANDLES.has(val.trim().toLowerCase()), {
         message: 'This brand handle is reserved by the platform.',
       }),
+    brandType: BrandTypeSchema,
+    legalEntityName: z.string().max(160).nullable().optional(),
+    companyRegistrationNumber: z.string().max(64).nullable().optional(),
     countryCode: CountryCodeSchema,
     currencyCode: CurrencyCodeSchema,
     logoUrl: z.string().optional(),
     description: z.string().optional(),
-    kitchenType: KitchenTypeSchema,
-    isMultiBranchEnterprise: z.boolean().optional(),
+    enableCustomerDiscounts: z.boolean().optional(),
+    isVatRegistered: z.boolean().optional(),
+    vatNumber: z.string().max(64).nullable().optional(),
+    billingEmail: z.email().optional(),
+    referralPartnerCode: z.string().max(64).nullable().optional(),
+    selectedGatewayCode: z.string().min(2).max(32),
+    payoutAccountId: z.string().max(128).nullable().optional(),
+    planId: z.uuid(),
+    billingCycle: BillingCycleSchema.default('MONTHLY'),
+    addonModuleKeys: z.array(z.string().min(2).max(32)).optional(),
+    paymentMethodToken: z.string().max(128).nullable().optional(),
+    termsAcceptedVersion: z.string().min(1).max(32),
     branchName: z.string().min(2).max(120),
     branchKey: z.string().min(2).max(63).optional(),
     city: z.string().min(2).max(80),
@@ -235,6 +286,78 @@ export const RegisterBrandBodySchema = z
     ownerPassword: z.string().min(8),
   })
   .openapi('RegisterBrandBody');
+
+export const requestBrandOnboardingOtpRoute = createRoute({
+  method: 'post',
+  path: '/register/request-otp',
+  tags: [
+    'Brands',
+  ],
+  summary: 'Step 1 of 2-step brand onboarding: validate selections and send 6-digit OTP',
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: RequestBrandOnboardingOtpBodySchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'OTP sent',
+      content: {
+        'application/json': {
+          schema: RequestBrandOnboardingOtpResponseSchema,
+        },
+      },
+    },
+    400: {
+      description: 'Validation error',
+      content: {
+        'application/json': {
+          schema: z.union([
+            ValidationErrorResponseSchema,
+            DomainErrorResponseSchema,
+          ]),
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Handle already taken',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
 
 export const listBrandsRoute = createRoute({
   method: 'get',

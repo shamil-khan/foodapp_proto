@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { describe, expect, it } from 'vitest';
-import { MenuSnapshotBuilder } from '@/catalog/domain/menu-snapshot-builder';
+import { CatalogSnapshotBuilder } from '@/catalog/domain/catalog-snapshot-builder';
 import { resolveMenuPricingStrategy } from '@/catalog/domain/pricing-workflow';
 import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
@@ -18,7 +18,7 @@ import type {
 } from '@/orders/domain/order-events';
 import { createFakeUnitOfWork } from '../helpers/fake-uow';
 
-describe('catalog.pricing-workflow & MenuSnapshotBuilder — Strategy & Builder Coverage', () => {
+describe('catalog.pricing-workflow & CatalogSnapshotBuilder — Strategy & Builder Coverage', () => {
   const basePolicy = {
     menuPricingMode: 'THRESHOLD_HYBRID' as const,
     maxDirectPriceDeltaPercent: 10,
@@ -84,7 +84,7 @@ describe('catalog.pricing-workflow & MenuSnapshotBuilder — Strategy & Builder 
   });
 
   it('builds deterministic SHA-256 MenuSnapshot with sorted non-empty categories', () => {
-    const snap = new MenuSnapshotBuilder()
+    const snap = new CatalogSnapshotBuilder()
       .setBranchContext({
         brandId: 'brand-1',
         branchId: 'branch-1',

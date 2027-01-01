@@ -5,7 +5,7 @@ import {
 } from '@/brand/domain/location-privacy';
 
 const baseHomeKitchen: BranchPrivacyInput = {
-  kitchenType: 'HOME_KITCHEN',
+  brandType: 'HOME_KITCHEN',
   postcodeSector: 'E1',
   streetAddress: 'Flat 4, 118 Brick Lane, Whitechapel, London E1 6RL',
   areaLocality: 'Whitechapel',

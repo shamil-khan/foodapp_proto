@@ -40,7 +40,7 @@ export const LoyaltyWalletScopeSchema = z.enum([
 
 export const OrderLineInputSchema = z
   .object({
-    menuItemId: z.uuid(),
+    catalogItemId: z.uuid(),
     quantity: z.number().int().min(1),
     modifierIds: z.array(z.uuid()).readonly().optional(),
   })
@@ -119,7 +119,7 @@ export const CustomerOrderSummaryResponseSchema = z
 export const OrderDetailLineResponseSchema = z
   .object({
     id: z.string(),
-    menuItemId: z.string().nullable(),
+    catalogItemId: z.string().nullable(),
     itemName: z.string(),
     quantity: z.number(),
     frozenPrice: z.string(),

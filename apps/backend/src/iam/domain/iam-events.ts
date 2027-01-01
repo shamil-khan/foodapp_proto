@@ -122,7 +122,7 @@ export interface StaffPinConfiguredPayload {
 }
 
 // Raised when a POS terminal hardware device is paired or re-bound to a branch
-export interface PosDevicePairedPayload {
+export interface PosTerminalPairedPayload {
   readonly deviceId: string;
   readonly brandId: string;
   readonly branchId: string;
@@ -141,7 +141,7 @@ export interface PosDevicePairedPayload {
 }
 
 // Raised when a paired POS terminal is revoked by management
-export interface PosDeviceRevokedPayload {
+export interface PosTerminalRevokedPayload {
   readonly deviceId: string;
   readonly brandId: string;
   readonly branchId: string;
@@ -150,7 +150,7 @@ export interface PosDeviceRevokedPayload {
 }
 
 // Raised when a paired POS terminal is unpaired and soft-deleted
-export interface PosDeviceUnpairedPayload {
+export interface PosTerminalUnpairedPayload {
   readonly deviceId: string;
   readonly brandId: string;
   readonly branchId: string;
@@ -159,7 +159,7 @@ export interface PosDeviceUnpairedPayload {
 }
 
 // Raised when a branch requests hardware terminal provisioning
-export interface DeviceProvisioningRequestedPayload {
+export interface TerminalRequestSubmittedPayload {
   readonly requestId: string;
   readonly brandId: string;
   readonly branchId: string;
@@ -171,7 +171,7 @@ export interface DeviceProvisioningRequestedPayload {
 }
 
 // Raised when a platform admin fulfills a terminal provisioning request
-export interface DeviceProvisioningFulfilledPayload {
+export interface TerminalRequestFulfilledPayload {
   readonly requestId: string;
   readonly brandId: string;
   readonly branchId: string;
@@ -261,15 +261,15 @@ export type StaffOffboardedEvent = DomainEvent<StaffOffboardedPayload>;
 
 export type StaffPinConfiguredEvent = DomainEvent<StaffPinConfiguredPayload>;
 
-export type PosDevicePairedEvent = DomainEvent<PosDevicePairedPayload>;
+export type PosTerminalPairedEvent = DomainEvent<PosTerminalPairedPayload>;
 
-export type PosDeviceRevokedEvent = DomainEvent<PosDeviceRevokedPayload>;
+export type PosTerminalRevokedEvent = DomainEvent<PosTerminalRevokedPayload>;
 
-export type PosDeviceUnpairedEvent = DomainEvent<PosDeviceUnpairedPayload>;
+export type PosTerminalUnpairedEvent = DomainEvent<PosTerminalUnpairedPayload>;
 
-export type DeviceProvisioningRequestedEvent = DomainEvent<DeviceProvisioningRequestedPayload>;
+export type TerminalRequestSubmittedEvent = DomainEvent<TerminalRequestSubmittedPayload>;
 
-export type DeviceProvisioningFulfilledEvent = DomainEvent<DeviceProvisioningFulfilledPayload>;
+export type TerminalRequestFulfilledEvent = DomainEvent<TerminalRequestFulfilledPayload>;
 
 export type CustomerAddressSavedEvent = DomainEvent<CustomerAddressSavedPayload>;
 
@@ -278,3 +278,8 @@ export type CustomerAddressDeletedEvent = DomainEvent<CustomerAddressDeletedPayl
 export type CustomerSearchSavedEvent = DomainEvent<CustomerSearchSavedPayload>;
 
 export type CustomerFavoriteToggledEvent = DomainEvent<CustomerFavoriteToggledPayload>;
+
+export interface PlatformStaffRoleAssignedPayload {
+  readonly userId: string;
+  readonly platformStaffRoleId: string;
+}

@@ -114,7 +114,7 @@ describe('UpdateLoyaltyGovernanceCommandHandler — Merchant Tenant Isolation', 
       brandId: SEED_IDS.ZARAS_BRAND,
       branchId: SEED_IDS.ZARAS_BRANCH,
       permissions: [
-        'pricing:policy:manage',
+        'catalog:policy:update',
       ],
     });
     const authz = new AuthorizationPolicy(req);

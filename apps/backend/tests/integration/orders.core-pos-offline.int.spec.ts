@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { pgPool, redisClient } from '@foodapp/db';
+import { BrandBranchTable, pgPool, redisClient, sqlUpdate } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loginPosStaff } from '../helpers/api-client';
 import { SEED_IDS } from '../helpers/test-fixtures';
@@ -42,7 +42,7 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
             tipAmount: 2.5,
             items: [
               {
-                menuItemId: SEED_IDS.MARGHERITA_ITEM,
+                catalogItemId: SEED_IDS.MARGHERITA_ITEM,
                 quantity: 2,
               },
             ],
@@ -74,7 +74,7 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
             paymentMethod: 'CASH',
             items: [
               {
-                menuItemId: SEED_IDS.NON_EXISTENT,
+                catalogItemId: SEED_IDS.NON_EXISTENT,
                 quantity: 1,
               },
             ],
@@ -89,13 +89,15 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
   });
 
   it('enforces order lifecycle transitions, optimistic rowVersion lock (409), and EXTERNAL_3PL courier dispatch', async () => {
-    await pgPool.query(
-      `UPDATE "BrandBranch" SET "deliveryMode" = 'EXTERNAL_3PL', "deliveryProviderCode" = 'stuart' WHERE "id" = $1`,
-      [
-        SEED_IDS.CLIFTON_BRANCH,
-      ],
-    );
-
+    const bCols = BrandBranchTable.cols;
+    const updBranch = sqlUpdate(BrandBranchTable)
+      .set({
+        deliveryMode: 'EXTERNAL_3PL',
+        deliveryProviderCode: 'stuart',
+      })
+      .whereEq(bCols.id, SEED_IDS.CLIFTON_BRANCH)
+      .compile();
+    await pgPool.query(updBranch.text, Array.from(updBranch.params));
     const placed = await client.post<{
       orderId: string;
     }>(
@@ -105,7 +107,7 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
         customerId: SEED_IDS.CUSTOMER_ALICE,
         items: [
           {
-            menuItemId: SEED_IDS.MARGHERITA_ITEM,
+            catalogItemId: SEED_IDS.MARGHERITA_ITEM,
             quantity: 1,
           },
         ],
@@ -179,7 +181,7 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
       promoCode: 'UKLAUNCH20',
       items: [
         {
-          menuItemId: SEED_IDS.MARGHERITA_ITEM,
+          catalogItemId: SEED_IDS.MARGHERITA_ITEM,
           quantity: 2,
         },
       ],
@@ -194,7 +196,7 @@ describe('orders.core-pos-offline — Core Ordering, Offline POS Sync, KDS & Lif
       promoCode: 'DOES_NOT_EXIST_99',
       items: [
         {
-          menuItemId: SEED_IDS.MARGHERITA_ITEM,
+          catalogItemId: SEED_IDS.MARGHERITA_ITEM,
           quantity: 1,
         },
       ],

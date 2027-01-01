@@ -51,7 +51,6 @@ export class PgSagaRepository {
       .whereEq(cols.sagaType, sagaType)
       .whereEq(cols.correlationId, correlationId)
       .compile();
-
     const existingRow = await tx.queryOne(findQuery);
     if (existingRow) {
       return existingRow as unknown as SagaRecord<TState>;
@@ -67,6 +66,10 @@ export class PgSagaRepository {
         createdBy: actorId,
         updatedBy: actorId,
       })
+      .onConflictDoNothing([
+        cols.sagaType,
+        cols.correlationId,
+      ])
       .returning([
         cols.id,
         cols.sagaType,
@@ -80,10 +83,15 @@ export class PgSagaRepository {
       .compile();
 
     const createdRow = await tx.queryOne(insertQuery);
-    if (!createdRow) {
+    if (createdRow) {
+      return createdRow as unknown as SagaRecord<TState>;
+    }
+
+    const racedRow = await tx.queryOne(findQuery);
+    if (!racedRow) {
       throw new Error(`Failed to persist initial saga state for ${sagaType}:${correlationId}`);
     }
-    return createdRow as unknown as SagaRecord<TState>;
+    return racedRow as unknown as SagaRecord<TState>;
   }
 
   async advanceStep<TState extends Record<string, unknown>>(

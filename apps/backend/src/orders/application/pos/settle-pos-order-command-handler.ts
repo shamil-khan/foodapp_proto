@@ -39,7 +39,7 @@ export class SettlePosOrderCommandHandler implements CommandHandler<SettlePosOrd
       return err(new DomainError('ORDER_NOT_FOUND', `Order ${cmd.orderId} not found.`, 404));
     }
 
-    const access = this.authz.assertBranchAccess(order.snapshot.branchId, 'orders:settle');
+    const access = this.authz.assertBranchAccess(order.snapshot.branchId, 'orders:order:settle');
     if (!access.ok) return access;
 
     const settleRes = order.settleBill(

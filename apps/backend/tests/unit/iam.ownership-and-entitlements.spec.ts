@@ -1,14 +1,14 @@
 import {
+  BRAND_OWNER_PERMISSIONS,
   BRAND_OWNER_ROLE_NAME,
+  BRAND_TYPE_MODULES,
   type BrandPermission,
   STANDARD_OPERATIONAL_ROLE_NAMES,
 } from '@foodapp/db';
 import { describe, expect, it } from 'vitest';
-import { resolveTenantBootstrapPlan } from '@/brand/domain/tenant-bootstrap-strategy';
 import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import { AuthorizationPolicy } from '@/core/application/authorization';
 import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
-import { ListDeviceProvisioningRequestsQueryHandler } from '@/iam/application/devices/list-device-provisioning-requests-query-handler';
 import { CreatePosStaffCommandHandler } from '@/iam/application/staff-roles/create-pos-staff-command-handler';
 import { CreateStaffRoleCommandHandler } from '@/iam/application/staff-roles/create-staff-role-command-handler';
 import { DeleteStaffRoleCommandHandler } from '@/iam/application/staff-roles/delete-staff-role-command-handler';
@@ -18,10 +18,30 @@ import { OffboardPosStaffCommandHandler } from '@/iam/application/staff-roles/of
 import { ReinstatePosStaffCommandHandler } from '@/iam/application/staff-roles/reinstate-pos-staff-command-handler';
 import { SuspendPosStaffCommandHandler } from '@/iam/application/staff-roles/suspend-pos-staff-command-handler';
 import { UpdateStaffRoleCommandHandler } from '@/iam/application/staff-roles/update-staff-role-command-handler';
+import { ListTerminalRequestsQueryHandler } from '@/iam/application/terminals/list-terminal-requests-query-handler';
 import { resolveActiveShiftBranch } from '@/iam/domain/auth-actor';
 import { StaffMemberAggregate } from '@/iam/domain/staff-member-aggregate';
 import { StaffRoleAggregate } from '@/iam/domain/staff-role-aggregate';
-import { DefaultAllowAllEntitlementAdapter } from '@/iam/infrastructure/default-allow-all-entitlement-adapter';
+
+const allowAllEntitlements = {
+  getBrandEntitlements: async (brandId: string) => ({
+    brandId,
+    brandType: 'MULTI_BRANCH' as const,
+    activeModules: [
+      'ORDERS_ONLINE',
+      'ORDERS_DINE_IN',
+      'CATALOG',
+      'BRAND_CORE',
+      'TEAM_POS',
+      'LEDGER',
+      'MULTI_BRANCH',
+    ] as const,
+    eligiblePermissions: BRAND_OWNER_PERMISSIONS,
+    maxBranches: null,
+    planCode: 'GB_MULTI_STANDARD',
+  }),
+};
+
 import { iamCrypto } from '@/iam/infrastructure/iam-crypto-adapter';
 import {
   buildPlatformAdminContext,
@@ -31,23 +51,10 @@ import {
 
 describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspension & Entitlement Port', () => {
   it('seeds full operational role templates (including BRAND_ADMIN) for both single-site and multi-branch brands', () => {
-    const singleSite = resolveTenantBootstrapPlan({
-      kitchenType: 'BRAND_BRANCH',
-      isMultiBranchEnterprise: false,
-    });
-    const enterprise = resolveTenantBootstrapPlan({
-      kitchenType: 'BRAND_BRANCH',
-      isMultiBranchEnterprise: true,
-    });
-
-    expect(singleSite.ownerRoleName).toBe(BRAND_OWNER_ROLE_NAME);
-    expect(enterprise.ownerRoleName).toBe(BRAND_OWNER_ROLE_NAME);
+    expect(BRAND_OWNER_ROLE_NAME).toBe('BRAND_OWNER');
     expect(STANDARD_OPERATIONAL_ROLE_NAMES).toContain('BRAND_ADMIN');
-
-    for (const roleName of STANDARD_OPERATIONAL_ROLE_NAMES) {
-      expect(singleSite.rolesToSeed).toContain(roleName);
-      expect(enterprise.rolesToSeed).toContain(roleName);
-    }
+    expect(BRAND_TYPE_MODULES.HOME_KITCHEN).not.toContain('TEAM_POS');
+    expect(BRAND_TYPE_MODULES.MULTI_BRANCH).toContain('MULTI_BRANCH');
   });
 
   it('blocks duplicate staffCode (409), direct OWNER assignment (403), and non-owner BRAND_ADMIN appointment (403)', async () => {
@@ -69,20 +76,21 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
         roleExists: true,
         roleName: roleId === 'role-brand-owner' ? 'BRAND_OWNER' : 'BRAND_ADMIN',
         rolePermissions: [
-          'orders:read',
+          'orders:order:read',
         ] as readonly BrandPermission[],
       }),
     };
     const nonOwnerReq = buildPosStaffContext({
       permissions: [
-        'staff:manage',
-        'orders:read',
+        'staff:member:create',
+        'staff:member:update',
+        'orders:order:read',
       ],
     });
     const handler = new CreatePosStaffCommandHandler(
       committer,
       lookup as never,
-      new DefaultAllowAllEntitlementAdapter(),
+      allowAllEntitlements,
       iamCrypto,
       new AuthorizationPolicy(nonOwnerReq),
       nonOwnerReq,
@@ -143,7 +151,7 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
           brandId: SEED_IDS.PIZZA_HUT_BRAND,
           name: reserved,
           permissions: [
-            'orders:read',
+            'orders:order:read',
           ],
         },
         {
@@ -161,21 +169,29 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
     const restrictedEntitlements = {
       getBrandEntitlements: async (brandId: string) => ({
         brandId,
+        brandType: 'SINGLE_BRANCH' as const,
+        activeModules: [
+          'ORDERS_ONLINE',
+          'CATALOG',
+          'BRAND_CORE',
+          'TEAM_POS',
+          'LEDGER',
+        ] as const,
         eligiblePermissions: [
-          'brand:ownership',
-          'orders:read',
-          'orders:place',
+          'brand:ownership:hold',
+          'orders:order:read',
+          'orders:order:place',
         ] as readonly BrandPermission[],
         maxBranches: 1,
-        planCode: 'SINGLE_SITE',
+        planCode: 'GB_SINGLE_RESTAURANT',
       }),
     };
 
     const req = buildPosStaffContext({
       permissions: [
-        'staff:roles:manage',
-        'brand:branches:create',
-        'orders:read',
+        'staff:role:create',
+        'brand:branch:create',
+        'orders:order:read',
       ],
     });
     const handler = new CreateStaffRoleCommandHandler(
@@ -195,8 +211,8 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
       brandId: SEED_IDS.PIZZA_HUT_BRAND,
       name: 'EXPANSION_LEAD',
       permissions: [
-        'orders:read',
-        'brand:branches:create',
+        'orders:order:read',
+        'brand:branch:create',
       ],
     });
     expect(roleRes.ok).toBe(false);
@@ -215,15 +231,15 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
       brandId: SEED_IDS.PIZZA_HUT_BRAND,
     });
     expect(catalogRes.permissions).toEqual([
-      'orders:read',
-      'orders:place',
+      'orders:order:read',
+      'orders:order:place',
     ]);
   });
 
   it('allows staff:manage-only managers to read brand staff roles', async () => {
     const req = buildPosStaffContext({
       permissions: [
-        'staff:manage',
+        'staff:member:update',
       ],
     });
     const readRepo = {
@@ -292,7 +308,8 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
       actorId: 'peer-admin-1',
       brandId: SEED_IDS.PIZZA_HUT_BRAND,
       permissions: [
-        'staff:manage',
+        'staff:member:suspend',
+        'staff:member:reinstate',
       ],
     });
     const peerSuspendHandler = new SuspendPosStaffCommandHandler(
@@ -315,8 +332,9 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
       actorId: SEED_IDS.TOM_STAFF,
       brandId: SEED_IDS.PIZZA_HUT_BRAND,
       permissions: [
-        'brand:ownership',
-        'staff:manage',
+        'brand:ownership:hold',
+        'staff:member:suspend',
+        'staff:member:reinstate',
       ],
     });
     const ownerSuspendHandler = new SuspendPosStaffCommandHandler(
@@ -355,7 +373,7 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
 
     const platformReq = buildPlatformAdminContext({
       permissions: [
-        'platform:brands:manage',
+        'platform:brand:status-update',
       ],
     });
     const platformSuspendHandler = new SuspendPosStaffCommandHandler(
@@ -427,7 +445,7 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
     expect(ownerAgg.snapshot.isOffboarded).toBe(true);
   });
 
-  it('covers OffboardPosStaffCommandHandler, ListDeviceProvisioningRequestsQueryHandler, resolveActiveShiftBranch & StaffMemberAggregate edge branches', async () => {
+  it('covers OffboardPosStaffCommandHandler, ListTerminalRequestsQueryHandler, resolveActiveShiftBranch & StaffMemberAggregate edge branches', async () => {
     const emptyBranchRes = resolveActiveShiftBranch({
       assignedBranches: [],
     });
@@ -528,9 +546,9 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
     const ownerReq = buildPosStaffContext({
       actorId: SEED_IDS.TOM_STAFF,
       permissions: [
-        'brand:ownership',
-        'staff:manage',
-        'pos:devices:pair',
+        'brand:ownership:hold',
+        'staff:member:offboard',
+        'pos:terminal:pair',
       ],
     });
     const offboardHandler = new OffboardPosStaffCommandHandler(
@@ -561,7 +579,7 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
     const fakeReadRepo = {
       findMany: async () => [],
     };
-    const staffListReqHandler = new ListDeviceProvisioningRequestsQueryHandler(
+    const staffListReqHandler = new ListTerminalRequestsQueryHandler(
       fakeReadRepo as never,
       new AuthorizationPolicy(ownerReq),
       ownerReq,
@@ -569,7 +587,7 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
     expect(await staffListReqHandler.execute({})).toEqual([]);
 
     const adminReq = buildPlatformAdminContext();
-    const adminListReqHandler = new ListDeviceProvisioningRequestsQueryHandler(
+    const adminListReqHandler = new ListTerminalRequestsQueryHandler(
       fakeReadRepo as never,
       new AuthorizationPolicy(adminReq),
       adminReq,
@@ -594,7 +612,7 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
         description: 'System cashier',
         isSystemRole: true,
         permissions: [
-          'orders:read',
+          'orders:order:read',
         ],
         isDeleted: false,
       },
@@ -612,7 +630,7 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
         description: null,
         isSystemRole: false,
         permissions: [
-          'orders:read',
+          'orders:order:read',
         ],
         isDeleted: false,
       },
@@ -620,9 +638,10 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
 
     const mgrReq = buildPosStaffContext({
       permissions: [
-        'staff:roles:manage',
-        'orders:read',
-        'orders:place',
+        'staff:role:update',
+        'staff:role:delete',
+        'orders:order:read',
+        'orders:order:place',
       ],
     });
     const roleDir = {
@@ -640,7 +659,7 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
         commit: async () => {},
       },
       roleDir as never,
-      new DefaultAllowAllEntitlementAdapter(),
+      allowAllEntitlements,
       new AuthorizationPolicy(mgrReq),
       mgrReq,
     );
@@ -649,7 +668,7 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
         await updRole.execute({
           roleId: 'missing',
           permissions: [
-            'orders:read',
+            'orders:order:read',
           ],
         })
       ).ok,
@@ -659,7 +678,7 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
         await updRole.execute({
           roleId: 'role-sys-1',
           permissions: [
-            'orders:read',
+            'orders:order:read',
           ],
         })
       ).ok,
@@ -669,8 +688,8 @@ describe('iam.ownership-and-entitlements — Single Owner, Brand Admin, Suspensi
         await updRole.execute({
           roleId: 'role-cust-1',
           permissions: [
-            'orders:read',
-            'orders:place',
+            'orders:order:read',
+            'orders:order:place',
           ],
         })
       ).ok,

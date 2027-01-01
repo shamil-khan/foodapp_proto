@@ -81,7 +81,7 @@ export class RefundOrderCommandHandler
       return err(new DomainError('ORDER_NOT_FOUND', 'Order not found.', 404));
     }
 
-    const access = this.authz.assertBranchAccess(order.branchId, 'orders:settle');
+    const access = this.authz.assertBranchAccess(order.branchId, 'orders:refund:create');
     if (!access.ok) return access;
 
     const refundAmt = roundMoney(cmd.amount);

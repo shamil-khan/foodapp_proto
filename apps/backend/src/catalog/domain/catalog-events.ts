@@ -9,7 +9,7 @@ export type MenuPricingMode =
   | 'BRANCH_APPROVAL_REQUIRED'
   | 'THRESHOLD_HYBRID';
 
-export type MenuSelectionMode = 'OPT_OUT_DEFAULT' | 'OPT_IN_ONLY';
+export type CatalogSelectionMode = 'OPT_OUT_DEFAULT' | 'OPT_IN_ONLY';
 
 export interface CategoryUpsertedPayload {
   readonly categoryId: string;
@@ -24,8 +24,8 @@ export interface CategoryDeletedPayload {
   readonly brandId: string;
 }
 
-export interface MenuItemUpsertedPayload {
-  readonly menuItemId: string;
+export interface CatalogItemUpsertedPayload {
+  readonly catalogItemId: string;
   readonly brandId: string;
   readonly categoryId: string;
   readonly branchId: string | null;
@@ -41,8 +41,8 @@ export interface MenuItemUpsertedPayload {
   readonly isNew: boolean;
 }
 
-export interface MenuItemDeletedPayload {
-  readonly menuItemId: string;
+export interface CatalogItemDeletedPayload {
+  readonly catalogItemId: string;
   readonly brandId: string;
   readonly branchId: string | null;
 }
@@ -60,7 +60,7 @@ export interface ResolvedItemModifier {
 }
 
 export interface ItemModifiersReplacedPayload {
-  readonly menuItemId: string;
+  readonly catalogItemId: string;
   readonly brandId: string;
   readonly branchId: string | null;
   readonly modifiers: readonly ResolvedItemModifier[];
@@ -80,12 +80,12 @@ export interface PricingPolicyUpsertedPayload {
   readonly isNew: boolean;
 }
 
-export interface BranchMenuOverrideOutcome {
+export interface BranchCatalogOverrideOutcome {
   readonly approvalStatus: PriceApprovalStatus;
 }
 
-export interface BranchMenuOverrideUpsertedPayload {
-  readonly menuItemId: string;
+export interface BranchCatalogOverrideUpsertedPayload {
+  readonly catalogItemId: string;
   readonly brandId: string;
   readonly branchId: string;
   readonly defaultIncluded: boolean;
@@ -97,8 +97,8 @@ export interface BranchMenuOverrideUpsertedPayload {
   readonly pendingPriceOverride: number | null;
 }
 
-export interface BranchMenuOverrideReviewedPayload {
-  readonly menuItemId: string;
+export interface BranchCatalogOverrideReviewedPayload {
+  readonly catalogItemId: string;
   readonly brandId: string;
   readonly branchId: string;
   readonly overrideRowId: string;
@@ -107,35 +107,61 @@ export interface BranchMenuOverrideReviewedPayload {
   readonly reviewNote: string | null;
 }
 
-export interface BranchMenuUpdatedPayload {
+export interface BranchCatalogUpdatedPayload {
   readonly branchId: string;
   readonly brandId: string;
   readonly reason: string;
 }
 
-export interface BrandMenuUpdatedPayload {
+export interface BrandCatalogUpdatedPayload {
   readonly brandId: string;
   readonly categoryId?: string;
-  readonly menuItemId?: string;
+  readonly catalogItemId?: string;
 }
 
 export interface BranchCreatedCatalogPayload {
   readonly branchId: string;
   readonly brandId: string;
   readonly name: string;
-  readonly isMultiBranchEnterprise: boolean;
+  readonly brandType: string;
 }
 
 export interface BranchSettingsUpdatedCatalogPayload {
   readonly branchId: string;
   readonly brandId: string;
-  readonly menuSelectionMode?: MenuSelectionMode;
+  readonly catalogSelectionMode?: CatalogSelectionMode;
 }
 
-export type BranchMenuUpdatedEvent = DomainEvent<BranchMenuUpdatedPayload>;
+export type BranchCatalogUpdatedEvent = DomainEvent<BranchCatalogUpdatedPayload>;
 
-export type BrandMenuUpdatedEvent = DomainEvent<BrandMenuUpdatedPayload>;
+export type BrandCatalogUpdatedEvent = DomainEvent<BrandCatalogUpdatedPayload>;
 
 export type BranchCreatedCatalogEvent = DomainEvent<BranchCreatedCatalogPayload>;
 
 export type BranchSettingsUpdatedCatalogEvent = DomainEvent<BranchSettingsUpdatedCatalogPayload>;
+
+export type DiscountPresetType = 'PERCENTAGE' | 'FIXED_AMOUNT';
+
+export interface BrandDiscountPresetCreatedPayload {
+  readonly presetId: string;
+  readonly brandId: string;
+  readonly label: string;
+  readonly discountType: DiscountPresetType;
+  readonly discountValue: string;
+  readonly sortOrder: number;
+}
+
+export interface BrandDiscountPresetUpdatedPayload {
+  readonly presetId: string;
+  readonly brandId: string;
+  readonly label: string;
+  readonly discountType: DiscountPresetType;
+  readonly discountValue: string;
+  readonly isActive: boolean;
+  readonly sortOrder: number;
+}
+
+export interface BrandDiscountPresetDeletedPayload {
+  readonly presetId: string;
+  readonly brandId: string;
+}

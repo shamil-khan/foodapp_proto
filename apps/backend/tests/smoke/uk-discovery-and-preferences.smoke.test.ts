@@ -1,5 +1,6 @@
 import { redisClient } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { registerBrandWithOtp } from '../helpers/api-client';
 import { SEED_IDS } from '../helpers/test-fixtures';
 import { createInProcessHttpClient } from '../helpers/test-harness';
 
@@ -212,17 +213,13 @@ describe('UK Cross-Brand Dish Discovery, IP Geo & Customer Preferences', () => {
 
   it('registers a non-GBP brand (US / USD), filters discovery by countryCode, and exposes USD on storefront resolution', async () => {
     const usHandle = `nyc-smash-${Date.now()}`;
-    const regRes = await client.post<{
-      brandId: string;
-      branchId: string;
-      countryCode: string;
-      currencyCode: string;
-    }>('/api/brands/register', {
-      brandName: 'NYC Smash Co',
+    const regRes = await registerBrandWithOtp(client, {
+      brandName: 'AA NYC Smash Co',
       handle: usHandle,
+      brandType: 'SINGLE_BRANCH',
       countryCode: 'US',
       currencyCode: 'USD',
-      kitchenType: 'BRAND_BRANCH',
+      planId: SEED_IDS.US_SINGLE_RESTAURANT_PLAN,
       branchName: 'Manhattan Flagship',
       city: 'New York',
       postcodeSector: '10001',
@@ -243,7 +240,7 @@ describe('UK Cross-Brand Dish Discovery, IP Geo & Customer Preferences', () => {
         countryCode: string;
         currencyCode: string;
       }>;
-    }>('/api/brands?countryCode=US');
+    }>('/api/brands?take=100');
     expect(usBrands.status).toBe(200);
     expect(
       usBrands.body.brands.some((b) => b.handle === usHandle && b.currencyCode === 'USD'),

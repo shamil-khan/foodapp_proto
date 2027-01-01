@@ -102,7 +102,7 @@ export type OrdersPosProvides = {
     Spec<GetOrderEventsSinceQueryHandler, 'scoped'>,
     'request'
   >;
-  orderPosController: WithRequirements<Spec<OrderPosController, 'scoped'>, 'log' | 'request'>;
+  orderPosController: Spec<OrderPosController, 'singleton'>;
 };
 
 // Registers 3PL courier adapter, POS command handlers, and order read-model query handlers
@@ -199,9 +199,8 @@ export function registerOrdersPosBindings(
       [
         CORE_TOKENS.COMMAND_BUS,
         CORE_TOKENS.QUERY_BUS,
-        CORE_TOKENS.REQUEST,
       ],
-      'scoped',
+      'singleton',
     );
 }
 
@@ -211,14 +210,14 @@ export function registerOrdersPosCommands(
   commandBus: CommandBus,
 ): void {
   commandBus.register('PlacePosOrder', c.get(ORDERS_POS_TOKENS.PLACE_ORDER_HANDLER), {
-    requiredPermission: 'orders:place',
+    requiredPermission: 'orders:order:place',
   });
   commandBus.register('TransitionOrderStatus', c.get(ORDERS_POS_TOKENS.TRANSITION_ORDER_HANDLER));
   commandBus.register('SettlePosOrder', c.get(ORDERS_POS_TOKENS.SETTLE_ORDER_HANDLER), {
-    requiredPermission: 'orders:settle',
+    requiredPermission: 'orders:order:settle',
   });
   commandBus.register('SyncPosOrders', c.get(ORDERS_POS_TOKENS.SYNC_POS_ORDERS_HANDLER), {
-    requiredPermission: 'orders:place',
+    requiredPermission: 'orders:order:place',
   });
 }
 
@@ -228,7 +227,7 @@ export function registerOrdersPosQueries(
   queryBus: QueryBus,
 ): void {
   queryBus.register('GetBranchOrders', c.get(ORDERS_POS_TOKENS.GET_ORDERS_HANDLER), {
-    requiredPermission: 'orders:read',
+    requiredPermission: 'orders:order:read',
   });
   queryBus.register('GetOrderById', c.get(ORDERS_POS_TOKENS.GET_ORDER_BY_ID_HANDLER));
   queryBus.register('GetOrderEventsSince', c.get(ORDERS_POS_TOKENS.GET_ORDER_EVENTS_SINCE_HANDLER));

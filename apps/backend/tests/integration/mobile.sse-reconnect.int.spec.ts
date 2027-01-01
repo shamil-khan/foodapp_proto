@@ -13,22 +13,31 @@ describe('mobile.sse-reconnect — Mobile SSE Stream & Last-Event-ID Replay', ()
   });
 
   it('replays missed status events in strict sequence order when reconnecting with Last-Event-ID', async () => {
-    const orderId = await withScopedServices(buildCustomerContext(), async (customerScope) => {
-      const checkout = await customerScope.get('commandBus').dispatch('CheckoutOrder', {
-        branchId: SEED_IDS.EDGBASTON_BRANCH,
-        orderSource: 'ONLINE_DELIVERY',
-        paymentMethod: 'ONLINE_GATEWAY',
-        paymentToken: 'tok_visa_approved',
-        items: [
-          {
-            menuItemId: SEED_IDS.MARGHERITA_ITEM,
-            quantity: 1,
-          },
+    const orderId = await withScopedServices(
+      buildCustomerContext(SEED_IDS.CUSTOMER_ALICE, {
+        permissions: [
+          'storefront:order:place',
+          'storefront:order:read',
+          'loyalty:wallet:read',
         ],
-      });
-      expect(checkout.ok).toBe(true);
-      return checkout.ok ? checkout.value.orderId : '';
-    });
+      }),
+      async (customerScope) => {
+        const checkout = await customerScope.get('commandBus').dispatch('CheckoutOrder', {
+          branchId: SEED_IDS.EDGBASTON_BRANCH,
+          orderSource: 'ONLINE_DELIVERY',
+          paymentMethod: 'ONLINE_GATEWAY',
+          paymentToken: 'tok_visa_approved',
+          items: [
+            {
+              catalogItemId: SEED_IDS.MARGHERITA_ITEM,
+              quantity: 1,
+            },
+          ],
+        });
+        expect(checkout.ok).toBe(true);
+        return checkout.ok ? checkout.value.orderId : '';
+      },
+    );
 
     if (!orderId) return;
 

@@ -56,8 +56,8 @@ export class UpdateLoyaltyGovernanceCommandHandler
       }
       const access = this.authz.assertBrandAccess(
         cmd.brandId,
-        'pricing:policy:manage',
-        'platform:support:loyalty-governance',
+        'catalog:policy:update',
+        'platform:support:loyalty-policy',
       );
       if (!access.ok) return access;
       targetBrandId = cmd.brandId;

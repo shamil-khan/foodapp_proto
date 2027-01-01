@@ -67,10 +67,7 @@ export type OrdersStorefrontProvides = {
     Spec<ListCustomerOrdersQueryHandler, 'scoped'>,
     'request'
   >;
-  orderStorefrontController: WithRequirements<
-    Spec<OrderStorefrontController, 'scoped'>,
-    'log' | 'request'
-  >;
+  orderStorefrontController: Spec<OrderStorefrontController, 'singleton'>;
 };
 
 // Registers shared OrderLookupAdapter, RedisCartService, payment gateway, checkout saga & storefront handlers
@@ -149,9 +146,8 @@ export function registerOrdersStorefrontBindings(
         CORE_TOKENS.QUERY_BUS,
         ORDERS_STOREFRONT_TOKENS.CART_SERVICE,
         CORE_TOKENS.EVENT_BUS,
-        CORE_TOKENS.REQUEST,
       ],
-      'scoped',
+      'singleton',
     );
 }
 

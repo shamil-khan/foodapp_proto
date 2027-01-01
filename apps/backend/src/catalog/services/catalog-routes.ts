@@ -7,12 +7,12 @@ import {
 } from '@/catalog/services/catalog-discovery-schemas';
 import {
   reviewPriceOverrideRoute,
-  upsertBranchMenuOverrideRoute,
+  upsertBranchCatalogOverrideRoute,
   upsertPricingPolicyRoute,
 } from '@/catalog/services/catalog-pricing-schemas';
 import { mountPosCatalogManagementRoutes } from '@/catalog/services/pos-catalog-routes';
 import { listBrandCategoriesRoute } from '@/catalog/services/pos-category-schemas';
-import { createMenuItemRoute } from '@/catalog/services/pos-item-schemas';
+import { createCatalogItemRoute } from '@/catalog/services/pos-item-schemas';
 import type { AppEnv } from '@/container';
 import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
@@ -39,48 +39,50 @@ export const posCatalogRoutes = new OpenAPIHono<AppEnv>({
 posCatalogRoutes.use(
   '/pricing-policy',
   guard(
-    AuthPolicy.tenantOrElevatedPermission(
+    AuthPolicy.brandOrElevatedPermission(
       'platform:support:catalog-override',
-      'pricing:policy:manage',
+      'catalog:policy:update',
     ),
   ),
 );
 posCatalogRoutes.use(
   '/branches/:branchId/menu/:itemId',
   guard(
-    AuthPolicy.tenantOrElevatedPermission(
+    AuthPolicy.brandOrElevatedPermission(
       'platform:support:catalog-override',
-      'catalog:menu:manage',
+      'catalog:item:update',
     ),
   ),
 );
 posCatalogRoutes.use(
   '/branches/:branchId/menu/:itemId/review',
   guard(
-    AuthPolicy.tenantOrElevatedPermission(
+    AuthPolicy.brandOrElevatedPermission(
       'platform:support:catalog-override',
-      'catalog:price:approve',
+      'catalog:price:review',
     ),
   ),
 );
 posCatalogRoutes.get(
   '/categories',
   guard(
-    AuthPolicy.tenantOrElevatedPermission(
+    AuthPolicy.brandOrElevatedPermission(
       'platform:support:catalog-override',
-      'catalog:menu:manage',
+      'catalog:item:read',
+      'catalog:item:create',
+      'catalog:item:update',
       'catalog:price:update',
-      'catalog:price:approve',
-      'pricing:policy:manage',
+      'catalog:price:review',
+      'catalog:policy:update',
     ),
   ),
 );
 posCatalogRoutes.post(
   '/items',
   guard(
-    AuthPolicy.tenantOrElevatedPermission(
+    AuthPolicy.brandOrElevatedPermission(
       'platform:support:catalog-override',
-      'catalog:menu:manage',
+      'catalog:item:create',
     ),
   ),
 );
@@ -90,10 +92,10 @@ posCatalogRoutes.openapi(upsertPricingPolicyRoute, (c) =>
     .get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER)
     .upsertPricingPolicy(c, c.req.valid('json')),
 );
-posCatalogRoutes.openapi(upsertBranchMenuOverrideRoute, (c) =>
+posCatalogRoutes.openapi(upsertBranchCatalogOverrideRoute, (c) =>
   c.var.di
     .get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER)
-    .upsertBranchMenuOverride(c, c.req.valid('param'), c.req.valid('json')),
+    .upsertBranchCatalogOverride(c, c.req.valid('param'), c.req.valid('json')),
 );
 posCatalogRoutes.openapi(reviewPriceOverrideRoute, (c) =>
   c.var.di
@@ -105,8 +107,8 @@ posCatalogRoutes.openapi(listBrandCategoriesRoute, (c) =>
     .get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER)
     .listBrandCategories(c, c.req.valid('query')),
 );
-posCatalogRoutes.openapi(createMenuItemRoute, (c) =>
-  c.var.di.get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER).createMenuItem(c, c.req.valid('json')),
+posCatalogRoutes.openapi(createCatalogItemRoute, (c) =>
+  c.var.di.get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER).createCatalogItem(c, c.req.valid('json')),
 );
 
 mountPosCatalogManagementRoutes(posCatalogRoutes);

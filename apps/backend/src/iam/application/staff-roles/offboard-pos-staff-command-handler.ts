@@ -46,7 +46,7 @@ export class OffboardPosStaffCommandHandler implements CommandHandler<OffboardPo
     const isPlatformAdmin = this.authz.isPlatformAdmin();
 
     if (!isPlatformAdmin) {
-      const access = this.authz.assertBrandAccess(brandId, 'staff:manage');
+      const access = this.authz.assertBrandAccess(brandId, 'staff:member:offboard');
       if (!access.ok) return access;
     }
 
@@ -56,7 +56,7 @@ export class OffboardPosStaffCommandHandler implements CommandHandler<OffboardPo
         offboardedByActorId: this.request.actorId,
         isSelf: this.request.actorSource === 'POS_STAFF' && this.request.actorId === staff.id,
         isPlatformAdmin,
-        actorHasBrandOwnership: this.authz.hasPermission('brand:ownership'),
+        actorHasBrandOwnership: this.authz.hasPermission('brand:ownership:hold'),
         targetRoleName,
       },
       {

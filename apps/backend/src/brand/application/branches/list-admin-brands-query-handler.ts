@@ -9,7 +9,8 @@ export interface AdminBrandSummaryDto {
   readonly countryCode: string;
   readonly currencyCode: string;
   readonly isActiveOverride: boolean;
-  readonly platformFeeRate: string;
+  readonly brandType: string;
+  readonly isPayoutHeld: boolean;
   readonly branchCount: number;
   readonly createdAt: string;
 }
@@ -38,7 +39,8 @@ export class ListAdminBrandsQueryHandler
         rCols.countryCode,
         rCols.currencyCode,
         rCols.isActiveOverride,
-        rCols.platformFeeRate,
+        rCols.brandType,
+        rCols.isPayoutHeld,
         rCols.createdAt,
       ])
       .activeOnly();
@@ -74,7 +76,8 @@ export class ListAdminBrandsQueryHandler
       countryCode: b.countryCode,
       currencyCode: b.currencyCode,
       isActiveOverride: b.isActiveOverride,
-      platformFeeRate: b.platformFeeRate,
+      brandType: b.brandType,
+      isPayoutHeld: b.isPayoutHeld,
       branchCount: countMap.get(b.id) ?? 0,
       createdAt: new Date(b.createdAt).toISOString(),
     }));

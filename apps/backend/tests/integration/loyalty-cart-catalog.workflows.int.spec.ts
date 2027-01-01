@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
+  BrandBranchTable,
   LoyaltyLedgerTable,
   LoyaltyProgramPolicyTable,
+  OrderTable,
   pgPool,
   redisClient,
   sqlInsert,
@@ -49,6 +51,7 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
   });
 
   it('exercises Loyalty wallet commands hold, settle, release, merchant offset & audit clawback', async () => {
+    const walletCustomerId = randomUUID();
     const pCols = LoyaltyProgramPolicyTable.cols;
     const resetPolicy = sqlUpdate(LoyaltyProgramPolicyTable)
       .set({
@@ -65,183 +68,211 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
         name: 'Loyalty Test User',
       });
       expect(loginRes.ok).toBe(true);
-      return loginRes.ok ? loginRes.value.customerId : SEED_IDS.CUSTOMER_ALICE;
+      return loginRes.ok ? loginRes.value.customerId : walletCustomerId;
     });
 
-    await withScopedServices(buildCustomerContext(testCustomerId), async (customerScope) => {
-      const uow = customerScope.get('uow');
-      const commandBus = customerScope.get('commandBus');
-      const lCols = LoyaltyLedgerTable.cols;
+    await withScopedServices(
+      buildCustomerContext(testCustomerId, {
+        permissions: [
+          'storefront:order:place',
+          'storefront:order:read',
+          'loyalty:wallet:read',
+          'loyalty:read' as never,
+        ],
+      }),
+      async (customerScope) => {
+        const uow = customerScope.get('uow');
+        const commandBus = customerScope.get('commandBus');
+        const lCols = LoyaltyLedgerTable.cols;
 
-      const seedRow = await uow.queryOne(
-        sqlInsert(LoyaltyLedgerTable)
+        const seedRow = await uow.queryOne(
+          sqlInsert(LoyaltyLedgerTable)
+            .values({
+              userId: testCustomerId,
+              holderType: 'CUSTOMER',
+              holderId: testCustomerId,
+              issuerScope: 'PLATFORM',
+              txType: 'EARNED',
+              sourceType: 'PROMO_BONUS',
+              status: 'AVAILABLE',
+              pointsDelta: 500,
+              createdBy: SEED_IDS.TOM_STAFF,
+              updatedBy: SEED_IDS.TOM_STAFF,
+            })
+            .returning([
+              lCols.id,
+            ])
+            .compile(),
+        );
+        const seedEntryId = seedRow?.id ?? '';
+        expect(seedEntryId).toBeTruthy();
+
+        const orderId = randomUUID();
+        const insOrd1 = sqlInsert(OrderTable)
           .values({
-            userId: testCustomerId,
-            holderType: 'CUSTOMER',
-            holderId: testCustomerId,
-            issuerScope: 'PLATFORM',
-            txType: 'EARNED',
-            sourceType: 'PROMO_BONUS',
-            status: 'AVAILABLE',
-            pointsDelta: 500,
+            id: orderId,
+            branchId: SEED_IDS.CLIFTON_BRANCH,
+            currencyCode: 'GBP',
+            customerId: testCustomerId,
+            status: 'PLACED',
+            subtotal: '20.00',
+            totalAmount: '24.00',
             createdBy: SEED_IDS.TOM_STAFF,
             updatedBy: SEED_IDS.TOM_STAFF,
           })
-          .returning([
-            lCols.id,
-          ])
-          .compile(),
-      );
-      const seedEntryId = seedRow?.id ?? '';
-      expect(seedEntryId).toBeTruthy();
-
-      const orderId = randomUUID();
-      await pgPool.query(
-        `INSERT INTO "Order" ("id", "branchId", "currencyCode", "customerId", "status", "subtotal", "totalAmount", "createdBy", "updatedBy")
-         VALUES ($1, $2, 'GBP', $3, 'PLACED', '20.00', '24.00', $4, $4)`,
-        [
+          .compile();
+        await pgPool.query(insOrd1.text, Array.from(insOrd1.params));
+        const holdRes = await commandBus.dispatch('HoldCheckoutPoints', {
+          userId: testCustomerId,
+          brandId: SEED_IDS.PIZZA_HUT_BRAND,
           orderId,
-          SEED_IDS.CLIFTON_BRANCH,
-          testCustomerId,
-          SEED_IDS.TOM_STAFF,
-        ],
-      );
-      const holdRes = await commandBus.dispatch('HoldCheckoutPoints', {
-        userId: testCustomerId,
-        brandId: SEED_IDS.PIZZA_HUT_BRAND,
-        orderId,
-        issuerScope: 'PLATFORM',
-        pointsToHold: 100,
-        allowLoyaltyRedeem: true,
-        actorId: testCustomerId,
-      });
-      expect(holdRes.ok).toBe(true);
+          issuerScope: 'PLATFORM',
+          pointsToHold: 100,
+          allowLoyaltyRedeem: true,
+          actorId: testCustomerId,
+        });
+        expect(holdRes.ok).toBe(true);
 
-      const settleRes = await commandBus.dispatch('SettleOrderLoyalty', {
-        orderId,
-        userId: testCustomerId,
-        brandId: SEED_IDS.PIZZA_HUT_BRAND,
-        netFoodSubtotal: new Decimal('20.00'),
-        allowLoyaltyEarn: true,
-        actorId: SEED_IDS.TOM_STAFF,
-      });
-      expect(settleRes.ok).toBe(true);
+        const settleRes = await commandBus.dispatch('SettleOrderLoyalty', {
+          orderId,
+          userId: testCustomerId,
+          brandId: SEED_IDS.PIZZA_HUT_BRAND,
+          netFoodSubtotal: new Decimal('20.00'),
+          allowLoyaltyEarn: true,
+          actorId: SEED_IDS.TOM_STAFF,
+        });
+        expect(settleRes.ok).toBe(true);
 
-      const cancelOrderId = randomUUID();
-      await pgPool.query(
-        `INSERT INTO "Order" ("id", "branchId", "currencyCode", "customerId", "status", "subtotal", "totalAmount", "createdBy", "updatedBy")
-         VALUES ($1, $2, 'GBP', $3, 'PLACED', '15.00', '18.00', $4, $4)`,
-        [
-          cancelOrderId,
-          SEED_IDS.CLIFTON_BRANCH,
-          testCustomerId,
-          SEED_IDS.TOM_STAFF,
-        ],
-      );
-      const secondHold = await commandBus.dispatch('HoldCheckoutPoints', {
-        userId: testCustomerId,
-        brandId: SEED_IDS.PIZZA_HUT_BRAND,
-        orderId: cancelOrderId,
-        issuerScope: 'PLATFORM',
-        pointsToHold: 50,
-        allowLoyaltyRedeem: true,
-        actorId: testCustomerId,
-      });
-      expect(secondHold.ok).toBe(true);
-
-      const releaseRes = await commandBus.dispatch('ReleaseCheckoutHold', {
-        orderId: cancelOrderId,
-        userId: testCustomerId,
-        reason: 'Order cancelled',
-        actorId: SEED_IDS.TOM_STAFF,
-      });
-      expect(releaseRes.ok).toBe(true);
-
-      await uow.execute(
-        sqlInsert(LoyaltyLedgerTable)
+        const cancelOrderId = randomUUID();
+        const insOrd2 = sqlInsert(OrderTable)
           .values({
-            userId: SEED_IDS.CUSTOMER_ALICE,
-            holderType: 'MERCHANT',
-            holderId: SEED_IDS.PIZZA_HUT_BRAND,
-            issuerScope: 'PLATFORM',
-            txType: 'EARNED',
-            sourceType: 'B2B_REBATE',
-            status: 'AVAILABLE',
-            pointsDelta: 400,
+            id: cancelOrderId,
+            branchId: SEED_IDS.CLIFTON_BRANCH,
+            currencyCode: 'GBP',
+            customerId: testCustomerId,
+            status: 'PLACED',
+            subtotal: '15.00',
+            totalAmount: '18.00',
             createdBy: SEED_IDS.TOM_STAFF,
             updatedBy: SEED_IDS.TOM_STAFF,
           })
-          .compile(),
-      );
+          .compile();
+        await pgPool.query(insOrd2.text, Array.from(insOrd2.params));
+        const secondHold = await commandBus.dispatch('HoldCheckoutPoints', {
+          userId: testCustomerId,
+          brandId: SEED_IDS.PIZZA_HUT_BRAND,
+          orderId: cancelOrderId,
+          issuerScope: 'PLATFORM',
+          pointsToHold: 50,
+          allowLoyaltyRedeem: true,
+          actorId: testCustomerId,
+        });
+        expect(secondHold.ok).toBe(true);
 
-      await withScopedServices(buildPosStaffContext(), async (merchantScope) => {
-        const offsetRes = await merchantScope
-          .get('commandBus')
-          .dispatch('RedeemMerchantPointsForFeeOffset', {
-            brandId: SEED_IDS.PIZZA_HUT_BRAND,
-            settlementId: randomUUID(),
-            maxOffset: new Decimal('2.00'),
-            actorId: SEED_IDS.TOM_STAFF,
+        const releaseRes = await commandBus.dispatch('ReleaseCheckoutHold', {
+          orderId: cancelOrderId,
+          userId: testCustomerId,
+          reason: 'Order cancelled',
+          actorId: SEED_IDS.TOM_STAFF,
+        });
+        expect(releaseRes.ok).toBe(true);
+
+        const offsetMerchantBrandId = randomUUID();
+        await uow.execute(
+          sqlInsert(LoyaltyLedgerTable)
+            .values({
+              userId: testCustomerId,
+              holderType: 'MERCHANT',
+              holderId: offsetMerchantBrandId,
+              issuerScope: 'PLATFORM',
+              txType: 'EARNED',
+              sourceType: 'B2B_REBATE',
+              status: 'AVAILABLE',
+              pointsDelta: 400,
+              createdBy: SEED_IDS.TOM_STAFF,
+              updatedBy: SEED_IDS.TOM_STAFF,
+            })
+            .compile(),
+        );
+
+        await withScopedServices(buildPosStaffContext(), async (merchantScope) => {
+          const offsetRes = await merchantScope
+            .get('commandBus')
+            .dispatch('RedeemMerchantPointsForFeeOffset', {
+              brandId: offsetMerchantBrandId,
+              settlementId: randomUUID(),
+              maxOffset: new Decimal('2.00'),
+              actorId: SEED_IDS.TOM_STAFF,
+            });
+          expect(offsetRes.ok).toBe(true);
+          if (offsetRes.ok) {
+            expect(offsetRes.value.pointsRedeemed).toBe(200);
+          }
+        });
+        const walletSummary = await customerScope.get('queryBus').ask('GetCustomerLoyalty', {
+          userId: testCustomerId,
+          issuerScope: 'PLATFORM',
+        });
+        expect(walletSummary.availablePoints).toBeGreaterThan(0);
+
+        await withScopedServices(buildPlatformAdminContext(), async (adminScope) => {
+          const auditHold = await adminScope.get('commandBus').dispatch('AuditLoyaltyEntry', {
+            entryId: seedEntryId,
+            action: 'HOLD',
+            reason: 'Manual compliance check',
           });
-        expect(offsetRes.ok).toBe(true);
-        if (offsetRes.ok) {
-          expect(offsetRes.value.pointsRedeemed).toBe(200);
-        }
-      });
+          expect(auditHold.ok).toBe(true);
 
-      const walletSummary = await customerScope.get('queryBus').ask('GetCustomerLoyalty', {
-        userId: testCustomerId,
-        issuerScope: 'PLATFORM',
-      });
-      expect(walletSummary.availablePoints).toBeGreaterThan(0);
-
-      await withScopedServices(buildPlatformAdminContext(), async (adminScope) => {
-        const auditHold = await adminScope.get('commandBus').dispatch('AuditLoyaltyEntry', {
-          entryId: seedEntryId,
-          action: 'HOLD',
-          reason: 'Manual compliance check',
+          const auditApprove = await adminScope.get('commandBus').dispatch('AuditLoyaltyEntry', {
+            entryId: seedEntryId,
+            action: 'APPROVE',
+            reason: 'Cleared compliance check',
+          });
+          expect(auditApprove.ok).toBe(true);
         });
-        expect(auditHold.ok).toBe(true);
-
-        const auditApprove = await adminScope.get('commandBus').dispatch('AuditLoyaltyEntry', {
-          entryId: seedEntryId,
-          action: 'APPROVE',
-          reason: 'Cleared compliance check',
-        });
-        expect(auditApprove.ok).toBe(true);
-      });
-    });
+      },
+    );
   });
 
   it('exercises RedisCartService save/merge/get, catalog item creation, price review & delivery webhook via HTTP', async () => {
-    await withScopedServices(buildCustomerContext(), async (scope) => {
-      const cartService = scope.get('cartService');
-      await cartService.saveCart({
-        userId: SEED_IDS.CUSTOMER_ALICE,
-        branchId: SEED_IDS.CLIFTON_BRANCH,
-        orderSource: 'ONLINE_DELIVERY',
-        promoCode: 'UKLAUNCH20',
-        lines: [
-          {
-            menuItemId: SEED_IDS.MARGHERITA_ITEM,
-            quantity: 1,
-          },
+    await withScopedServices(
+      buildCustomerContext(SEED_IDS.CUSTOMER_ALICE, {
+        permissions: [
+          'storefront:order:place',
+          'storefront:order:read',
+          'loyalty:wallet:read',
+          'loyalty:read' as never,
         ],
-        updatedAt: new Date().toISOString(),
-      });
-      const merged = await cartService.mergeGuestCart({
-        userId: SEED_IDS.CUSTOMER_ALICE,
-        branchId: SEED_IDS.CLIFTON_BRANCH,
-        orderSource: 'ONLINE_DELIVERY',
-        guestLines: [
-          {
-            menuItemId: SEED_IDS.MARGHERITA_ITEM,
-            quantity: 2,
-          },
-        ],
-      });
-      expect(merged.lines[0]?.quantity).toBe(3);
-    });
+      }),
+      async (scope) => {
+        const cartService = scope.get('cartService');
+        await cartService.saveCart({
+          userId: SEED_IDS.CUSTOMER_ALICE,
+          branchId: SEED_IDS.CLIFTON_BRANCH,
+          orderSource: 'ONLINE_DELIVERY',
+          promoCode: 'UKLAUNCH20',
+          lines: [
+            {
+              catalogItemId: SEED_IDS.MARGHERITA_ITEM,
+              quantity: 1,
+            },
+          ],
+          updatedAt: new Date().toISOString(),
+        });
+        const merged = await cartService.mergeGuestCart({
+          userId: SEED_IDS.CUSTOMER_ALICE,
+          branchId: SEED_IDS.CLIFTON_BRANCH,
+          orderSource: 'ONLINE_DELIVERY',
+          guestLines: [
+            {
+              catalogItemId: SEED_IDS.MARGHERITA_ITEM,
+              quantity: 2,
+            },
+          ],
+        });
+        expect(merged.lines[0]?.quantity).toBe(3);
+      },
+    );
 
     await client.put(
       '/api/pos/catalog/pricing-policy',
@@ -281,15 +312,60 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
     );
     expect(createItem.status).toBe(201);
 
+    const wfBranchRes = await client.post<{
+      branchId: string;
+    }>(
+      '/api/pos/brands/branches',
+      {
+        name: `Workflow Branch ${randomUUID().slice(0, 6)}`,
+        city: 'Bristol',
+        postcodeSector: 'BS8',
+        streetAddress: '88 Clifton Down Rd, Bristol BS8 4AA',
+        contactPersonName: 'Tom',
+        contactPersonPhone: '+44-117-496-0911',
+      },
+      {
+        token: ownerToken,
+      },
+    );
+    expect(wfBranchRes.status).toBe(201);
+    const wfBranchId = wfBranchRes.body.branchId;
+
+    const rolesListRes = await client.get<{
+      roles: Array<{
+        id: string;
+        name: string;
+      }>;
+    }>('/api/pos/roles', {
+      token: ownerToken,
+    });
+    const mgrRoleId = rolesListRes.body.roles.find((r) => r.name === 'BRANCH_MANAGER')?.id ?? '';
+    await client.patch(
+      `/api/pos/staff/${SEED_IDS.MAX_STAFF}/branch-access`,
+      {
+        branchId: wfBranchId,
+        roleId: mgrRoleId,
+      },
+      {
+        token: ownerToken,
+      },
+    );
+    const maxWfToken = await loginPosStaff(client, {
+      brandHandle: 'pizza-hut',
+      email: 'max@pizza-hut.com',
+      password: 'Password123!',
+      branchId: wfBranchId,
+    });
+
     expect(
       (
         await client.patch(
-          `/api/pos/brands/branches/${SEED_IDS.CLIFTON_BRANCH}/status`,
+          `/api/pos/brands/branches/${wfBranchId}/status`,
           {
             operationalStatus: 'OPEN',
           },
           {
-            token: ownerToken,
+            token: maxWfToken,
           },
         )
       ).status,
@@ -298,18 +374,17 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
     expect(
       (
         await client.post(
-          `/api/pos/brands/branches/${SEED_IDS.CLIFTON_BRANCH}/whitelist`,
+          `/api/pos/brands/branches/${wfBranchId}/whitelist`,
           {
             customerUserId: SEED_IDS.CUSTOMER_ALICE,
             decision: 'APPROVED',
           },
           {
-            token: ownerToken,
+            token: maxWfToken,
           },
         )
       ).status,
-    ).toBe(200);
-
+    ).toBe(403);
     const placed = await client.post<{
       orderId: string;
     }>(
@@ -318,7 +393,7 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
         orderSource: 'ONLINE_DELIVERY',
         items: [
           {
-            menuItemId: SEED_IDS.MARGHERITA_ITEM,
+            catalogItemId: SEED_IDS.MARGHERITA_ITEM,
             quantity: 1,
           },
         ],
@@ -426,13 +501,14 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
       404,
     ]).toContain(reviewRes.status);
 
-    await pgPool.query(
-      `UPDATE "BrandBranch" SET "deliveryMode" = 'EXTERNAL_3PL', "deliveryProviderCode" = 'stuart' WHERE "id" = $1`,
-      [
-        SEED_IDS.CLIFTON_BRANCH,
-      ],
-    );
-
+    const updBranch = sqlUpdate(BrandBranchTable)
+      .set({
+        deliveryMode: 'EXTERNAL_3PL',
+        deliveryProviderCode: 'stuart',
+      })
+      .whereEq(BrandBranchTable.cols.id, SEED_IDS.CLIFTON_BRANCH)
+      .compile();
+    await pgPool.query(updBranch.text, Array.from(updBranch.params));
     const deliveryOrder = await client.post<{
       orderId: string;
     }>(
@@ -442,7 +518,7 @@ describe('loyalty-cart-catalog.workflows — Loyalty Hold/Settle/Offset, Redis C
         customerId: SEED_IDS.CUSTOMER_ALICE,
         items: [
           {
-            menuItemId: SEED_IDS.MARGHERITA_ITEM,
+            catalogItemId: SEED_IDS.MARGHERITA_ITEM,
             quantity: 1,
           },
         ],

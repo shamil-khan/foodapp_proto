@@ -3,6 +3,11 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { BOUNDED_CONTEXTS } from '@/container';
+import {
+  BRAND_PERMISSION_REGISTRY,
+  BRAND_TYPE_MODULES,
+  FEATURE_MODULE_KEYS,
+} from '@/core/domain/shared-types';
 import { buildRequestContext } from '../helpers/test-fixtures';
 import { withScopedServices } from '../helpers/test-harness';
 
@@ -209,14 +214,128 @@ describe('architecture.context-isolation — Zero Cross-Bounded-Context Imports 
       expect(scope.get('iamAuthController')).toBeDefined();
       expect(scope.get('iamStaffRoleController')).toBeDefined();
       expect(scope.get('customerIamController')).toBeDefined();
-      expect(scope.get('posDeviceController')).toBeDefined();
+      expect(scope.get('posTerminalController')).toBeDefined();
       expect(scope.get('brandController')).toBeDefined();
       expect(scope.get('supportController')).toBeDefined();
       expect(scope.get('catalogController')).toBeDefined();
       expect(scope.get('loyaltyController')).toBeDefined();
-      expect(scope.get('billingController')).toBeDefined();
+      expect(scope.get('billingSettlementController')).toBeDefined();
+      expect(scope.get('billingSubscriptionController')).toBeDefined();
       expect(scope.get('orderStorefrontController')).toBeDefined();
       expect(scope.get('orderPosController')).toBeDefined();
     });
+  });
+
+  it('verifies singleton lifetime for controllers & CQRS buses and isolated per-request lifetime for scoped handlers', async () => {
+    const controllerKeys = [
+      'iamAuthController',
+      'iamStaffRoleController',
+      'customerIamController',
+      'posTerminalController',
+      'brandController',
+      'supportController',
+      'catalogController',
+      'loyaltyController',
+      'billingSettlementController',
+      'billingSubscriptionController',
+      'orderStorefrontController',
+      'orderPosController',
+    ] as const;
+
+    const firstSnapshot = new Map<string, unknown>();
+    await withScopedServices(
+      buildRequestContext({
+        requestId: 'req-di-1',
+      }),
+      async (scope1) => {
+        firstSnapshot.set('commandBus', scope1.get('commandBus'));
+        firstSnapshot.set('queryBus', scope1.get('queryBus'));
+        firstSnapshot.set('authz', scope1.get('authz'));
+        for (const key of controllerKeys) {
+          firstSnapshot.set(key, scope1.get(key));
+        }
+      },
+    );
+
+    await withScopedServices(
+      buildRequestContext({
+        requestId: 'req-di-2',
+      }),
+      async (scope2) => {
+        expect(scope2.get('commandBus')).toBe(firstSnapshot.get('commandBus'));
+        expect(scope2.get('queryBus')).toBe(firstSnapshot.get('queryBus'));
+        expect(scope2.get('authz')).not.toBe(firstSnapshot.get('authz'));
+        for (const key of controllerKeys) {
+          expect(scope2.get(key)).toBe(firstSnapshot.get(key));
+        }
+      },
+    );
+  });
+
+  it('forbids hardcoded raw SQL queries across apps/backend/src and apps/backend/tests (must use @foodapp/db SQL builders)', () => {
+    const rawSqlPattern =
+      /\b(?:SELECT\s+.+?\s+FROM|INSERT\s+INTO|UPDATE\s+"[A-Za-z]+"\s+SET|DELETE\s+FROM)\b/i;
+    const backendRoot = path.resolve(__dirname, '../..');
+    const selfFile = path.resolve(__filename);
+    const unitMockSqlAssertions = new Set([
+      'tests/unit/billing.event-handlers.spec.ts',
+      'tests/unit/loyalty.event-handlers.spec.ts',
+      'tests/unit/shared.unit-of-work-read-repo.spec.ts',
+    ]);
+
+    const filesToScan = [
+      ...collectTsFiles(path.resolve(__dirname, '../../src')),
+      ...collectTsFiles(path.resolve(__dirname, '../../tests')),
+    ].filter((filePath) => {
+      if (path.resolve(filePath) === selfFile) return false;
+      const relPath = path.relative(backendRoot, filePath).split(path.sep).join('/');
+      return !unitMockSqlAssertions.has(relPath);
+    });
+
+    const violations = filesToScan
+      .filter((filePath) => rawSqlPattern.test(fs.readFileSync(filePath, 'utf8')))
+      .map((filePath) => path.relative(backendRoot, filePath).split(path.sep).join('/'));
+
+    expect(violations).toEqual([]);
+  });
+
+  it('enforces single canonical FEATURE_MODULE_KEYS alignment across BrandType plans, permissions, and backend adapters', () => {
+    const canonicalSet = new Set<string>(FEATURE_MODULE_KEYS);
+    expect(canonicalSet.has('LOYALTY')).toBe(true);
+
+    const planModules = Object.entries(BRAND_TYPE_MODULES).flatMap(([brandType, modules]) =>
+      modules.map((mod) => ({
+        source: `BRAND_TYPE_MODULES.${brandType}`,
+        mod,
+      })),
+    );
+    for (const entry of planModules) {
+      expect(canonicalSet.has(entry.mod), `Unknown module ${entry.mod} in ${entry.source}`).toBe(
+        true,
+      );
+    }
+
+    for (const [perm, def] of Object.entries(BRAND_PERMISSION_REGISTRY)) {
+      expect(
+        canonicalSet.has(def.moduleKey),
+        `Unknown moduleKey ${def.moduleKey} on permission ${perm}`,
+      ).toBe(true);
+    }
+
+    const duplicateListViolations = collectTsFiles(srcDir)
+      .map((filePath) => ({
+        rel: path.relative(srcDir, filePath).split(path.sep).join('/'),
+        body: fs.readFileSync(filePath, 'utf8'),
+      }))
+      .filter(
+        ({ rel, body }) =>
+          rel !== 'core/domain/shared-types.ts' &&
+          body.includes("'ORDERS_ONLINE'") &&
+          body.includes("'ORDERS_DINE_IN'") &&
+          body.includes("'CATALOG'"),
+      )
+      .map(({ rel }) => rel);
+
+    expect(duplicateListViolations).toEqual([]);
   });
 });

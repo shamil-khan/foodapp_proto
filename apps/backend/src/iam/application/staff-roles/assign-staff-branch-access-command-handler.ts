@@ -98,7 +98,7 @@ export class AssignStaffBranchAccessCommandHandler
     }
 
     const brandId = staff.snapshot.brandId;
-    const access = this.authz.assertBrandAccess(brandId, 'staff:manage');
+    const access = this.authz.assertBrandAccess(brandId, 'staff:member:update');
     if (!access.ok) return access;
 
     // Industry-standard Separation of Duties: block self-role & self-permission modification
@@ -125,7 +125,7 @@ export class AssignStaffBranchAccessCommandHandler
         roleId: cmd.roleId,
         currentRoleName: targetRes.value.currentRoleName,
         targetRoleName: targetRes.value.targetRoleName,
-        actorHasBrandOwnership: this.authz.hasPermission('brand:ownership'),
+        actorHasBrandOwnership: this.authz.hasPermission('brand:ownership:hold'),
         isPrimary: cmd.isPrimary,
         directPermissions: cmd.directPermissions,
         directRules: cmd.directRules,

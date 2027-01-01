@@ -35,7 +35,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
       promoCode: 'UKLAUNCH20',
       items: [
         {
-          menuItemId: SEED_IDS.MARGHERITA_ITEM,
+          catalogItemId: SEED_IDS.MARGHERITA_ITEM,
           quantity: 2,
         },
       ],
@@ -48,7 +48,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
       orderSource: 'ONLINE_DELIVERY',
       items: [
         {
-          menuItemId: SEED_IDS.MARGHERITA_ITEM,
+          catalogItemId: SEED_IDS.MARGHERITA_ITEM,
           quantity: 1,
         },
       ],
@@ -65,7 +65,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
       paymentMethod: 'ONLINE_GATEWAY',
       items: [
         {
-          menuItemId: SEED_IDS.MARGHERITA_ITEM,
+          catalogItemId: SEED_IDS.MARGHERITA_ITEM,
           quantity: 1,
         },
       ],
@@ -80,7 +80,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
         orderSource: 'DINE_IN',
         items: [
           {
-            menuItemId: SEED_IDS.PIZZAIN_ITEM,
+            catalogItemId: SEED_IDS.PIZZAIN_ITEM,
             quantity: 1,
           },
         ],
@@ -110,7 +110,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
       orderSource: 'DINE_IN',
       items: [
         {
-          menuItemId: SEED_IDS.MARGHERITA_ITEM,
+          catalogItemId: SEED_IDS.MARGHERITA_ITEM,
           quantity: 1,
         },
       ],
@@ -132,7 +132,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
         customerId: SEED_IDS.CUSTOMER_ALICE,
         items: [
           {
-            menuItemId: SEED_IDS.MARGHERITA_ITEM,
+            catalogItemId: SEED_IDS.MARGHERITA_ITEM,
             quantity: 2,
           },
         ],
@@ -211,7 +211,7 @@ describe('Storefront Orders, Double-Entry Billing, Multi-Scope Loyalty & Webhook
           paymentMethod: 'CARD_TERMINAL',
           items: [
             {
-              menuItemId: SEED_IDS.MARGHERITA_ITEM,
+              catalogItemId: SEED_IDS.MARGHERITA_ITEM,
               quantity: 1,
             },
           ],

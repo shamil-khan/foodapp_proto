@@ -1,7 +1,8 @@
 import type { PlatformSupportScope, SupportTicketStatus } from '@foodapp/db';
 import type { Context } from 'hono';
-import type { AppEnv, RequestContext } from '@/container';
+import type { AppEnv } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
+import { getAmbientRequest } from '@/core/di/core-tokens';
 import { DomainError } from '@/core/domain/result';
 import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 import type { SupportTicketRecord } from '@/support/domain/support-ticket';
@@ -26,16 +27,14 @@ export interface SupportTicketsListHttpDto {
   readonly tickets: SupportTicketHttpDto[];
 }
 
-// HTTP adapter for brand-authorized JIT support ticket approval, listing, and revocation
+// Singleton HTTP adapter for brand-authorized JIT support ticket approval, listing, and revocation
 export class SupportController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
-  private readonly request: RequestContext;
 
-  constructor(commandBus: CommandBus, queryBus: QueryBus, request: RequestContext) {
+  constructor(commandBus: CommandBus, queryBus: QueryBus) {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
-    this.request = request;
   }
 
   async createTicket(
@@ -51,7 +50,7 @@ export class SupportController {
       expiresInHours?: number;
     },
   ) {
-    const brandId = body.brandId ?? this.request.brandId;
+    const brandId = body.brandId ?? getAmbientRequest().brandId;
     if (!brandId) {
       return c.json(
         {
@@ -82,7 +81,7 @@ export class SupportController {
       brandId?: string;
     },
   ) {
-    const brandId = query.brandId ?? this.request.brandId;
+    const brandId = query.brandId ?? getAmbientRequest().brandId;
     if (!brandId) {
       return c.json(
         {

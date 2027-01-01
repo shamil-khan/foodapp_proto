@@ -1,9 +1,24 @@
 import { OpenAPIHono } from '@hono/zod-openapi';
 import {
+  addBrandCardRoute,
+  deleteBrandCardRoute,
+  getBrandSubscriptionRoute,
   getMerchantBillingRoute,
+  getRegionalOnboardingOptionsRoute,
+  listBrandCardsRoute,
   refundOrderRoute,
+  setPrimaryBrandCardRoute,
   settleMerchantRoute,
-} from '@/billing/services/billing-schemas';
+} from '@/billing/services/billing-settlement-schemas';
+import {
+  activateCustomQuoteRoute,
+  issueMandatoryNoticeRoute,
+  placeBrandRiskHoldRoute,
+  publishRegionalLegalAgreementRoute,
+  resolveBrandRiskHoldRoute,
+  upsertRegionalDiscountRoute,
+  upsertRegionalPlanRoute,
+} from '@/billing/services/billing-subscription-schemas';
 import type { AppEnv } from '@/container';
 import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
@@ -12,21 +27,124 @@ export const billingRoutes = new OpenAPIHono<AppEnv>({
   defaultHook: openApiValidationHook,
 });
 
-billingRoutes.use('/merchant', guard(AuthPolicy.permission('ledger:read')));
-billingRoutes.openapi(getMerchantBillingRoute, (c) =>
-  c.var.di.get('billingController').getMerchantBilling(c, c.req.valid('query')),
+billingRoutes.openapi(getRegionalOnboardingOptionsRoute, (c) =>
+  c.var.di.get('billingSettlementController').getRegionalOnboardingOptions(c, c.req.valid('query')),
 );
 
-billingRoutes.use('/refunds', guard(AuthPolicy.permission('orders:settle')));
+billingRoutes.use('/merchant', guard(AuthPolicy.permission('ledger:entry:read')));
+billingRoutes.openapi(getMerchantBillingRoute, (c) =>
+  c.var.di.get('billingSettlementController').getMerchantBilling(c, c.req.valid('query')),
+);
+
+billingRoutes.use('/subscription', guard(AuthPolicy.permission('ledger:entry:read')));
+billingRoutes.openapi(getBrandSubscriptionRoute, (c) =>
+  c.var.di.get('billingSettlementController').getBrandSubscription(c, c.req.valid('query')),
+);
+
+billingRoutes.get('/cards', guard(AuthPolicy.permission('ledger:saved-card:read')));
+billingRoutes.post('/cards', guard(AuthPolicy.permission('ledger:saved-card:manage')));
+billingRoutes.patch(
+  '/cards/:cardId/primary',
+  guard(AuthPolicy.permission('ledger:saved-card:manage')),
+);
+billingRoutes.delete('/cards/:cardId', guard(AuthPolicy.permission('ledger:saved-card:manage')));
+
+billingRoutes.openapi(listBrandCardsRoute, (c) =>
+  c.var.di.get('billingSettlementController').listBrandCards(c, c.req.valid('query')),
+);
+billingRoutes.openapi(addBrandCardRoute, (c) =>
+  c.var.di.get('billingSettlementController').addBrandCard(c, c.req.valid('json')),
+);
+billingRoutes.openapi(setPrimaryBrandCardRoute, (c) =>
+  c.var.di
+    .get('billingSettlementController')
+    .setPrimaryBrandCard(c, c.req.valid('param'), c.req.valid('query')),
+);
+billingRoutes.openapi(deleteBrandCardRoute, (c) =>
+  c.var.di
+    .get('billingSettlementController')
+    .deleteBrandCard(c, c.req.valid('param'), c.req.valid('query')),
+);
+
+billingRoutes.use('/refunds', guard(AuthPolicy.permission('orders:refund:create')));
 billingRoutes.openapi(refundOrderRoute, (c) =>
-  c.var.di.get('billingController').refundOrder(c, c.req.valid('json')),
+  c.var.di.get('billingSettlementController').refundOrder(c, c.req.valid('json')),
 );
 
 billingRoutes.use(
   '/merchants/:brandId/settle',
-  guard(AuthPolicy.tenantOrElevatedPermission('platform:support:billing-settle', 'ledger:read')),
+  guard(
+    AuthPolicy.brandOrElevatedPermission('platform:support:billing-settle', 'ledger:entry:read'),
+  ),
+);
+billingRoutes.openapi(settleMerchantRoute, (c) =>
+  c.var.di
+    .get('billingSettlementController')
+    .settleMerchant(c, c.req.valid('param'), c.req.valid('json')),
 );
 
-billingRoutes.openapi(settleMerchantRoute, (c) =>
-  c.var.di.get('billingController').settleMerchant(c, c.req.valid('param'), c.req.valid('json')),
+billingRoutes.use(
+  '/admin/plans',
+  guard(AuthPolicy.anyPermission('platform:billing-plan:create', 'platform:billing-plan:update')),
+);
+billingRoutes.openapi(upsertRegionalPlanRoute, (c) =>
+  c.var.di.get('billingSubscriptionController').upsertRegionalPlan(c, c.req.valid('json')),
+);
+
+billingRoutes.use(
+  '/admin/discounts',
+  guard(
+    AuthPolicy.anyPermission(
+      'platform:billing-discount:create',
+      'platform:billing-discount:update',
+    ),
+  ),
+);
+billingRoutes.openapi(upsertRegionalDiscountRoute, (c) =>
+  c.var.di.get('billingSubscriptionController').upsertRegionalDiscount(c, c.req.valid('json')),
+);
+
+billingRoutes.use(
+  '/admin/subscriptions/:brandId/activate-quote',
+  guard(AuthPolicy.permission('platform:custom-quote:approve')),
+);
+billingRoutes.openapi(activateCustomQuoteRoute, (c) =>
+  c.var.di
+    .get('billingSubscriptionController')
+    .activateCustomQuote(c, c.req.valid('param'), c.req.valid('json')),
+);
+
+billingRoutes.use(
+  '/admin/subscriptions/:brandId/issue-notice',
+  guard(AuthPolicy.permission('platform:brand:notice-issue')),
+);
+billingRoutes.openapi(issueMandatoryNoticeRoute, (c) =>
+  c.var.di
+    .get('billingSubscriptionController')
+    .issueMandatoryNotice(c, c.req.valid('param'), c.req.valid('json')),
+);
+
+billingRoutes.use(
+  '/admin/legal-agreements',
+  guard(AuthPolicy.permission('platform:legal-agreement:create')),
+);
+billingRoutes.openapi(publishRegionalLegalAgreementRoute, (c) =>
+  c.var.di
+    .get('billingSubscriptionController')
+    .publishRegionalLegalAgreement(c, c.req.valid('json')),
+);
+
+billingRoutes.use('/admin/risk-holds', guard(AuthPolicy.permission('platform:risk-hold:place')));
+billingRoutes.openapi(placeBrandRiskHoldRoute, (c) =>
+  c.var.di.get('billingSubscriptionController').placeBrandRiskHold(c, c.req.valid('json')),
+);
+
+billingRoutes.use(
+  '/admin/risk-holds/:holdId/resolve',
+  guard(AuthPolicy.permission('platform:risk-hold:resolve')),
+);
+billingRoutes.openapi(resolveBrandRiskHoldRoute, (c) =>
+  c.var.di
+    .get('billingSubscriptionController')
+    .resolveBrandRiskHold(c, c.req.valid('param'), c.req.valid('json')),
 );

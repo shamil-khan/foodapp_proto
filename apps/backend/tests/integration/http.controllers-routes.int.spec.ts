@@ -37,25 +37,27 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
       orderSource: 'ONLINE_DELIVERY',
       items: [
         {
-          menuItemId: SEED_IDS.MARGHERITA_ITEM,
+          catalogItemId: SEED_IDS.MARGHERITA_ITEM,
           quantity: 1,
         },
       ],
     });
     expect(preview.status).toBe(200);
 
-    const settings = await client.patch(
-      `/api/pos/brands/branches/${SEED_IDS.CLIFTON_BRANCH}/settings`,
-      {
-        supportsTakeaway: true,
-        menuSelectionMode: 'OPT_OUT_DEFAULT',
-      },
-      {
-        token: ownerToken,
-      },
-    );
-    expect(settings.status).toBe(200);
-
+    expect(
+      (
+        await client.get('/api/pos/brands/branches', {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await client.get('/api/pos/brands/recovery-key', {
+          token: ownerToken,
+        })
+      ).status,
+    ).toBe(200);
     const policy = await client.put(
       '/api/pos/catalog/pricing-policy',
       {
@@ -128,8 +130,8 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
       {
         name: `COV_ROLE_${randomUUID().slice(0, 6)}`,
         permissions: [
-          'orders:read',
-          'orders:place',
+          'orders:order:read',
+          'orders:order:place',
         ],
       },
       {
@@ -145,7 +147,7 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
           `/api/pos/roles/${roleId}`,
           {
             permissions: [
-              'orders:read',
+              'orders:order:read',
             ],
           },
           {
@@ -203,7 +205,7 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
         orderSource: 'DINE_IN',
         items: [
           {
-            menuItemId: SEED_IDS.MARGHERITA_ITEM,
+            catalogItemId: SEED_IDS.MARGHERITA_ITEM,
             quantity: 1,
           },
         ],
@@ -298,7 +300,7 @@ describe('http.controllers-routes — In-Process Controller, Middleware & Catalo
             paymentMethod: 'CASH',
             items: [
               {
-                menuItemId: SEED_IDS.MARGHERITA_ITEM,
+                catalogItemId: SEED_IDS.MARGHERITA_ITEM,
                 quantity: 1,
               },
             ],

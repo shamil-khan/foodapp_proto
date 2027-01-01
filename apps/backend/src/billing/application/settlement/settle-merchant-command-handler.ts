@@ -44,7 +44,7 @@ export class SettleMerchantCommandHandler
   async execute(cmd: SettleMerchantCommand): Promise<Result<SettleMerchantResultDto>> {
     const access = this.authz.assertBrandAccess(
       cmd.brandId,
-      'ledger:read',
+      'ledger:entry:read',
       'platform:support:billing-settle',
     );
     if (!access.ok) return access;
@@ -74,6 +74,7 @@ export class SettleMerchantCommandHandler
       {
         applyLoyaltyOffset: cmd.applyLoyaltyOffset,
         markPaidReference: cmd.markPaidReference,
+        isPayoutHeld: brand.isPayoutHeld,
       },
       {
         requestId: this.request.requestId,

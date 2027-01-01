@@ -4,33 +4,37 @@ import {
   BrandLayoutTable,
   BrandTable,
   type DbExecutor,
-  PaymentConfigTable,
   ProcessedEventTable,
   sqlDelete,
   sqlInsert,
+  sqlSelect,
   type UnitOfWork,
 } from '@foodapp/db';
 import type {
-  BrandCatalogInitializedPayload,
+  BillingBrandOnboardingCompletedPayload,
   BrandOnboardingCompensationPayload,
   BrandOnboardingStepFailedPayload,
-  BrandOwnerBootstrappedPayload,
   BrandRegisteredPayload,
+  CatalogBrandOnboardingCompletedPayload,
+  IamBrandOnboardingCompletedPayload,
 } from '@/brand/domain/brand-events';
 import type { EventBus } from '@/core/application/event-bus';
 import { consumerScopedEventId, type DomainEvent } from '@/core/domain/domain-event';
 import type { PgSagaRepository } from '@/core/infrastructure/pg-saga-repository';
 import { AppLogger } from '@/logger';
 
+type OnboardingStepField = 'iamCompleted' | 'catalogCompleted' | 'billingCompleted';
+
 interface BrandOnboardingSagaState extends Record<string, unknown> {
   brandId: string;
   branchId: string;
   ownerStaffId: string;
-  iamBootstrapped: boolean;
-  catalogInitialized: boolean;
+  iamCompleted: boolean;
+  catalogCompleted: boolean;
+  billingCompleted: boolean;
 }
 
-// Coordinates BrandRegistered -> IAM bootstrap + Catalog initialization with compensating rollback
+// Coordinates BrandRegistered -> IAM + Catalog + Billing onboarding with compensating rollback
 export class BrandOnboardingSaga {
   private static readonly SAGA_TYPE = 'BrandOnboardingCoordinationSaga';
   public static readonly CONSUMER_NAME = 'BrandOnboardingSaga';
@@ -66,6 +70,35 @@ export class BrandOnboardingSaga {
     return Boolean(row);
   }
 
+  private buildInitialState(
+    brandId: string,
+    branchId: string,
+    ownerStaffId: string,
+  ): BrandOnboardingSagaState {
+    return {
+      brandId,
+      branchId,
+      ownerStaffId,
+      iamCompleted: false,
+      catalogCompleted: false,
+      billingCompleted: false,
+    };
+  }
+
+  private computeNextSagaState(
+    prev: BrandOnboardingSagaState,
+    field: OnboardingStepField,
+  ): BrandOnboardingSagaState {
+    return {
+      brandId: prev.brandId,
+      branchId: prev.branchId,
+      ownerStaffId: prev.ownerStaffId,
+      iamCompleted: field === 'iamCompleted' || prev.iamCompleted,
+      catalogCompleted: field === 'catalogCompleted' || prev.catalogCompleted,
+      billingCompleted: field === 'billingCompleted' || prev.billingCompleted,
+    };
+  }
+
   async onBrandRegistered(event: DomainEvent<BrandRegisteredPayload>): Promise<void> {
     const p = event.payload;
     await this.uow.transaction(async (tx) => {
@@ -74,30 +107,45 @@ export class BrandOnboardingSaga {
       await this.sagaRepo.findOrCreate<BrandOnboardingSagaState>(
         BrandOnboardingSaga.SAGA_TYPE,
         p.brandId,
-        'AWAITING_IAM_AND_CATALOG_BOOTSTRAP',
-        {
-          brandId: p.brandId,
-          branchId: p.branchId,
-          ownerStaffId: p.ownerStaffId,
-          iamBootstrapped: false,
-          catalogInitialized: false,
-        },
+        'AWAITING_MODULE_ONBOARDING',
+        this.buildInitialState(p.brandId, p.branchId, p.ownerStaffId),
         event.metadata.actorId,
         tx,
       );
     });
   }
 
-  async onBrandOwnerBootstrapped(event: DomainEvent<BrandOwnerBootstrappedPayload>): Promise<void> {
-    const p = event.payload;
-    await this.markStepDone(event.eventId, p.brandId, 'iamBootstrapped', event.metadata.actorId);
+  async onIamBrandOnboardingCompleted(
+    event: DomainEvent<IamBrandOnboardingCompletedPayload>,
+  ): Promise<void> {
+    await this.markStepDone(
+      event.eventId,
+      event.payload.brandId,
+      'iamCompleted',
+      event.metadata.actorId,
+    );
   }
 
-  async onBrandCatalogInitialized(
-    event: DomainEvent<BrandCatalogInitializedPayload>,
+  async onCatalogBrandOnboardingCompleted(
+    event: DomainEvent<CatalogBrandOnboardingCompletedPayload>,
   ): Promise<void> {
-    const p = event.payload;
-    await this.markStepDone(event.eventId, p.brandId, 'catalogInitialized', event.metadata.actorId);
+    await this.markStepDone(
+      event.eventId,
+      event.payload.brandId,
+      'catalogCompleted',
+      event.metadata.actorId,
+    );
+  }
+
+  async onBillingBrandOnboardingCompleted(
+    event: DomainEvent<BillingBrandOnboardingCompletedPayload>,
+  ): Promise<void> {
+    await this.markStepDone(
+      event.eventId,
+      event.payload.brandId,
+      'billingCompleted',
+      event.metadata.actorId,
+    );
   }
 
   async onBrandOnboardingStepFailed(
@@ -112,11 +160,11 @@ export class BrandOnboardingSaga {
     );
   }
 
-  // Advances parallel bootstrap flags inside a single transaction and marks saga COMPLETED when both finish
+  // Records each module onboarding completion as an immutable step row and marks saga COMPLETED once all 3 finish
   private async markStepDone(
     eventId: string,
     brandId: string,
-    field: 'iamBootstrapped' | 'catalogInitialized',
+    field: OnboardingStepField,
     actorId: string,
   ): Promise<void> {
     await this.uow.transaction(async (tx) => {
@@ -125,31 +173,46 @@ export class BrandOnboardingSaga {
       const saga = await this.sagaRepo.findOrCreate<BrandOnboardingSagaState>(
         BrandOnboardingSaga.SAGA_TYPE,
         brandId,
-        'AWAITING_IAM_AND_CATALOG_BOOTSTRAP',
-        {
-          brandId,
-          branchId: '',
-          ownerStaffId: '',
-          iamBootstrapped: false,
-          catalogInitialized: false,
-        },
+        'AWAITING_MODULE_ONBOARDING',
+        this.buildInitialState(brandId, '', ''),
         actorId,
         tx,
       );
       if (saga.status === 'COMPLETED' || saga.status === 'FAILED') return;
-      const prev = saga.statePayload;
-      const nextState: BrandOnboardingSagaState = {
-        brandId: prev.brandId,
-        branchId: prev.branchId,
-        ownerStaffId: prev.ownerStaffId,
-        iamBootstrapped: field === 'iamBootstrapped' ? true : prev.iamBootstrapped,
-        catalogInitialized: field === 'catalogInitialized' ? true : prev.catalogInitialized,
-      };
-      const isComplete = nextState.iamBootstrapped && nextState.catalogInitialized;
+
+      const pCols = ProcessedEventTable.cols;
+      const stepConsumer = `${BrandOnboardingSaga.CONSUMER_NAME}:${brandId}`;
+      const stepClaimId = consumerScopedEventId(
+        brandId,
+        `${BrandOnboardingSaga.CONSUMER_NAME}:${field}`,
+      );
+      await tx.execute(
+        sqlInsert(ProcessedEventTable)
+          .values({
+            eventId: stepClaimId,
+            consumerName: stepConsumer,
+          })
+          .onConflictDoNothing([
+            pCols.eventId,
+          ])
+          .compile(),
+      );
+
+      const completedStepRows = await tx.queryMany(
+        sqlSelect(ProcessedEventTable)
+          .select([
+            pCols.eventId,
+          ])
+          .whereEq(pCols.consumerName, stepConsumer)
+          .compile(),
+      );
+      const isComplete = completedStepRows.length >= 3;
+      const nextState = this.computeNextSagaState(saga.statePayload, field);
+
       await this.sagaRepo.advanceStep(
         saga.id,
         saga.rowVersion,
-        isComplete ? 'COMPLETED' : 'PARTIAL_BOOTSTRAP_DONE',
+        isComplete ? 'COMPLETED' : 'PARTIAL_ONBOARDING_DONE',
         isComplete ? 'COMPLETED' : 'RUNNING',
         nextState,
         actorId,
@@ -159,11 +222,8 @@ export class BrandOnboardingSaga {
     });
   }
 
-  // Deletes partially created brand records if downstream bootstrap fails using type-safe sqlDelete
+  // Deletes partially created brand records if downstream onboarding fails using type-safe sqlDelete
   private async purgeBrandTables(tx: DbExecutor, brandId: string): Promise<void> {
-    await tx.execute(
-      sqlDelete(PaymentConfigTable).whereEq(PaymentConfigTable.cols.brandId, brandId).compile(),
-    );
     await tx.execute(
       sqlDelete(BrandLayoutTable).whereEq(BrandLayoutTable.cols.brandId, brandId).compile(),
     );
@@ -173,7 +233,7 @@ export class BrandOnboardingSaga {
     await tx.execute(sqlDelete(BrandTable).whereEq(BrandTable.cols.id, brandId).compile());
   }
 
-  // Publishes compensation event for IAM/Catalog and purges brand rows atomically
+  // Publishes compensation event for IAM/Catalog/Billing and purges brand rows atomically
   private async compensateFailure(
     eventId: string,
     failed: BrandOnboardingStepFailedPayload,
@@ -187,13 +247,7 @@ export class BrandOnboardingSaga {
       BrandOnboardingSaga.SAGA_TYPE,
       failed.brandId,
       'COMPENSATING',
-      {
-        brandId: failed.brandId,
-        branchId: failed.branchId,
-        ownerStaffId: failed.ownerStaffId,
-        iamBootstrapped: false,
-        catalogInitialized: false,
-      },
+      this.buildInitialState(failed.brandId, failed.branchId, failed.ownerStaffId),
       actorId,
     );
 

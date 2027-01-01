@@ -164,8 +164,8 @@ describe('shared.route-auth-guards — Fail-Fast 401 & Four-Actor 403 Isolation'
         name: 'Test Owner',
         email: 'owner@test-brand.local',
         permissions: [
-          'orders:place',
-          'orders:read',
+          'orders:order:place',
+          'orders:order:read',
         ],
         assignedBranches: [],
       },
@@ -205,13 +205,13 @@ describe('shared.route-auth-guards — Fail-Fast 401 & Four-Actor 403 Isolation'
     const anon = buildRequestContext();
     const customer = buildCustomerContext(SEED_IDS.CUSTOMER_ALICE, {
       permissions: [
-        'storefront:orders:read',
+        'storefront:order:read',
       ],
     });
     const cashier = buildPosStaffContext({
       roleName: 'CASHIER',
       permissions: [
-        'orders:read',
+        'orders:order:read',
       ],
     });
     const unElevatedAdmin = buildPlatformAdminContext(SEED_IDS.PLATFORM_ADMIN, {
@@ -262,9 +262,9 @@ describe('shared.route-auth-guards — Fail-Fast 401 & Four-Actor 403 Isolation'
       allowed: true,
     });
 
-    const branchStatusPolicy = AuthPolicy.tenantOrElevatedPermission(
+    const branchStatusPolicy = AuthPolicy.brandOrElevatedPermission(
       'platform:support:branch-override',
-      'branch:status:manage',
+      'brand:branch:update',
     );
     expect(await evalPolicy(branchStatusPolicy, anon)).toMatchObject({
       allowed: false,
@@ -281,6 +281,47 @@ describe('shared.route-auth-guards — Fail-Fast 401 & Four-Actor 403 Isolation'
     expect(await evalPolicy(branchStatusPolicy, cashier)).toMatchObject({
       allowed: false,
       status: 403,
+    });
+
+    const teamPosGuard = AuthPolicy.moduleEnabled('TEAM_POS');
+    expect(await evalPolicy(teamPosGuard, anon)).toMatchObject({
+      allowed: false,
+      status: 401,
+    });
+    expect(await evalPolicy(teamPosGuard, customer)).toMatchObject({
+      allowed: false,
+      status: 403,
+    });
+    const homeChefNoTeam = buildPosStaffContext({
+      activeModules: [
+        'ORDERS_ONLINE',
+        'CATALOG',
+        'BRAND_CORE',
+        'HOME_PICKUP',
+        'LEDGER',
+      ],
+    });
+    expect(await evalPolicy(teamPosGuard, homeChefNoTeam)).toMatchObject({
+      allowed: false,
+      status: 403,
+      code: 'MODULE_NOT_ENABLED',
+    });
+    const homeChefWithTeamAddon = {
+      ...buildPosStaffContext(),
+      activeModules: [
+        'ORDERS_ONLINE',
+        'CATALOG',
+        'BRAND_CORE',
+        'HOME_PICKUP',
+        'LEDGER',
+        'TEAM_POS',
+      ] as const,
+    };
+    expect(await evalPolicy(teamPosGuard, homeChefWithTeamAddon)).toEqual({
+      allowed: true,
+    });
+    expect(await evalPolicy(teamPosGuard, unElevatedAdmin)).toEqual({
+      allowed: true,
     });
   });
 });

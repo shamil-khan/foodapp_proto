@@ -1,13 +1,13 @@
 import * as crypto from 'node:crypto';
 import {
-  BranchMenuOverrideTable,
+  BranchCatalogOverrideTable,
   BrandBranchTable,
   BrandTable,
+  CatalogItemTable,
   CategoryTable,
   type DbReader,
   ItemModifierTable,
   type KdsRoutingTarget,
-  MenuItemTable,
   PromotionTable,
   sqlSelect,
 } from '@foodapp/db';
@@ -135,7 +135,7 @@ export function validateChannelCapability(
  */
 export async function resolveItemModifiers(
   db: DbReader,
-  menuItemId: string,
+  catalogItemId: string,
   modifierIds?: readonly string[],
 ): Promise<
   Result<
@@ -156,7 +156,7 @@ export async function resolveItemModifiers(
       modCols.extraPrice,
     ])
     .whereIn(modCols.id, uniqueIds)
-    .whereEq(modCols.menuItemId, menuItemId)
+    .whereEq(modCols.catalogItemId, catalogItemId)
     .activeOnly()
     .compile();
   const modRows = await db.queryMany(modQ);
@@ -164,7 +164,7 @@ export async function resolveItemModifiers(
     return err(
       new DomainError(
         'INVALID_MODIFIER',
-        `One or more modifiers do not belong to menu item ${menuItemId}.`,
+        `One or more modifiers do not belong to menu item ${catalogItemId}.`,
         400,
       ),
     );
@@ -185,25 +185,25 @@ async function hydrateSingleOrderLine(
   overrideMap: Map<
     string,
     {
-      menuItemId: string;
+      catalogItemId: string;
       isIncluded: boolean;
       isAvailable: boolean;
       priceOverride: string | null;
     }
   >,
 ): Promise<Result<HydratedCartLineInput>> {
-  const mCols = MenuItemTable.cols;
+  const mCols = CatalogItemTable.cols;
   const cCols = CategoryTable.cols;
 
-  const mQ = sqlSelect(MenuItemTable)
-    .whereEq(mCols.id, item.menuItemId)
+  const mQ = sqlSelect(CatalogItemTable)
+    .whereEq(mCols.id, item.catalogItemId)
     .whereEq(mCols.isActive, true)
     .activeOnly()
     .compile();
   const menuRow = await db.queryOne(mQ);
   if (!menuRow) {
     return err(
-      new DomainError('ITEM_NOT_FOUND', `Menu item ${item.menuItemId} is unavailable.`, 404),
+      new DomainError('ITEM_NOT_FOUND', `Menu item ${item.catalogItemId} is unavailable.`, 404),
     );
   }
   const catQ = sqlSelect(CategoryTable)
@@ -218,7 +218,7 @@ async function hydrateSingleOrderLine(
     return err(
       new DomainError(
         'TENANT_FORBIDDEN',
-        `Menu item ${item.menuItemId} does not belong to this brand.`,
+        `Menu item ${item.catalogItemId} does not belong to this brand.`,
         403,
       ),
     );
@@ -227,7 +227,7 @@ async function hydrateSingleOrderLine(
     return err(
       new DomainError(
         'ITEM_BRANCH_RESTRICTED',
-        `Menu item ${item.menuItemId} is restricted to another branch.`,
+        `Menu item ${item.catalogItemId} is restricted to another branch.`,
         403,
       ),
     );
@@ -245,12 +245,12 @@ async function hydrateSingleOrderLine(
   }
 
   const effectivePrice = new Decimal(ov?.priceOverride ?? menuRow.basePrice);
-  const resolvedModsRes = await resolveItemModifiers(db, item.menuItemId, item.modifierIds);
+  const resolvedModsRes = await resolveItemModifiers(db, item.catalogItemId, item.modifierIds);
   if (!resolvedModsRes.ok) return resolvedModsRes;
 
   return ok({
     lineId: crypto.randomUUID(),
-    menuItemId: menuRow.id,
+    catalogItemId: menuRow.id,
     itemName: menuRow.name,
     quantity: item.quantity,
     unitPrice: effectivePrice,
@@ -269,10 +269,10 @@ export async function hydrateOrderLines(
   branch: BranchRuntimePolicy,
   items: readonly CartLineInput[],
 ): Promise<Result<HydratedCartLineInput[]>> {
-  const oCols = BranchMenuOverrideTable.cols;
-  const overrideQ = sqlSelect(BranchMenuOverrideTable)
+  const oCols = BranchCatalogOverrideTable.cols;
+  const overrideQ = sqlSelect(BranchCatalogOverrideTable)
     .select([
-      oCols.menuItemId,
+      oCols.catalogItemId,
       oCols.isIncluded,
       oCols.isAvailable,
       oCols.priceOverride,
@@ -283,7 +283,7 @@ export async function hydrateOrderLines(
   const overrides = await db.queryMany(overrideQ);
   const overrideMap = new Map(
     overrides.map((o) => [
-      o.menuItemId,
+      o.catalogItemId,
       o,
     ]),
   );

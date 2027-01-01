@@ -65,3 +65,31 @@ _(Banned legacy codes: `ROUTINE`, `GUARDRAILED`, `GOVERNANCE`.)_
 - [ ] **`loyalty`** — Migrate `domain/**` to `@/core/domain/shared-types`, extract `application/contracts/*`, align `LoyaltyPolicy` naming, and add `'loyalty'` to `STRICT_ONION_CONTEXTS` & `STRICT_LANGUAGE_CONTEXTS`.
 - [ ] **`billing`** — Migrate `domain/**` to `@/core/domain/shared-types`, extract `application/contracts/*`, and add `'billing'` to `STRICT_ONION_CONTEXTS` & `STRICT_LANGUAGE_CONTEXTS`.
 - [ ] **`orders`** — Migrate `domain/**` to `@/core/domain/shared-types`, extract `application/contracts/*`, and add `'orders'` to `STRICT_ONION_CONTEXTS` & `STRICT_LANGUAGE_CONTEXTS`.
+
+---
+
+## 5. Additional Ubiquitous Language & Naming Conventions (ADR-026 & CQRS/ES Audit)
+
+### A. Additional Canonical vs. Banned Terms
+
+| Canonical Term                                                              | Context(s)                           | Naming Rule                                                                                                                                                                                 | Banned Legacy Terms                                      |
+| :-------------------------------------------------------------------------- | :----------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------------- |
+| **`Catalog` / `CatalogItem` / `BranchCatalogOverride` / `CatalogSnapshot`** | `catalog`, `orders`                  | Brand-wide and branch-local catalog items, modifiers, branch overrides, and compiled SHA-256 storefront snapshots.                                                                          | `Menu`, `MenuItem`, `BranchMenuOverride`, `MenuSnapshot` |
+| **`BrandType`**                                                             | `brand`, `iam`, `billing`            | Explicit 4-value archetype (`'SINGLE_BRANCH'                                                                                                                                                | 'MULTI_BRANCH'                                           | 'CLOUD_KITCHEN' | 'HOME_KITCHEN'`) driving `BRAND_TYPE_MODULES`. | `kitchenType` (on Brand), `isMultiBranchEnterprise` |
+| **`Onboard` / `Create` / `Submit` / `Fulfill`**                             | `brand`, `iam`, `catalog`, `billing` | Lifecycle verbs for brand onboarding (`BrandOnboarded`), staff onboarding (`StaffMemberCreated`), and terminal hardware requests (`TerminalRequestSubmitted` / `TerminalRequestFulfilled`). | `Provision`, `Provisioning`, `BrandProvisioned`          |
+| **`PosTerminal` & `TerminalRequest`**                                       | `iam`                                | Paired POS/KDS/Kiosk terminal hardware (`stationNumber` `0001`–`9999`) and branch hardware requests.                                                                                        | `PosDevice`, `DeviceProvisioningRequest`                 |
+| **`PlatformStaffRole`**                                                     | `iam`                                | Internal platform staff permission bundle (`PLATFORM_SUPER_ADMIN`, `PLATFORM_FINANCE_ADMIN`, `PLATFORM_LEGAL_COMPLIANCE`, `PLATFORM_SUPPORT_OPS`, or custom).                               | `PlatformRole`                                           |
+
+### B. 3-Segment Permission Format (`<domain>:<resource>:<action>`)
+
+- All permission keys across `BRAND_OWNER_PERMISSIONS`, `CUSTOMER_PERMISSIONS`, and `PLATFORM_ADMIN_PERMISSIONS` must use kebab-case 3-segment `<domain>:<resource>:<action>` (e.g., `orders:order:read`, `staff:member:update`, `brand:ownership:hold`, `catalog:policy:update`, `pos:terminal:pair`, `ledger:entry:read`).
+- Legacy 2-segment permission keys (`orders:read`, `staff:manage`, `brand:ownership`, `pricing:policy:manage`, `pos:devices:pair`, `ledger:read`) are banned.
+
+### C. CQRS, Event Sourcing & Code Style Naming Conventions
+
+- **1 Command / Query Per File:** `application/<feature>/<verb>-<noun>-command-handler.ts` (`<Verb><Noun>CommandHandler`) and `application/<feature>/<verb>-<noun>-query-handler.ts` (`<Verb><Noun>QueryHandler`).
+- **Pure Event-Sourced Writes:** State-mutating `CommandHandler`s commit through `AggregateRoot` + `DomainEventCommitter` -> `DomainEventStoreTable`; zero direct `@foodapp/db` SQL writes (`sqlInsert`, `sqlUpdate`, `sqlDelete`) in `CommandHandler`s.
+- **1 Idempotent Projector Per Event:** `application/events/<event-name>-event-handler.ts` claiming `consumerScopedEventId(eventId, CONSUMER_NAME)` inside `ProcessedEventTable`.
+- **Read Queries:** Inject `ReadRepository` (`CORE_TOKENS.READ_REPO`) or snapshot repository; never inject `UnitOfWork` or `DomainEventCommitter` into `QueryHandler`s.
+- **Singleton Controllers & Buses:** Register HTTP controllers and `CommandBus` / `QueryBus` as `'singleton'`; resolve per-request context via `AsyncLocalStorage` (`getAmbientRequest()` / `getAmbientScope()`).
+- **Zero Spread Operators:** Use explicit property assignment, `Array.from(...)`, or `Object.assign(...)` instead of `{ ...obj }` or `[...arr]`.

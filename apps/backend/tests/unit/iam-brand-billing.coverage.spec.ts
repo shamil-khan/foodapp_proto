@@ -1,3 +1,4 @@
+import { BRAND_OWNER_PERMISSIONS } from '@foodapp/db';
 import { describe, expect, it } from 'vitest';
 import { MerchantLoyaltyOffsetAppliedEventHandler } from '@/billing/application/events/merchant-loyalty-offset-applied-event-handler';
 import { OrderSettlementFinancialsRequestedEventHandler } from '@/billing/application/events/order-settlement-financials-requested-event-handler';
@@ -19,7 +20,26 @@ import { ReadRepository } from '@/core/infrastructure/read-repository';
 import { GetCurrentActorQueryHandler } from '@/iam/application/auth/get-current-actor-query-handler';
 import { AssignStaffBranchAccessCommandHandler } from '@/iam/application/staff-roles/assign-staff-branch-access-command-handler';
 import { StaffMemberAggregate } from '@/iam/domain/staff-member-aggregate';
-import { DefaultAllowAllEntitlementAdapter } from '@/iam/infrastructure/default-allow-all-entitlement-adapter';
+
+const allowAllEntitlements = {
+  getBrandEntitlements: async (brandId: string) => ({
+    brandId,
+    brandType: 'MULTI_BRANCH' as const,
+    activeModules: [
+      'ORDERS_ONLINE',
+      'ORDERS_DINE_IN',
+      'CATALOG',
+      'BRAND_CORE',
+      'TEAM_POS',
+      'LEDGER',
+      'MULTI_BRANCH',
+    ] as const,
+    eligiblePermissions: BRAND_OWNER_PERMISSIONS,
+    maxBranches: null,
+    planCode: 'GB_MULTI_STANDARD',
+  }),
+};
+
 import { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
 import { createFakeUnitOfWork } from '../helpers/fake-uow';
 import { buildCustomerContext, buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
@@ -51,6 +71,8 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         avatarUrl: null,
         idProofs: [],
         designation: null,
+        isSuspended: false,
+        isOffboarded: false,
       },
     });
 
@@ -74,19 +96,19 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         roleExists: true,
         roleName: 'CASHIER',
         rolePermissions: [
-          'orders:read',
-          'orders:place',
+          'orders:order:read',
+          'orders:order:place',
         ],
       }),
     };
 
     const req = buildPosStaffContext({
       permissions: [
-        'staff:manage',
-        'orders:read',
-        'orders:place',
+        'staff:member:update',
+        'orders:order:read',
+        'orders:order:place',
         'orders:discount:apply',
-        'orders:refund',
+        'orders:refund:create',
       ],
     });
 
@@ -94,7 +116,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       fakeRehydrator,
       fakeCommitter,
       fakeLookup as never,
-      new DefaultAllowAllEntitlementAdapter(),
+      allowAllEntitlements,
       new AuthorizationPolicy(req),
       req,
     );
@@ -109,7 +131,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       ],
       directRules: [
         {
-          permission: 'orders:refund',
+          permission: 'orders:refund:create',
           effect: 'DENY',
           reason: 'Restricted refund right',
           validFrom: '2026-11-01T00:00:00.000Z',
@@ -139,7 +161,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         cityKey: 'birmingham',
         county: null,
         servesOnline: true,
-        kitchenType: 'BRAND_BRANCH',
+        brandType: 'SINGLE_BRANCH',
         postcodeSector: 'B15',
         streetAddress: '10 Hagley Rd',
         areaLocality: null,
@@ -156,7 +178,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         supportsPlatformDelivery: true,
         homePickupPrivacyMode: 'ORDER_ACCEPTANCE',
         dropPointConfig: null,
-        menuSelectionMode: 'OPT_OUT_DEFAULT',
+        catalogSelectionMode: 'OPT_OUT_DEFAULT',
         approvedTakeawayUserIds: [],
       },
     });
@@ -173,7 +195,9 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
 
     const fakeBrandLookup = {
       isBranchSlugTaken: async () => false,
-      findBrandMetadata: async () => ({
+      findBrandById: async () => ({
+        id: SEED_IDS.PIZZA_HUT_BRAND,
+        brandType: 'MULTI_BRANCH',
         name: 'Pizza Hut UK',
         countryCode: 'GB',
         currencyCode: 'GBP',
@@ -184,8 +208,8 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     const req = buildPosStaffContext({
       branchId: SEED_IDS.EDGBASTON_BRANCH,
       permissions: [
-        'brand:branches:create',
-        'branch:status:manage',
+        'brand:branch:create',
+        'brand:branch:update',
       ],
     });
 
@@ -200,7 +224,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
       brandId: SEED_IDS.PIZZA_HUT_BRAND,
       name: 'Leeds Central',
       city: 'Leeds',
-      kitchenType: 'BRAND_BRANCH',
+      brandType: 'SINGLE_BRANCH',
       postcodeSector: 'LS1',
       streetAddress: '10 Briggate, Leeds LS1 6HD',
       contactPersonName: 'Tom',
@@ -213,7 +237,6 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
     const statusHandler = new UpdateBranchOperationalStatusCommandHandler(
       fakeRehydrator,
       fakeCommitter,
-      fakeBrandLookup as never,
       new AuthorizationPolicy(req),
       req,
     );
@@ -369,15 +392,15 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         compiled.text.includes('"StaffRolePermission"')
           ? [
               {
-                permission: 'orders:read',
+                permission: 'orders:order:read',
               },
               {
-                permission: 'orders:place',
+                permission: 'orders:order:place',
               },
             ]
           : [
               {
-                permission: 'orders:place',
+                permission: 'orders:order:place',
                 effect: 'DENY',
                 validFrom: null,
                 expiresAt: null,
@@ -392,7 +415,7 @@ describe('iam-brand-billing.coverage — Direct Permission Rules, Branch Creatio
         SEED_IDS.CLIFTON_BRANCH,
       ),
     ).toEqual([
-      'orders:read',
+      'orders:order:read',
     ]);
 
     await roleCache.invalidateRole('role-1');

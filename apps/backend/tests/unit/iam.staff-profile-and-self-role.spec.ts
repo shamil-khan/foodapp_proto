@@ -17,7 +17,26 @@ import { AssignStaffBranchAccessCommandHandler } from '@/iam/application/staff-r
 import { UpdatePosStaffProfileCommandHandler } from '@/iam/application/staff-roles/update-pos-staff-profile-command-handler';
 import { normalizeStaffIdProofs } from '@/iam/domain/staff-access-policy';
 import { StaffMemberAggregate } from '@/iam/domain/staff-member-aggregate';
-import { DefaultAllowAllEntitlementAdapter } from '@/iam/infrastructure/default-allow-all-entitlement-adapter';
+
+const allowAllEntitlements = {
+  getBrandEntitlements: async (brandId: string) => ({
+    brandId,
+    brandType: 'MULTI_BRANCH' as const,
+    activeModules: [
+      'ORDERS_ONLINE',
+      'ORDERS_DINE_IN',
+      'CATALOG',
+      'BRAND_CORE',
+      'TEAM_POS',
+      'LEDGER',
+      'MULTI_BRANCH',
+    ] as const,
+    eligiblePermissions: [] as const,
+    maxBranches: null,
+    planCode: 'GB_MULTI_STANDARD',
+  }),
+};
+
 import { iamCrypto } from '@/iam/infrastructure/iam-crypto-adapter';
 import { createFakeUnitOfWork } from '../helpers/fake-uow';
 import { buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
@@ -250,7 +269,7 @@ describe('iam.staff-profile-and-self-role — Profile/ID Proofs, Single-Slot Pat
         roleExists: true,
         roleName: 'STAFF',
         rolePermissions: [
-          'orders:read',
+          'orders:order:read',
         ],
       }),
     };
@@ -258,7 +277,7 @@ describe('iam.staff-profile-and-self-role — Profile/ID Proofs, Single-Slot Pat
     const req = buildPosStaffContext({
       actorId: selfId,
       permissions: [
-        'staff:manage',
+        'staff:member:update',
       ],
     });
 
@@ -287,7 +306,7 @@ describe('iam.staff-profile-and-self-role — Profile/ID Proofs, Single-Slot Pat
       fakeRehydrator,
       fakeCommitter,
       fakeLookup as never,
-      new DefaultAllowAllEntitlementAdapter(),
+      allowAllEntitlements,
       authz,
       req,
     );
@@ -307,7 +326,7 @@ describe('iam.staff-profile-and-self-role — Profile/ID Proofs, Single-Slot Pat
     const otherManagerReq = buildPosStaffContext({
       actorId: 'other-manager-99',
       permissions: [
-        'staff:manage',
+        'staff:member:update',
       ],
     });
 
@@ -320,7 +339,7 @@ describe('iam.staff-profile-and-self-role — Profile/ID Proofs, Single-Slot Pat
       fakeRehydrator,
       fakeCommitter,
       ownerLookup as never,
-      new DefaultAllowAllEntitlementAdapter(),
+      allowAllEntitlements,
       new AuthorizationPolicy(otherManagerReq),
       otherManagerReq,
     );
@@ -426,7 +445,7 @@ describe('iam.staff-profile-and-self-role — Profile/ID Proofs, Single-Slot Pat
       const cashierReq = buildPosStaffContext({
         actorId: 'cashier-self-1',
         permissions: [
-          'orders:read',
+          'orders:order:read',
         ],
       });
       const cashierProfileHandler = new UpdatePosStaffProfileCommandHandler(

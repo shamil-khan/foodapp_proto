@@ -74,6 +74,7 @@ export const BrandPermissionCatalogEntrySchema = z
       'POS_ORDERS',
       'LEDGER_TEAM',
     ]),
+    moduleKey: z.string(),
     label: z.string(),
     description: z.string(),
     riskLevel: z.string(),

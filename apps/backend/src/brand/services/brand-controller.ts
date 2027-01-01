@@ -1,15 +1,21 @@
 import type { Context } from 'hono';
 import type { CreateBrandBranchCommand } from '@/brand/application/branches/create-brand-branch-command-handler';
 import type { CreateBrandByAdminCommand } from '@/brand/application/branches/create-brand-by-admin-command-handler';
+import type { DeactivateBranchCommand } from '@/brand/application/branches/deactivate-branch-command-handler';
+import type { BrandRecoveryKeyDto } from '@/brand/application/branches/get-brand-recovery-key-query-handler';
 import type { AdminBrandSummaryDto } from '@/brand/application/branches/list-admin-brands-query-handler';
 import type { BrandBranchSummaryDto } from '@/brand/application/branches/list-brand-branches-query-handler';
 import type { StorefrontBrandDto } from '@/brand/application/branches/list-brands-query-handler';
+import type { RelocateBranchCommand } from '@/brand/application/branches/relocate-branch-command-handler';
 import type { ReviewTakeawayWhitelistCommand } from '@/brand/application/branches/review-takeaway-whitelist-command-handler';
 import type { UpdateBranchOperationalStatusCommand } from '@/brand/application/branches/update-branch-operational-status-command-handler';
 import type { UpdateBranchSettingsCommand } from '@/brand/application/branches/update-branch-settings-command-handler';
 import type { RegisterBrandCommand } from '@/brand/application/onboarding/register-brand-command-handler';
-import type { AppEnv, RequestContext } from '@/container';
+import type { RequestBrandOnboardingOtpCommand } from '@/brand/application/onboarding/request-brand-onboarding-otp-command-handler';
+import type { AppEnv } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
+import { getAmbientRequest } from '@/core/di/core-tokens';
+import { DomainError } from '@/core/domain/result';
 import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 
 export interface BrandHandleRouteParams {
@@ -58,12 +64,10 @@ export interface AdminBrandsListHttpDto {
 export class BrandController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
-  private readonly request: RequestContext;
 
-  constructor(commandBus: CommandBus, queryBus: QueryBus, request: RequestContext) {
+  constructor(commandBus: CommandBus, queryBus: QueryBus) {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
-    this.request = request;
   }
 
   async listBrands(
@@ -95,8 +99,68 @@ export class BrandController {
     return c.json(responseBody, 200);
   }
 
+  async requestBrandOnboardingOtp(
+    c: Context<AppEnv>,
+    body: Omit<RequestBrandOnboardingOtpCommand, '_resultType'>,
+  ) {
+    const result = await this.commandBus.dispatch('RequestBrandOnboardingOtp', body);
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
+    return c.json(result.value, 200);
+  }
+
   async registerBrand(c: Context<AppEnv>, body: Omit<RegisterBrandCommand, '_resultType'>) {
-    const result = await this.commandBus.dispatch('RegisterBrand', body);
+    const forwardedFor = c.req.header('x-forwarded-for');
+    const acceptedIp = forwardedFor ? forwardedFor.split(',')[0]?.trim() : undefined;
+    const acceptedUserAgent = c.req.header('user-agent') ?? null;
+    const result = await this.commandBus.dispatch('RegisterBrand', {
+      otpRequestId: body.otpRequestId,
+      otpCode: body.otpCode,
+      skipOtpForAdmin: body.skipOtpForAdmin,
+      brandName: body.brandName,
+      handle: body.handle,
+      brandType: body.brandType,
+      legalEntityName: body.legalEntityName,
+      companyRegistrationNumber: body.companyRegistrationNumber,
+      countryCode: body.countryCode,
+      currencyCode: body.currencyCode,
+      logoUrl: body.logoUrl,
+      description: body.description,
+      enableCustomerDiscounts: body.enableCustomerDiscounts,
+      isVatRegistered: body.isVatRegistered,
+      vatNumber: body.vatNumber,
+      billingEmail: body.billingEmail,
+      referralPartnerCode: body.referralPartnerCode,
+      selectedGatewayCode: body.selectedGatewayCode,
+      payoutAccountId: body.payoutAccountId,
+      planId: body.planId,
+      billingCycle: body.billingCycle,
+      addonModuleKeys: body.addonModuleKeys,
+      paymentMethodToken: body.paymentMethodToken,
+      termsAcceptedVersion: body.termsAcceptedVersion,
+      acceptedIp,
+      acceptedUserAgent,
+      branchName: body.branchName,
+      branchKey: body.branchKey,
+      city: body.city,
+      county: body.county,
+      servesOnline: body.servesOnline,
+      postcodeSector: body.postcodeSector,
+      streetAddress: body.streetAddress,
+      areaLocality: body.areaLocality,
+      latitude: body.latitude,
+      longitude: body.longitude,
+      contactPersonName: body.contactPersonName,
+      contactPersonPhone: body.contactPersonPhone,
+      contactPersonEmail: body.contactPersonEmail,
+      supportsDineIn: body.supportsDineIn,
+      supportsTakeaway: body.supportsTakeaway,
+      supportsPlatformDelivery: body.supportsPlatformDelivery,
+      dropPointConfig: body.dropPointConfig,
+      ownerName: body.ownerName,
+      ownerEmail: body.ownerEmail,
+      ownerPhone: body.ownerPhone,
+      ownerPassword: body.ownerPassword,
+    });
     if (!result.ok) return mapDomainErrorToHttp(c, result.error);
     return c.json(result.value, 201);
   }
@@ -135,8 +199,49 @@ export class BrandController {
     return c.json(resolved, 200);
   }
 
+  async updateBrandSettings(
+    c: Context<AppEnv>,
+    body: {
+      enableCustomerDiscounts: boolean;
+    },
+  ) {
+    const res = await this.commandBus.dispatch('UpdateBrandSettings', {
+      enableCustomerDiscounts: body.enableCustomerDiscounts,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(
+      {
+        success: true as const,
+      },
+      200,
+    );
+  }
+
+  async getBrandRecoveryKey(c: Context<AppEnv>) {
+    try {
+      const data: BrandRecoveryKeyDto = await this.queryBus.ask('GetBrandRecoveryKey', {});
+      return c.json(data, 200);
+    } catch (error) {
+      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
+      throw error;
+    }
+  }
+
+  async rotateBrandRecoveryKey(
+    c: Context<AppEnv>,
+    body: {
+      auditReason: string;
+    },
+  ) {
+    const res = await this.commandBus.dispatch('RotateBrandRecoveryKey', {
+      auditReason: body.auditReason,
+    });
+    if (!res.ok) return mapDomainErrorToHttp(c, res.error);
+    return c.json(res.value, 200);
+  }
+
   async listBrandBranches(c: Context<AppEnv>, query: ListBrandBranchesHttpQuery) {
-    const brandId = query.brandId ?? this.request.brandId;
+    const brandId = query.brandId ?? getAmbientRequest().brandId;
     if (!brandId) {
       return c.json(
         {
@@ -161,7 +266,7 @@ export class BrandController {
       brandId?: string;
     },
   ) {
-    const brandId = body.brandId ?? this.request.brandId;
+    const brandId = body.brandId ?? getAmbientRequest().brandId;
     if (!brandId) {
       return c.json(
         {
@@ -178,7 +283,6 @@ export class BrandController {
       city: body.city,
       county: body.county,
       servesOnline: body.servesOnline,
-      kitchenType: body.kitchenType,
       postcodeSector: body.postcodeSector,
       streetAddress: body.streetAddress,
       areaLocality: body.areaLocality,
@@ -190,7 +294,7 @@ export class BrandController {
       supportsDineIn: body.supportsDineIn,
       supportsTakeaway: body.supportsTakeaway,
       supportsPlatformDelivery: body.supportsPlatformDelivery,
-      menuSelectionMode: body.menuSelectionMode,
+      catalogSelectionMode: body.catalogSelectionMode,
     });
     if (!result.ok) return mapDomainErrorToHttp(c, result.error);
     return c.json(result.value, 201);
@@ -210,6 +314,61 @@ export class BrandController {
     return c.json(result.value, 200);
   }
 
+  async relocateBranch(
+    c: Context<AppEnv>,
+    params: BranchIdRouteParams,
+    body: Omit<RelocateBranchCommand, '_resultType' | 'brandId' | 'branchId'>,
+  ) {
+    const brandId = getAmbientRequest().brandId;
+    if (!brandId) {
+      return c.json(
+        {
+          code: 'MISSING_TENANT',
+          error: 'brandId is required',
+        },
+        403,
+      );
+    }
+    const result = await this.commandBus.dispatch('RelocateBranch', {
+      brandId,
+      branchId: params.branchId,
+      city: body.city,
+      county: body.county,
+      postcodeSector: body.postcodeSector,
+      streetAddress: body.streetAddress,
+      areaLocality: body.areaLocality,
+      latitude: body.latitude,
+      longitude: body.longitude,
+      auditReason: body.auditReason,
+    });
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
+    return c.json(result.value, 200);
+  }
+
+  async deactivateBranch(
+    c: Context<AppEnv>,
+    params: BranchIdRouteParams,
+    body: Omit<DeactivateBranchCommand, '_resultType' | 'brandId' | 'branchId'>,
+  ) {
+    const brandId = getAmbientRequest().brandId;
+    if (!brandId) {
+      return c.json(
+        {
+          code: 'MISSING_TENANT',
+          error: 'brandId is required',
+        },
+        403,
+      );
+    }
+    const result = await this.commandBus.dispatch('DeactivateBranch', {
+      brandId,
+      branchId: params.branchId,
+      auditReason: body.auditReason,
+    });
+    if (!result.ok) return mapDomainErrorToHttp(c, result.error);
+    return c.json(result.value, 200);
+  }
+
   async updateBranchSettings(
     c: Context<AppEnv>,
     params: BranchIdRouteParams,
@@ -224,7 +383,7 @@ export class BrandController {
       supportsPlatformDelivery: body.supportsPlatformDelivery,
       homePickupPrivacyMode: body.homePickupPrivacyMode,
       dropPointConfig: body.dropPointConfig,
-      menuSelectionMode: body.menuSelectionMode,
+      catalogSelectionMode: body.catalogSelectionMode,
       scheduleConfig: body.scheduleConfig,
       contactPersonName: body.contactPersonName,
       contactPersonPhone: body.contactPersonPhone,

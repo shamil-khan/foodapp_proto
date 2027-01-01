@@ -1,4 +1,9 @@
-import { CUSTOMER_PERMISSIONS, type Permission, PLATFORM_ADMIN_PERMISSIONS } from '@foodapp/db';
+import {
+  CUSTOMER_PERMISSIONS,
+  type FeatureModuleKey,
+  type Permission,
+  PLATFORM_ADMIN_PERMISSIONS,
+} from '@foodapp/db';
 import { DomainError, err, ok, type Result } from '@/core/domain/result';
 import { CompositeSpecification } from '@/core/patterns/specification';
 
@@ -24,6 +29,7 @@ export interface RequestContext {
   readonly branchId?: string;
   readonly roleId?: string;
   readonly roleName?: string;
+  readonly activeModules?: readonly FeatureModuleKey[];
   permissions: readonly Permission[];
 }
 
@@ -174,6 +180,24 @@ export class AuthorizationPolicy {
 
   isPlatformAdmin(): boolean {
     return this.request.actorSource === 'PLATFORM_STAFF';
+  }
+
+  hasModule(moduleKey: FeatureModuleKey): boolean {
+    if (this.isPlatformAdmin()) return true;
+    return (this.request.activeModules ?? []).includes(moduleKey);
+  }
+
+  assertModuleEnabled(moduleKey: FeatureModuleKey): Result<void> {
+    if (this.hasModule(moduleKey)) {
+      return ok(undefined);
+    }
+    return err(
+      new DomainError(
+        'MODULE_NOT_ENABLED',
+        `Module "${moduleKey}" is not enabled for this brand.`,
+        403,
+      ),
+    );
   }
 
   hasPermission(permission: Permission): boolean {

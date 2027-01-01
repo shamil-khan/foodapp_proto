@@ -1,4 +1,10 @@
-import { pgPool, redisClient } from '@foodapp/db';
+import {
+  DomainEventStoreTable,
+  pgPool,
+  redisClient,
+  SupportTicketAuditLogTable,
+  sqlSelect,
+} from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
 import { withScopedServices } from '../helpers/test-harness';
@@ -51,13 +57,15 @@ describe('support.jit-workflow — Brand-Authorized JIT Support Ticket & Audit T
       });
       expect(grantRes.ok).toBe(true);
 
-      const auditRows = await pgPool.query<{
-        count: string;
-      }>(`SELECT count(*)::text FROM "SupportTicketAuditLog" WHERE "ticketId" = $1`, [
-        ticketId,
-      ]);
-      expect(Number(auditRows.rows[0]?.count)).toBe(1);
-
+      const aCols = SupportTicketAuditLogTable.cols;
+      const auditQuery = sqlSelect(SupportTicketAuditLogTable)
+        .select([
+          aCols.id,
+        ])
+        .whereEq(aCols.ticketId, ticketId)
+        .compile();
+      const auditRows = await pgPool.query(auditQuery.text, Array.from(auditQuery.params));
+      expect(auditRows.rows).toHaveLength(1);
       // 3. Revoke ticket (rehydrates v1 -> raises SupportTicketRevoked v2 -> updates SupportTicketTable)
       const revoked = await ownerScope.get('commandBus').dispatch('RevokeSupportTicket', {
         ticketId,
@@ -65,15 +73,19 @@ describe('support.jit-workflow — Brand-Authorized JIT Support Ticket & Audit T
       expect(revoked.ok).toBe(true);
 
       // 4. Confirm DomainEventStore recorded both v1 and v2 events
+      const eCols = DomainEventStoreTable.cols;
+      const eventQuery = sqlSelect(DomainEventStoreTable)
+        .select([
+          eCols.eventType,
+          eCols.version,
+        ])
+        .whereEq(eCols.aggregateId, ticketId)
+        .orderBy(eCols.version, 'ASC')
+        .compile();
       const eventRows = await pgPool.query<{
         eventType: string;
         version: number;
-      }>(
-        `SELECT "eventType", "version" FROM "DomainEventStore" WHERE "aggregateId" = $1 ORDER BY "version" ASC`,
-        [
-          ticketId,
-        ],
-      );
+      }>(eventQuery.text, Array.from(eventQuery.params));
       expect(eventRows.rows.map((r) => `${r.eventType}:v${r.version}`)).toEqual([
         'SupportTicketApproved:v1',
         'SupportTicketRevoked:v2',

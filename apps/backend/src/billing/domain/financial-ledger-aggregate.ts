@@ -40,6 +40,8 @@ export interface RecordOrderSettlementInput {
   readonly deliveryFee: Decimal;
   readonly loyaltyDiscount: Decimal;
   readonly commissionRatePercent: Decimal;
+  readonly freeTurnoverShieldAmount?: Decimal;
+  readonly settledTurnoverUsed?: Decimal;
   readonly commissionVat: Decimal;
   readonly allowLoyaltyEarn: boolean;
 }
@@ -62,6 +64,7 @@ export interface MerchantSettlementCreatedDto {
 export interface CreateMerchantSettlementInput {
   readonly applyLoyaltyOffset?: boolean;
   readonly markPaidReference?: string;
+  readonly isPayoutHeld?: boolean;
   readonly settledAt?: Date;
 }
 
@@ -118,6 +121,79 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
     return ok(undefined);
   }
 
+  private static buildSettlementJournalLines(params: {
+    readonly orderId: string;
+    readonly paymentMethod: PaymentChannelMode;
+    readonly isCashChannel: boolean;
+    readonly grossOrderTotal: Decimal;
+    readonly cashOrGatewayCollected: Decimal;
+    readonly loyaltyDiscount: Decimal;
+    readonly commissionFee: Decimal;
+    readonly commissionVat: Decimal;
+    readonly totalPlatformFee: Decimal;
+  }): JournalLineSpec[] {
+    const lines: JournalLineSpec[] = [];
+    if (params.cashOrGatewayCollected.gt(0)) {
+      lines.push({
+        accountCode: params.isCashChannel ? 'MERCHANT_CASH_CLEARING' : 'PLATFORM_GATEWAY_CLEARING',
+        side: 'DEBIT',
+        amount: formatMoney(params.cashOrGatewayCollected),
+        description: `Order ${params.orderId} funds collected via ${params.paymentMethod}`,
+      });
+    }
+    if (params.loyaltyDiscount.gt(0)) {
+      lines.push({
+        accountCode: 'LOYALTY_LIABILITY_REDEEMED',
+        side: 'DEBIT',
+        amount: formatMoney(params.loyaltyDiscount),
+        description: `Loyalty points applied on order ${params.orderId}`,
+      });
+    }
+    if (params.isCashChannel) {
+      if (params.cashOrGatewayCollected.gt(0)) {
+        lines.push({
+          accountCode: 'MERCHANT_CASH_CLEARING',
+          side: 'CREDIT',
+          amount: formatMoney(params.cashOrGatewayCollected),
+          description: 'Merchant cash collected directly on cash/COD order',
+        });
+      }
+      if (params.totalPlatformFee.gt(0)) {
+        lines.push({
+          accountCode: 'MERCHANT_CASH_RECEIVABLE',
+          side: 'DEBIT',
+          amount: formatMoney(params.totalPlatformFee),
+          description: 'Commission owed by merchant on cash/COD order',
+        });
+      }
+    } else {
+      const merchantNetPayable = roundMoney(params.grossOrderTotal.minus(params.totalPlatformFee));
+      lines.push({
+        accountCode: 'MERCHANT_PAYABLE',
+        side: 'CREDIT',
+        amount: formatMoney(merchantNetPayable),
+        description: 'Net merchant payable from online/terminal order',
+      });
+    }
+    if (params.commissionFee.gt(0)) {
+      lines.push({
+        accountCode: 'PLATFORM_COMMISSION_REVENUE',
+        side: 'CREDIT',
+        amount: formatMoney(params.commissionFee),
+        description: 'Platform commission net revenue',
+      });
+    }
+    if (params.commissionVat.gt(0)) {
+      lines.push({
+        accountCode: 'OUTPUT_VAT_PAYABLE',
+        side: 'CREDIT',
+        amount: formatMoney(params.commissionVat),
+        description: 'Output VAT on platform commission',
+      });
+    }
+    return lines;
+  }
+
   public recordOrderSettlement(
     input: RecordOrderSettlementInput,
     metadata: EventMetadata,
@@ -129,72 +205,29 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
     const grossOrderTotal = roundMoney(input.subtotal.plus(input.vat).plus(input.deliveryFee));
     const loyaltyDiscount = roundMoney(input.loyaltyDiscount);
     const cashOrGatewayCollected = roundMoney(grossOrderTotal.minus(loyaltyDiscount));
-    const commissionFee = roundMoney(input.subtotal.mul(input.commissionRatePercent).div(100));
+    const shieldCap = roundMoney(input.freeTurnoverShieldAmount ?? new Decimal(0));
+    const shieldUsed = roundMoney(input.settledTurnoverUsed ?? new Decimal(0));
+    const shieldRemaining = Decimal.max(new Decimal(0), shieldCap.minus(shieldUsed));
+    const shieldConsumedDelta = Decimal.min(input.subtotal, shieldRemaining);
+    const commissionableAmount = roundMoney(input.subtotal.minus(shieldConsumedDelta));
+    const commissionFee = roundMoney(
+      commissionableAmount.mul(input.commissionRatePercent).div(100),
+    );
     const commissionVat = roundMoney(input.commissionVat);
     const totalPlatformFee = roundMoney(commissionFee.plus(commissionVat));
     const isCashChannel = input.paymentMethod === 'CASH' || input.paymentMethod === 'COD';
 
-    const lines: JournalLineSpec[] = [];
-    if (cashOrGatewayCollected.gt(0)) {
-      lines.push({
-        accountCode: isCashChannel ? 'MERCHANT_CASH_CLEARING' : 'PLATFORM_GATEWAY_CLEARING',
-        side: 'DEBIT',
-        amount: formatMoney(cashOrGatewayCollected),
-        description: `Order ${input.orderId} funds collected via ${input.paymentMethod}`,
-      });
-    }
-    if (loyaltyDiscount.gt(0)) {
-      lines.push({
-        accountCode: 'LOYALTY_LIABILITY_REDEEMED',
-        side: 'DEBIT',
-        amount: formatMoney(loyaltyDiscount),
-        description: `Loyalty points applied on order ${input.orderId}`,
-      });
-    }
-
-    if (isCashChannel) {
-      if (cashOrGatewayCollected.gt(0)) {
-        lines.push({
-          accountCode: 'MERCHANT_CASH_CLEARING',
-          side: 'CREDIT',
-          amount: formatMoney(cashOrGatewayCollected),
-          description: 'Merchant cash collected directly on cash/COD order',
-        });
-      }
-      if (totalPlatformFee.gt(0)) {
-        lines.push({
-          accountCode: 'MERCHANT_CASH_RECEIVABLE',
-          side: 'DEBIT',
-          amount: formatMoney(totalPlatformFee),
-          description: 'Commission owed by merchant on cash/COD order',
-        });
-      }
-    } else {
-      const merchantNetPayable = roundMoney(grossOrderTotal.minus(totalPlatformFee));
-      lines.push({
-        accountCode: 'MERCHANT_PAYABLE',
-        side: 'CREDIT',
-        amount: formatMoney(merchantNetPayable),
-        description: 'Net merchant payable from online/terminal order',
-      });
-    }
-
-    if (commissionFee.gt(0)) {
-      lines.push({
-        accountCode: 'PLATFORM_COMMISSION_REVENUE',
-        side: 'CREDIT',
-        amount: formatMoney(commissionFee),
-        description: 'Platform commission net revenue',
-      });
-    }
-    if (commissionVat.gt(0)) {
-      lines.push({
-        accountCode: 'OUTPUT_VAT_PAYABLE',
-        side: 'CREDIT',
-        amount: formatMoney(commissionVat),
-        description: 'Output VAT on platform commission',
-      });
-    }
+    const lines = FinancialLedgerAggregate.buildSettlementJournalLines({
+      orderId: input.orderId,
+      paymentMethod: input.paymentMethod,
+      isCashChannel,
+      grossOrderTotal,
+      cashOrGatewayCollected,
+      loyaltyDiscount,
+      commissionFee,
+      commissionVat,
+      totalPlatformFee,
+    });
 
     const balanced = FinancialLedgerAggregate.assertBalanced(lines);
     if (!balanced.ok) return balanced;
@@ -212,6 +245,8 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
         vat: formatMoney(input.vat),
         deliveryFee: formatMoney(input.deliveryFee),
         loyaltyDiscount: formatMoney(loyaltyDiscount),
+        shieldConsumedDelta: formatMoney(shieldConsumedDelta),
+        commissionableAmount: formatMoney(commissionableAmount),
         commissionFee: formatMoney(commissionFee),
         commissionVat: formatMoney(commissionVat),
         grossTotal: formatMoney(grossOrderTotal),
@@ -274,6 +309,15 @@ export class FinancialLedgerAggregate extends AggregateRoot<FinancialLedgerState
     input: CreateMerchantSettlementInput,
     metadata: EventMetadata,
   ): Result<MerchantSettlementCreatedDto> {
+    if (input.isPayoutHeld) {
+      return err(
+        new DomainError(
+          'PAYOUT_HOLD_ACTIVE',
+          'Merchant payout is temporarily held pending an active compliance/risk hold review.',
+          403,
+        ),
+      );
+    }
     const grossOnline = money(this.state.merchantPayable);
     const cashReceivable = money(this.state.cashCommissionReceivable);
     if (grossOnline.isZero() && cashReceivable.isZero()) {

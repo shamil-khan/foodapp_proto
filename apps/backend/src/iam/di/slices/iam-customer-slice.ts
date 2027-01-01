@@ -120,7 +120,7 @@ export type IamCustomerProvides = {
     Spec<SyncGuestCustomerDataCommandHandler, 'scoped'>,
     'request'
   >;
-  customerIamController: WithRequirements<Spec<CustomerIamController, 'scoped'>, 'log' | 'request'>;
+  customerIamController: Spec<CustomerIamController, 'singleton'>;
 };
 
 // Registers customer preference EventHandlers, geo/preference handlers, and CustomerIamController
@@ -241,7 +241,7 @@ export function registerIamCustomerBindings(
         CORE_TOKENS.COMMAND_BUS,
         CORE_TOKENS.QUERY_BUS,
       ],
-      'scoped',
+      'singleton',
     );
 }
 

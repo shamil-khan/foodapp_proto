@@ -7,11 +7,11 @@ import {
   type UnitOfWork,
 } from '@foodapp/db';
 import type {
+  BranchCatalogUpdatedEvent,
   BranchCreatedCatalogEvent,
-  BranchMenuUpdatedEvent,
   BranchSettingsUpdatedCatalogEvent,
-  BrandMenuUpdatedEvent,
-  MenuSelectionMode,
+  BrandCatalogUpdatedEvent,
+  CatalogSelectionMode,
 } from '@/catalog/domain/catalog-events';
 import type { CatalogSnapshotRepository } from '@/catalog/infrastructure/catalog-snapshot-repository';
 import type { EventBus } from '@/core/application/event-bus';
@@ -73,10 +73,9 @@ export class BranchCatalogSyncSaga {
   }
 
   async onBranchProvisioned(event: BranchCreatedCatalogEvent): Promise<void> {
-    const { branchId, brandId, isMultiBranchEnterprise } = event.payload;
-    const selectionMode: MenuSelectionMode = isMultiBranchEnterprise
-      ? 'OPT_IN_ONLY'
-      : 'OPT_OUT_DEFAULT';
+    const { branchId, brandId, brandType } = event.payload;
+    const selectionMode: CatalogSelectionMode =
+      brandType === 'MULTI_BRANCH' ? 'OPT_IN_ONLY' : 'OPT_OUT_DEFAULT';
 
     await this.uow.transaction(async (tx) => {
       if (!(await this.claimEventOnce(event.eventId, tx))) return;
@@ -85,7 +84,7 @@ export class BranchCatalogSyncSaga {
         {
           branchId,
           brandId,
-          menuSelectionMode: selectionMode,
+          catalogSelectionMode: selectionMode,
           actorId: event.metadata.actorId,
         },
         tx,
@@ -102,8 +101,8 @@ export class BranchCatalogSyncSaga {
   }
 
   async onBranchSettingsUpdated(event: BranchSettingsUpdatedCatalogEvent): Promise<void> {
-    const { branchId, brandId, menuSelectionMode } = event.payload;
-    if (!menuSelectionMode) return;
+    const { branchId, brandId, catalogSelectionMode } = event.payload;
+    if (!catalogSelectionMode) return;
 
     await this.uow.transaction(async (tx) => {
       if (!(await this.claimEventOnce(event.eventId, tx))) return;
@@ -111,7 +110,7 @@ export class BranchCatalogSyncSaga {
       await this.snapshotRepo.updateBranchProjectionSelectionMode(
         {
           branchId,
-          menuSelectionMode,
+          catalogSelectionMode,
           actorId: event.metadata.actorId,
         },
         tx,
@@ -127,7 +126,7 @@ export class BranchCatalogSyncSaga {
     });
   }
 
-  async onBrandMenuUpdated(event: BrandMenuUpdatedEvent): Promise<void> {
+  async onBrandMenuUpdated(event: BrandCatalogUpdatedEvent): Promise<void> {
     const branchIds = await this.snapshotRepo.listActiveBranchIdsForBrand(event.payload.brandId);
     if (branchIds.length === 0) return;
 
@@ -136,20 +135,20 @@ export class BranchCatalogSyncSaga {
         eventId: crypto.randomUUID(),
         aggregateId: branchId,
         aggregateType: 'BranchCatalogProjection',
-        eventType: 'BranchMenuUpdated',
+        eventType: 'BranchCatalogUpdated',
         version: 1,
         occurredAt: new Date(),
         payload: {
           branchId,
           brandId: event.payload.brandId,
-          reason: 'BrandMenuUpdated',
+          reason: 'BrandCatalogUpdated',
         },
         metadata: event.metadata,
       })),
     );
   }
 
-  async onBranchMenuUpdated(event: BranchMenuUpdatedEvent): Promise<void> {
+  async onBranchMenuUpdated(event: BranchCatalogUpdatedEvent): Promise<void> {
     await this.syncBranchSnapshot({
       eventId: event.eventId,
       branchId: event.payload.branchId,

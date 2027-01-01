@@ -4,7 +4,7 @@ import type { OrderChannel } from '@/orders/domain/order-events';
 type RedisClientType = typeof redisClient;
 
 export interface CartLineInput {
-  readonly menuItemId: string;
+  readonly catalogItemId: string;
   readonly quantity: number;
   readonly modifierIds?: readonly string[];
 }
@@ -35,7 +35,7 @@ function lineSignature(line: CartLineInput): string {
   const mods = Array.from(line.modifierIds ?? [])
     .sort()
     .join(',');
-  return `${line.menuItemId}::${mods}`;
+  return `${line.catalogItemId}::${mods}`;
 }
 
 export class RedisCartService implements CartStorePort {
@@ -86,7 +86,7 @@ export class RedisCartService implements CartStorePort {
       const sig = lineSignature(line);
       const prev = mergedMap.get(sig);
       mergedMap.set(sig, {
-        menuItemId: line.menuItemId,
+        catalogItemId: line.catalogItemId,
         quantity: (prev?.quantity ?? 0) + line.quantity,
         modifierIds: line.modifierIds,
       });

@@ -35,7 +35,7 @@ export class GetBrandStaffRolesQueryHandler
   }
 
   async execute(query: GetBrandStaffRolesQuery): Promise<StaffRoleWithRightsDto[]> {
-    // Align with HTTP route guard so staff managers (holding staff:manage without
+    // Align with HTTP route guard so staff managers (holding staff:member:update without
     // staff:roles:manage) can still load selectable roles when onboarding/editing team members.
     const tenantAccess = this.authz.assertBrandAccess(query.brandId);
     if (!tenantAccess.ok) {
@@ -43,8 +43,8 @@ export class GetBrandStaffRolesQueryHandler
     }
 
     const permAccess = this.authz.assertAnyPermission([
-      'staff:roles:manage',
-      'staff:manage',
+      'staff:role:read',
+      'staff:member:update',
     ]);
     if (!permAccess.ok) {
       throw new DomainError(permAccess.error.code, permAccess.error.message, 403);

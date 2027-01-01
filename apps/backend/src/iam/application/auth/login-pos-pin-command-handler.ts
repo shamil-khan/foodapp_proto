@@ -10,7 +10,7 @@ import {
   type PosStaffSessionClaims,
   resolveActiveShiftBranch,
 } from '@/iam/domain/auth-actor';
-import { validateNumericPin, validateStaffCode } from '@/iam/domain/device-pairing';
+import { validateNumericPin, validateStaffCode } from '@/iam/domain/terminal-pairing';
 
 const MAX_PIN_ATTEMPTS = 5;
 const PIN_LOCKOUT_SECONDS = 15 * 60;

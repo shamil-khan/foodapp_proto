@@ -1,9 +1,11 @@
 import type { BrandOwnerPermission, BrandPermission } from '@foodapp/db';
-import '@/iam/di/slices/iam-staff-roles-slice';
+import '@/iam/di/slices/iam-roles-slice';
+import '@/iam/di/slices/iam-staff-slice';
 import type { Context } from 'hono';
 import type { FileStoragePort } from '@/config/storage';
-import type { AppEnv, RequestContext } from '@/container';
+import type { AppEnv } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
+import { getAmbientRequest } from '@/core/di/core-tokens';
 import { DomainError } from '@/core/domain/result';
 import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 import type { DirectPermissionRuleInput } from '@/iam/application/staff-roles/assign-staff-branch-access-command-handler';
@@ -115,18 +117,11 @@ export class IamStaffRoleController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
   private readonly fileStorage: FileStoragePort;
-  private readonly request: RequestContext;
 
-  constructor(
-    commandBus: CommandBus,
-    queryBus: QueryBus,
-    fileStorage: FileStoragePort,
-    request: RequestContext,
-  ) {
+  constructor(commandBus: CommandBus, queryBus: QueryBus, fileStorage: FileStoragePort) {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
     this.fileStorage = fileStorage;
-    this.request = request;
   }
 
   async listPosStaff(
@@ -136,7 +131,7 @@ export class IamStaffRoleController {
       includeSuspended?: 'true' | 'false';
     },
   ) {
-    const brandId = query.brandId ?? this.request.brandId;
+    const brandId = query.brandId ?? getAmbientRequest().brandId;
     if (!brandId) {
       return c.json(
         {
@@ -219,7 +214,7 @@ export class IamStaffRoleController {
       designation?: string | null;
     } & StaffIdProofPatchFields,
   ) {
-    const brandId = body.brandId ?? this.request.brandId;
+    const brandId = body.brandId ?? getAmbientRequest().brandId;
     if (!brandId) {
       return c.json(
         {
@@ -334,7 +329,7 @@ export class IamStaffRoleController {
   async listAssignablePermissions(c: Context<AppEnv>) {
     try {
       const data = await this.queryBus.ask('GetAssignablePermissions', {
-        brandId: this.request.brandId ?? undefined,
+        brandId: getAmbientRequest().brandId ?? undefined,
       });
       return c.json(
         {
@@ -356,7 +351,7 @@ export class IamStaffRoleController {
       brandId?: string;
     },
   ) {
-    const brandId = query.brandId ?? this.request.brandId;
+    const brandId = query.brandId ?? getAmbientRequest().brandId;
     if (!brandId) {
       return c.json(
         {
@@ -401,7 +396,7 @@ export class IamStaffRoleController {
       auditReason?: string;
     },
   ) {
-    const brandId = body.brandId ?? this.request.brandId;
+    const brandId = body.brandId ?? getAmbientRequest().brandId;
     if (!brandId) {
       return c.json(
         {
@@ -490,7 +485,7 @@ export class IamStaffRoleController {
       auditReason?: string;
     },
   ) {
-    const branchId = body.branchId ?? this.request.branchId;
+    const branchId = body.branchId ?? getAmbientRequest().branchId;
     if (!branchId) {
       return c.json(
         {

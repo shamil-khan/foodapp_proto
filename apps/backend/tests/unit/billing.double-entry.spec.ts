@@ -134,7 +134,7 @@ describe('RefundOrderCommandHandler & SettleMerchantCommandHandler — Brand Sco
       actorSource: 'POS_STAFF' as const,
       branchId: 'branch-1',
       permissions: [
-        'orders:settle' as const,
+        'orders:refund:create' as const,
       ],
     };
 
@@ -195,7 +195,7 @@ describe('RefundOrderCommandHandler & SettleMerchantCommandHandler — Brand Sco
       brandId: 'brand-1',
       branchId: 'branch-1',
       permissions: [
-        'orders:settle' as const,
+        'orders:refund:create' as const,
       ],
     };
 
@@ -273,7 +273,7 @@ describe('RefundOrderCommandHandler & SettleMerchantCommandHandler — Brand Sco
       brandId: 'brand-1',
       branchId: 'branch-1',
       permissions: [
-        'ledger:read' as const,
+        'ledger:entry:read' as const,
       ],
     };
 

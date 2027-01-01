@@ -1,14 +1,14 @@
 import {
-  BranchMenuOverrideTable,
+  BranchCatalogOverrideTable,
   BrandBranchTable,
   BrandTable,
+  CatalogItemTable,
   CategoryTable,
-  MenuItemTable,
   sqlSelect,
 } from '@foodapp/db';
 import {
   computeEffectiveItemPrice,
-  isItemVisibleInBranchMenu,
+  isItemVisibleInBranchCatalog,
 } from '@/catalog/domain/catalog-entities';
 import type { Query, QueryHandler } from '@/core/application/cqrs';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
@@ -50,7 +50,7 @@ export interface DiscoveredDishDto {
   readonly cityKey: string;
   readonly county: string | null;
   readonly postcodeSector: string;
-  readonly kitchenType: string;
+  readonly brandType: string;
   readonly averagePrepTimeMinutes: number;
   readonly supportsTakeaway: boolean;
   readonly supportsPlatformDelivery: boolean;
@@ -101,8 +101,8 @@ interface RawBranchRow {
   readonly cityKey: string;
   readonly county: string | null;
   readonly postcodeSector: string;
-  readonly kitchenType: string;
-  readonly menuSelectionMode: string;
+  readonly brandType: string;
+  readonly catalogSelectionMode: string;
   readonly averagePrepTimeMinutes: number;
   readonly supportsTakeaway: boolean;
   readonly supportsPlatformDelivery: boolean;
@@ -110,7 +110,7 @@ interface RawBranchRow {
 
 interface RawOverrideRow {
   readonly branchId: string;
-  readonly menuItemId: string;
+  readonly catalogItemId: string;
   readonly isIncluded: boolean;
   readonly isAvailable: boolean;
   readonly priceOverride: string | null;
@@ -146,8 +146,8 @@ export class DiscoverDishesQueryHandler
         bCols.cityKey,
         bCols.county,
         bCols.postcodeSector,
-        bCols.kitchenType,
-        bCols.menuSelectionMode,
+        bCols.brandType,
+        bCols.catalogSelectionMode,
         bCols.averagePrepTimeMinutes,
         bCols.supportsTakeaway,
         bCols.supportsPlatformDelivery,
@@ -202,10 +202,12 @@ export class DiscoverDishesQueryHandler
 
       const ov = params.overrideMap.get(`${params.branch.id}:${item.id}`);
       if (
-        !isItemVisibleInBranchMenu({
+        !isItemVisibleInBranchCatalog({
           branchId: params.branch.id,
-          menuSelectionMode:
-            params.branch.menuSelectionMode === 'OPT_IN_ONLY' ? 'OPT_IN_ONLY' : 'OPT_OUT_DEFAULT',
+          catalogSelectionMode:
+            params.branch.catalogSelectionMode === 'OPT_IN_ONLY'
+              ? 'OPT_IN_ONLY'
+              : 'OPT_OUT_DEFAULT',
           itemBranchId: item.branchId,
           override: ov,
         })
@@ -259,7 +261,7 @@ export class DiscoverDishesQueryHandler
         cityKey: params.branch.cityKey,
         county: params.branch.county,
         postcodeSector: params.branch.postcodeSector,
-        kitchenType: params.branch.kitchenType,
+        brandType: params.branch.brandType,
         averagePrepTimeMinutes: params.branch.averagePrepTimeMinutes,
         supportsTakeaway: params.branch.supportsTakeaway,
         supportsPlatformDelivery: params.branch.supportsPlatformDelivery,
@@ -322,11 +324,11 @@ export class DiscoverDishesQueryHandler
     );
     if (categories.length === 0) return empty;
 
-    const mCols = MenuItemTable.cols;
-    const oCols = BranchMenuOverrideTable.cols;
+    const mCols = CatalogItemTable.cols;
+    const oCols = BranchCatalogOverrideTable.cols;
     const [items, overrides] = await Promise.all([
       this.readRepo.findMany(
-        sqlSelect(MenuItemTable)
+        sqlSelect(CatalogItemTable)
           .whereIn(
             mCols.categoryId,
             categories.map((c) => c.id),
@@ -337,10 +339,10 @@ export class DiscoverDishesQueryHandler
           .compile(),
       ),
       this.readRepo.findMany(
-        sqlSelect(BranchMenuOverrideTable)
+        sqlSelect(BranchCatalogOverrideTable)
           .select([
             oCols.branchId,
-            oCols.menuItemId,
+            oCols.catalogItemId,
             oCols.isIncluded,
             oCols.isAvailable,
             oCols.priceOverride,
@@ -361,7 +363,7 @@ export class DiscoverDishesQueryHandler
     );
     const overrideMap = new Map(
       overrides.map((o) => [
-        `${o.branchId}:${o.menuItemId}`,
+        `${o.branchId}:${o.catalogItemId}`,
         o,
       ]),
     );

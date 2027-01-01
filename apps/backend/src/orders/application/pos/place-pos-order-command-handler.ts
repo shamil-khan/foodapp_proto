@@ -15,7 +15,6 @@ export interface PlacePosOrderResultDto {
 }
 
 export interface PlacePosOrderCommand extends Command<PlacePosOrderResultDto> {
-  readonly diningTableId?: string;
   readonly customerId?: string;
   readonly orderSource: OrderChannel;
   readonly items: readonly CartLineInput[];
@@ -47,11 +46,27 @@ export class PlacePosOrderCommandHandler
     if (!branchId) {
       return err(new DomainError('MISSING_BRANCH', 'Active branch session required.', 403));
     }
-    const access = this.authz.assertBranchAccess(branchId, 'orders:place');
+    if (cmd.orderSource === 'DINE_IN') {
+      const modCheck = this.authz.assertModuleEnabled('ORDERS_DINE_IN');
+      if (!modCheck.ok) return modCheck;
+    }
+    const requiredPermission =
+      cmd.orderSource === 'DINE_IN' ? 'orders:dine-in:place' : 'orders:order:place';
+    const access = this.authz.assertBranchAccess(branchId, requiredPermission);
     if (!access.ok) return access;
 
     const branch = await this.lookup.findBranchPolicy(branchId);
     if (!branch) return err(new DomainError('BRANCH_NOT_FOUND', 'Branch not found.', 404));
+
+    if (await this.lookup.hasActiveOrderBlockingHold(branch.brandId)) {
+      return err(
+        new DomainError(
+          'BRAND_ORDER_HOLD_ACTIVE',
+          'This brand is temporarily blocked from placing new orders due to an active compliance hold.',
+          403,
+        ),
+      );
+    }
 
     const hydrated = await this.lookup.hydrateStorefrontLines(branch, cmd.items);
     if (!hydrated.ok) return hydrated;
@@ -64,7 +79,6 @@ export class PlacePosOrderCommandHandler
         brandId: branch.brandId,
         currencyCode: branch.currencyCode,
         customerId: cmd.customerId,
-        diningTableId: cmd.diningTableId,
         orderSource: cmd.orderSource,
         stateMachineCode: branch.stateMachineCode,
         paymentMethod: 'CARD_TERMINAL',

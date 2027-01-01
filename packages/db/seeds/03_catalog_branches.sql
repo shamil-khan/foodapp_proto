@@ -8,7 +8,7 @@ INSERT INTO
     "cityKey",
     "county",
     "servesOnline",
-    "kitchenType",
+    "brandType",
     "postcodeSector",
     "streetAddress",
     "areaLocality",
@@ -25,7 +25,7 @@ INSERT INTO
     "homePickupPrivacyMode",
     "dropPointConfig",
     "approvedTakeawayUserIds",
-    "menuSelectionMode",
+    "catalogSelectionMode",
     "averagePrepTimeMinutes",
     "createdBy",
     "updatedBy"
@@ -72,7 +72,7 @@ VALUES
     'london',
     'Greater London',
     TRUE,
-    'BRAND_BRANCH',
+    'SINGLE_BRANCH',
     'SW1A',
     '18 Victoria Street, Westminster, London SW1A 0NZ',
     'Westminster',
@@ -134,7 +134,7 @@ VALUES
     'manchester',
     'Greater Manchester',
     TRUE,
-    'BRAND_BRANCH',
+    'MULTI_BRANCH',
     'M3',
     '142 Deansgate, Manchester M3 2BY',
     'Deansgate',
@@ -165,7 +165,7 @@ VALUES
     'manchester',
     'Greater Manchester',
     TRUE,
-    'BRAND_BRANCH',
+    'MULTI_BRANCH',
     'M20',
     '712 Wilmslow Road, Didsbury, Manchester M20 2DW',
     'Didsbury',
@@ -182,7 +182,7 @@ VALUES
     'ORDER_ACCEPTANCE',
     NULL,
     '[]'::JSONB,
-    -- OPT_IN_ONLY: brand-wide items stay hidden until explicitly opted in via BranchMenuOverride
+    -- OPT_IN_ONLY: brand-wide items stay hidden until explicitly opted in via BranchCatalogOverride
     'OPT_IN_ONLY',
     16,
     pg_temp.seed_actor (),
@@ -197,7 +197,7 @@ VALUES
     'bristol',
     'City of Bristol',
     TRUE,
-    'BRAND_BRANCH',
+    'MULTI_BRANCH',
     'BS8',
     '44 Queens Road, Clifton, Bristol BS8 1RE',
     'Clifton',
@@ -228,7 +228,7 @@ VALUES
     'birmingham',
     'West Midlands',
     TRUE,
-    'BRAND_BRANCH',
+    'MULTI_BRANCH',
     'B15',
     '120 Hagley Road, Edgbaston, Birmingham B16 8LD',
     'Edgbaston',
@@ -259,7 +259,7 @@ VALUES
     'birmingham',
     'West Midlands',
     TRUE,
-    'BRAND_BRANCH',
+    'MULTI_BRANCH',
     'B91',
     '22 High Street, Solihull, Birmingham B91 3TB',
     'Solihull',
@@ -281,6 +281,37 @@ VALUES
     18,
     pg_temp.seed_actor (),
     pg_temp.seed_actor ()
+  ),
+  (
+    'b0000000-0000-4000-8000-000000000009',
+    'a0000000-0000-4000-8000-000000000006',
+    'KFC Covent Garden',
+    'covent-garden',
+    'London',
+    'london',
+    'Greater London',
+    TRUE,
+    'SINGLE_BRANCH',
+    'WC2E',
+    '34 Strand, Covent Garden, London WC2E 5HZ',
+    'Covent Garden',
+    51.509600,
+    -0.124600,
+    'Rex',
+    '+44-20-7946-0601',
+    'rex@kfc.com',
+    TRUE,
+    TRUE,
+    TRUE,
+    'OPEN',
+    '{"weekly":{"mon":["11:00-23:00"],"tue":["11:00-23:00"],"wed":["11:00-23:00"],"thu":["11:00-00:00"],"fri":["11:00-01:00"],"sat":["11:00-01:00"],"sun":["12:00-22:00"]},"overrides":[]}'::JSONB,
+    'ORDER_ACCEPTANCE',
+    NULL,
+    '[]'::JSONB,
+    'OPT_OUT_DEFAULT',
+    15,
+    pg_temp.seed_actor (),
+    pg_temp.seed_actor ()
   )
 ON CONFLICT ("id") DO NOTHING;
 
@@ -288,16 +319,16 @@ ON CONFLICT ("id") DO NOTHING;
 UPDATE "BrandBranch"
 SET
   "stateMachineCode" = CASE
-    WHEN "kitchenType" = 'HOME_KITCHEN' THEN 'HOME_KITCHEN_SIMPLE'::"OrderStateMachineCode"
-    WHEN "kitchenType" = 'CLOUD_KITCHEN' THEN 'FULL_KDS_DELIVERY'::"OrderStateMachineCode"
+    WHEN "brandType" = 'HOME_KITCHEN' THEN 'HOME_KITCHEN_SIMPLE'::"OrderStateMachineCode"
+    WHEN "brandType" = 'CLOUD_KITCHEN' THEN 'FULL_KDS_DELIVERY'::"OrderStateMachineCode"
     ELSE 'STANDARD_BRANCH'::"OrderStateMachineCode"
   END,
   "deliveryMode" = CASE
-    WHEN "kitchenType" = 'CLOUD_KITCHEN' THEN 'EXTERNAL_3PL'
+    WHEN "brandType" = 'CLOUD_KITCHEN' THEN 'EXTERNAL_3PL'
     ELSE 'MERCHANT_SELF_DELIVERY'
   END,
   "deliveryProviderCode" = CASE
-    WHEN "kitchenType" = 'CLOUD_KITCHEN' THEN 'stuart'
+    WHEN "brandType" = 'CLOUD_KITCHEN' THEN 'stuart'
     ELSE NULL
   END;
 
@@ -311,7 +342,7 @@ INSERT INTO
     "currencyCode",
     "branchName",
     "postcodeSector",
-    "menuSelectionMode",
+    "catalogSelectionMode",
     "createdBy",
     "updatedBy"
   )
@@ -323,7 +354,7 @@ SELECT
   r."currencyCode",
   b."name",
   b."postcodeSector",
-  b."menuSelectionMode",
+  b."catalogSelectionMode",
   b."createdBy",
   b."updatedBy"
 FROM

@@ -1,18 +1,25 @@
 import * as crypto from 'node:crypto';
 import {
-  BranchMenuOverrideTable,
+  BranchCatalogOverrideTable,
   BrandBranchTable,
+  BrandDiscountPresetTable,
+  BrandTable,
+  CatalogItemTable,
   CategoryTable,
   ItemModifierTable,
   type KdsRoutingTarget,
-  MenuItemTable,
   type PriceApprovalStatus,
   PricingPolicyTable,
   sqlSelect,
 } from '@foodapp/db';
-import type { MenuPricingMode, MenuSelectionMode } from '@/catalog/domain/catalog-events';
+import type { BrandDiscountPresetState } from '@/catalog/domain/brand-discount-preset-aggregate';
+import type {
+  CatalogSelectionMode,
+  DiscountPresetType,
+  MenuPricingMode,
+} from '@/catalog/domain/catalog-events';
+import type { CatalogItemAggregateState } from '@/catalog/domain/catalog-item-aggregate';
 import type { CategoryAggregateState } from '@/catalog/domain/category-aggregate';
-import type { MenuItemAggregateState } from '@/catalog/domain/menu-item-aggregate';
 import type { PricingPolicyAggregateState } from '@/catalog/domain/pricing-policy-aggregate';
 import {
   DEFAULT_PRICING_POLICY,
@@ -27,7 +34,7 @@ export interface CategorySummaryLookup {
 
 export interface BranchCatalogContextLookup {
   readonly brandId: string;
-  readonly menuSelectionMode: MenuSelectionMode;
+  readonly catalogSelectionMode: CatalogSelectionMode;
 }
 
 export interface PricingPolicyTargetLookup {
@@ -36,7 +43,7 @@ export interface PricingPolicyTargetLookup {
   readonly baseline?: PricingPolicyAggregateState;
 }
 
-export interface BranchMenuOverrideLookup {
+export interface BranchCatalogOverrideLookup {
   readonly id: string;
   readonly approvalStatus: PriceApprovalStatus;
   readonly priceOverride: string | null;
@@ -83,9 +90,9 @@ export class CatalogLookupAdapter {
   }
 
   async hasActiveItemsInCategory(categoryId: string): Promise<boolean> {
-    const mCols = MenuItemTable.cols;
+    const mCols = CatalogItemTable.cols;
     return this.readRepo.exists(
-      sqlSelect(MenuItemTable)
+      sqlSelect(CatalogItemTable)
         .select([
           mCols.id,
         ])
@@ -115,7 +122,7 @@ export class CatalogLookupAdapter {
       sqlSelect(BrandBranchTable)
         .select([
           bCols.brandId,
-          bCols.menuSelectionMode,
+          bCols.catalogSelectionMode,
         ])
         .whereEq(bCols.id, branchId)
         .activeOnly()
@@ -125,17 +132,17 @@ export class CatalogLookupAdapter {
 
     return {
       brandId: row.brandId,
-      menuSelectionMode: row.menuSelectionMode as MenuSelectionMode,
+      catalogSelectionMode: row.catalogSelectionMode as CatalogSelectionMode,
     };
   }
 
-  async findMenuItemBaseline(menuItemId: string): Promise<MenuItemAggregateState | null> {
-    const mCols = MenuItemTable.cols;
+  async findCatalogItemBaseline(catalogItemId: string): Promise<CatalogItemAggregateState | null> {
+    const mCols = CatalogItemTable.cols;
     const cCols = CategoryTable.cols;
     const modCols = ItemModifierTable.cols;
 
     const item = await this.readRepo.findOne(
-      sqlSelect(MenuItemTable).whereEq(mCols.id, menuItemId).activeOnly().compile(),
+      sqlSelect(CatalogItemTable).whereEq(mCols.id, catalogItemId).activeOnly().compile(),
     );
     if (!item) return null;
 
@@ -151,7 +158,10 @@ export class CatalogLookupAdapter {
     if (!cat) return null;
 
     const mods = await this.readRepo.findMany(
-      sqlSelect(ItemModifierTable).whereEq(modCols.menuItemId, menuItemId).activeOnly().compile(),
+      sqlSelect(ItemModifierTable)
+        .whereEq(modCols.catalogItemId, catalogItemId)
+        .activeOnly()
+        .compile(),
     );
 
     return {
@@ -264,13 +274,45 @@ export class CatalogLookupAdapter {
     };
   }
 
-  async findBranchMenuOverrideRow(
-    branchId: string,
-    menuItemId: string,
-  ): Promise<BranchMenuOverrideLookup | null> {
-    const oCols = BranchMenuOverrideTable.cols;
+  async isCustomerDiscountsEnabled(brandId: string): Promise<boolean> {
+    const rCols = BrandTable.cols;
     const row = await this.readRepo.findOne(
-      sqlSelect(BranchMenuOverrideTable)
+      sqlSelect(BrandTable)
+        .select([
+          rCols.enableCustomerDiscounts,
+        ])
+        .whereEq(rCols.id, brandId)
+        .activeOnly()
+        .compile(),
+    );
+    return Boolean(row?.enableCustomerDiscounts);
+  }
+
+  async findDiscountPresetBaseline(presetId: string): Promise<BrandDiscountPresetState | null> {
+    const dCols = BrandDiscountPresetTable.cols;
+    const row = await this.readRepo.findOne(
+      sqlSelect(BrandDiscountPresetTable).whereEq(dCols.id, presetId).activeOnly().compile(),
+    );
+    if (!row) return null;
+    return {
+      id: row.id,
+      brandId: row.brandId,
+      label: row.label,
+      discountType: row.discountType as DiscountPresetType,
+      discountValue: row.discountValue,
+      isActive: row.isActive,
+      sortOrder: row.sortOrder,
+      isDeleted: false,
+    };
+  }
+
+  async findBranchCatalogOverrideRow(
+    branchId: string,
+    catalogItemId: string,
+  ): Promise<BranchCatalogOverrideLookup | null> {
+    const oCols = BranchCatalogOverrideTable.cols;
+    const row = await this.readRepo.findOne(
+      sqlSelect(BranchCatalogOverrideTable)
         .select([
           oCols.id,
           oCols.approvalStatus,
@@ -278,7 +320,7 @@ export class CatalogLookupAdapter {
           oCols.pendingPriceOverride,
         ])
         .whereEq(oCols.branchId, branchId)
-        .whereEq(oCols.menuItemId, menuItemId)
+        .whereEq(oCols.catalogItemId, catalogItemId)
         .activeOnly()
         .compile(),
     );

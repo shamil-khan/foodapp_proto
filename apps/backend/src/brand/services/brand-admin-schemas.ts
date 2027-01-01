@@ -14,7 +14,8 @@ export const AdminBrandSummarySchema = z
     countryCode: z.string(),
     currencyCode: z.string(),
     isActiveOverride: z.boolean(),
-    platformFeeRate: z.string(),
+    brandType: z.string(),
+    isPayoutHeld: z.boolean(),
     branchCount: z.number(),
     createdAt: z.string(),
   })

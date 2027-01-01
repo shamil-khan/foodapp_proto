@@ -21,7 +21,7 @@ describe('shared.scoped-repository — Mandatory Tenant & Branch Isolation', () 
       brandId: 'brand-A',
       branchId: 'branch-A1',
       permissions: [
-        'orders:read',
+        'orders:order:read',
       ],
     };
     const repo = new TestTenantRepo(ctx);
@@ -47,7 +47,7 @@ describe('shared.scoped-repository — Mandatory Tenant & Branch Isolation', () 
       brandId: 'brand-A',
       branchId: 'branch-A1',
       permissions: [
-        'orders:read',
+        'orders:order:read',
       ],
     };
     const staffRepo = new TestTenantRepo(staffCtx);

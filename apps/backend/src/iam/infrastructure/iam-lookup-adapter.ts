@@ -17,16 +17,19 @@ import {
 } from '@foodapp/db';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
 import type { BrandDirectory } from '@/iam/application/contracts/brand-directory';
-import { buildDefaultRiskPolicyMap, type RiskPolicyLookupEntry } from '@/iam/domain/device-pairing';
 import type {
-  DeviceProvisioningState,
-  PosDeviceAggregateState,
-} from '@/iam/domain/pos-device-aggregate';
+  PosTerminalAggregateState,
+  TerminalRequestState,
+} from '@/iam/domain/pos-terminal-aggregate';
 import type { StaffMemberAggregateState } from '@/iam/domain/staff-member-aggregate';
 import {
   type StaffRoleAggregateState,
   sanitizeBrandPermissions,
 } from '@/iam/domain/staff-role-aggregate';
+import {
+  buildDefaultRiskPolicyMap,
+  type RiskPolicyLookupEntry,
+} from '@/iam/domain/terminal-pairing';
 import { iamCrypto } from '@/iam/infrastructure/iam-crypto-adapter';
 import type { RolePermissionCache } from '@/iam/infrastructure/role-permission-cache';
 
@@ -598,7 +601,7 @@ export class IamLookupAdapter implements BrandDirectory {
   }
 
   // Loads v0 baseline state for a PosTerminalDevice row before replaying PgEventStore
-  async loadDeviceBaseline(deviceId: string): Promise<PosDeviceAggregateState | undefined> {
+  async loadTerminalBaseline(deviceId: string): Promise<PosTerminalAggregateState | undefined> {
     const dCols = PosTerminalDeviceTable.cols;
     const row = await this.readRepo.findOne(
       sqlSelect(PosTerminalDeviceTable).whereEq(dCols.id, deviceId).activeOnly().compile(),
@@ -628,9 +631,7 @@ export class IamLookupAdapter implements BrandDirectory {
   }
 
   // Loads v0 baseline state for a DeviceProvisioningRequest row before replaying PgEventStore
-  async loadProvisioningRequestBaseline(
-    requestId: string,
-  ): Promise<DeviceProvisioningState | undefined> {
+  async loadTerminalRequestBaseline(requestId: string): Promise<TerminalRequestState | undefined> {
     const pCols = DeviceProvisioningRequestTable.cols;
     const row = await this.readRepo.findOne(
       sqlSelect(DeviceProvisioningRequestTable).whereEq(pCols.id, requestId).activeOnly().compile(),

@@ -1,7 +1,7 @@
 import * as crypto from 'node:crypto';
 import { type BackendEnvConfig, env } from '@/config/env';
 import type { CredentialCrypto } from '@/iam/application/contracts/credential-crypto';
-import { PAIRING_ALPHABET } from '@/iam/domain/device-pairing';
+import { PAIRING_ALPHABET } from '@/iam/domain/terminal-pairing';
 
 // Infrastructure adapter housing all Node crypto, random generation, and environment-gated
 // seed verification helpers so iam/domain/** remains 100% deterministic and pure.

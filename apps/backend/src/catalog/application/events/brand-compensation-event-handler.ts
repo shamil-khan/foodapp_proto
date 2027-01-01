@@ -1,8 +1,8 @@
 import {
-  BranchMenuOverrideTable,
+  BranchCatalogOverrideTable,
+  CatalogItemTable,
   CategoryTable,
   ItemModifierTable,
-  MenuItemTable,
   PricingPolicyTable,
   ProcessedEventTable,
   sqlDelete,
@@ -31,9 +31,9 @@ export class BrandCompensationEventHandler implements EventHandler<CompensationC
     const { brandId } = event.payload;
     const pCols = ProcessedEventTable.cols;
     const cCols = CategoryTable.cols;
-    const mCols = MenuItemTable.cols;
+    const mCols = CatalogItemTable.cols;
     const modCols = ItemModifierTable.cols;
-    const ovCols = BranchMenuOverrideTable.cols;
+    const ovCols = BranchCatalogOverrideTable.cols;
     const ppCols = PricingPolicyTable.cols;
     const claimId = consumerScopedEventId(
       event.eventId,
@@ -69,7 +69,7 @@ export class BrandCompensationEventHandler implements EventHandler<CompensationC
 
       if (categoryIds.length > 0) {
         const items = await tx.queryMany(
-          sqlSelect(MenuItemTable)
+          sqlSelect(CatalogItemTable)
             .select([
               mCols.id,
             ])
@@ -80,12 +80,12 @@ export class BrandCompensationEventHandler implements EventHandler<CompensationC
 
         if (itemIds.length > 0) {
           await tx.execute(
-            sqlDelete(BranchMenuOverrideTable).whereIn(ovCols.menuItemId, itemIds).compile(),
+            sqlDelete(BranchCatalogOverrideTable).whereIn(ovCols.catalogItemId, itemIds).compile(),
           );
           await tx.execute(
-            sqlDelete(ItemModifierTable).whereIn(modCols.menuItemId, itemIds).compile(),
+            sqlDelete(ItemModifierTable).whereIn(modCols.catalogItemId, itemIds).compile(),
           );
-          await tx.execute(sqlDelete(MenuItemTable).whereIn(mCols.id, itemIds).compile());
+          await tx.execute(sqlDelete(CatalogItemTable).whereIn(mCols.id, itemIds).compile());
         }
 
         await tx.execute(sqlDelete(CategoryTable).whereEq(cCols.brandId, brandId).compile());

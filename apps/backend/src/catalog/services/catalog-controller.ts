@@ -1,19 +1,13 @@
 import type { Context } from 'hono';
-import type { AppEnv, RequestContext } from '@/container';
-import type { CommandBus, QueryBus } from '@/core/application/cqrs';
+import type { AppEnv } from '@/container';
+import type { QueryBus } from '@/core/application/cqrs';
 
 // Thin HTTP controller for public storefront dish discovery & compiled branch menu snapshots
 export class CatalogController {
-  private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
-  private readonly request: RequestContext;
 
-  constructor(commandBus: CommandBus, queryBus: QueryBus, request: RequestContext) {
-    this.commandBus = commandBus;
+  constructor(queryBus: QueryBus) {
     this.queryBus = queryBus;
-    this.request = request;
-    void this.commandBus;
-    void this.request;
   }
 
   async discoverDishes(
@@ -43,7 +37,7 @@ export class CatalogController {
       tag?: string;
     },
   ) {
-    const snapshot = await this.queryBus.ask('GetBranchMenuSnapshot', {
+    const snapshot = await this.queryBus.ask('GetBranchCatalogSnapshot', {
       branchId: params.branchId,
     });
     if (!snapshot) {

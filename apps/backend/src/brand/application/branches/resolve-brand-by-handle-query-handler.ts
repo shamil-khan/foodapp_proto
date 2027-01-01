@@ -2,8 +2,8 @@ import {
   BrandBranchTable,
   BrandLayoutTable,
   BrandTable,
+  type BrandType,
   type HomePickupPrivacyMode,
-  type KitchenType,
   type OperationalStatus,
   sqlSelect,
 } from '@foodapp/db';
@@ -137,7 +137,7 @@ export class ResolveBrandByHandleQueryHandler
           county: b.county,
           servesOnline: b.servesOnline,
           postcodeSector: b.postcodeSector,
-          kitchenType: b.kitchenType as KitchenType,
+          brandType: b.brandType as BrandType,
           operationalStatus: (cachedStatus?.operationalStatus ??
             b.operationalStatus) as OperationalStatus,
           statusLockedUntil:
@@ -151,7 +151,7 @@ export class ResolveBrandByHandleQueryHandler
           location: projectBranchLocationForViewer(
             {
               postcodeSector: b.postcodeSector,
-              kitchenType: b.kitchenType as KitchenType,
+              brandType: b.brandType as BrandType,
               streetAddress: b.streetAddress,
               areaLocality: b.areaLocality,
               latitude: b.latitude,

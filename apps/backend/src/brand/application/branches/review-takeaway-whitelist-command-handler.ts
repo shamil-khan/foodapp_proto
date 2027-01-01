@@ -1,5 +1,4 @@
 import { BranchAggregate } from '@/brand/domain/branch-aggregate';
-import type { BrandLookupAdapter } from '@/brand/infrastructure/brand-lookup-adapter';
 import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
@@ -18,34 +17,27 @@ export class ReviewTakeawayWhitelistCommandHandler
 {
   private readonly rehydrator: AggregateRehydrator;
   private readonly committer: DomainEventCommitter;
-  private readonly lookup: BrandLookupAdapter;
   private readonly authz: AuthorizationPolicy;
   private readonly request: RequestContext;
 
   constructor(
     rehydrator: AggregateRehydrator,
     committer: DomainEventCommitter,
-    lookup: BrandLookupAdapter,
     authz: AuthorizationPolicy,
     request: RequestContext,
   ) {
     this.rehydrator = rehydrator;
     this.committer = committer;
-    this.lookup = lookup;
     this.authz = authz;
     this.request = request;
   }
 
   async execute(cmd: ReviewTakeawayWhitelistCommand): Promise<Result<void>> {
-    const access = this.authz.assertBranchAccess(cmd.branchId, 'branch:whitelist:manage');
+    const access = this.authz.assertBranchAccess(cmd.branchId, 'brand:pickup-whitelist:review');
     if (!access.ok) return access;
 
-    const baseline = await this.lookup.loadBranchBaseline(cmd.branchId);
-    const aggregate = await this.rehydrator.rehydrate(
-      cmd.branchId,
-      BranchAggregate.empty,
-      baseline,
-    );
+    // Pure event-sourced rehydration from PgEventStore
+    const aggregate = await this.rehydrator.rehydrate(cmd.branchId, BranchAggregate.empty);
     if (!aggregate) {
       return err(new DomainError('BRANCH_NOT_FOUND', 'Branch not found.', 404));
     }

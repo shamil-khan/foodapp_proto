@@ -36,7 +36,7 @@ export const BranchCatalogParamSchema = z.object({
   }),
 });
 
-export const CreateMenuItemBodySchema = z.object({
+export const CreateCatalogItemBodySchema = z.object({
   brandId: z.uuid().optional(),
   categoryId: z.uuid(),
   branchId: z.uuid().nullable().optional(),
@@ -50,7 +50,7 @@ export const CreateMenuItemBodySchema = z.object({
   kdsTarget: KdsTargetSchema.optional(),
 });
 
-export const UpdateMenuItemBodySchema = z
+export const UpdateCatalogItemBodySchema = z
   .object({
     categoryId: z.uuid().optional(),
     name: z.string().min(2).max(140).optional(),
@@ -64,7 +64,7 @@ export const UpdateMenuItemBodySchema = z
     isActive: z.boolean().optional(),
     expectedRowVersion: z.number().int().positive().optional(),
   })
-  .openapi('UpdateMenuItemRequest');
+  .openapi('UpdateCatalogItemRequest');
 
 export const UpsertItemModifiersBodySchema = z
   .object({
@@ -139,7 +139,7 @@ export const PosBranchCatalogResponseSchema = z
     branchId: z.uuid(),
     branchName: z.string(),
     currencyCode: z.string(),
-    menuSelectionMode: z.enum([
+    catalogSelectionMode: z.enum([
       'OPT_OUT_DEFAULT',
       'OPT_IN_ONLY',
     ]),
@@ -192,7 +192,7 @@ export const getBranchCatalogRoute = createRoute({
   },
 });
 
-export const createMenuItemRoute = createRoute({
+export const createCatalogItemRoute = createRoute({
   method: 'post',
   path: '/items',
   tags: [
@@ -209,7 +209,7 @@ export const createMenuItemRoute = createRoute({
       required: true,
       content: {
         'application/json': {
-          schema: CreateMenuItemBodySchema,
+          schema: CreateCatalogItemBodySchema,
         },
       },
     },
@@ -220,7 +220,7 @@ export const createMenuItemRoute = createRoute({
       content: {
         'application/json': {
           schema: z.object({
-            menuItemId: z.string(),
+            catalogItemId: z.string(),
           }),
         },
       },
@@ -233,7 +233,7 @@ export const createMenuItemRoute = createRoute({
   },
 });
 
-export const updateMenuItemRoute = createRoute({
+export const updateCatalogItemRoute = createRoute({
   method: 'patch',
   path: '/items/{itemId}',
   tags: [
@@ -251,7 +251,7 @@ export const updateMenuItemRoute = createRoute({
       required: true,
       content: {
         'application/json': {
-          schema: UpdateMenuItemBodySchema,
+          schema: UpdateCatalogItemBodySchema,
         },
       },
     },
@@ -273,7 +273,7 @@ export const updateMenuItemRoute = createRoute({
   },
 });
 
-export const deleteMenuItemRoute = createRoute({
+export const deleteCatalogItemRoute = createRoute({
   method: 'delete',
   path: '/items/{itemId}',
   tags: [

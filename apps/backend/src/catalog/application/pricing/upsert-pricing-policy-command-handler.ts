@@ -68,7 +68,7 @@ export class UpsertPricingPolicyCommandHandler
       return err(new DomainError('MISSING_TENANT', 'Brand tenant context required.', 400));
     }
 
-    const access = this.authz.assertBrandAccess(brandId, 'pricing:policy:manage');
+    const access = this.authz.assertBrandAccess(brandId, 'catalog:policy:update');
     if (!access.ok) return access;
 
     if (cmd.branchId) {

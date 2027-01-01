@@ -69,62 +69,165 @@ SELECT
   pg_temp.seed_actor ()::UUID
 FROM
   "StaffRole" sr
+  JOIN "Brand" b ON b."id" = sr."brandId"
   JOIN (
     VALUES
-      ('BRAND_OWNER', 'brand:ownership'),
-      ('BRAND_OWNER', 'brand:branches:create'),
-      ('BRAND_ADMIN', 'brand:branches:create'),
+      ('BRAND_OWNER', 'brand:ownership:hold'),
+      ('BRAND_OWNER', 'brand:branch:read'),
+      ('BRAND_OWNER', 'brand:branch:update'),
+      ('BRAND_OWNER', 'brand:branch:relocate'),
       (
-        'BRAND_ADMIN',
-        'brand:support:authorize'
+        'BRAND_OWNER',
+        'brand:branch:deactivate'
       ),
-      ('BRAND_ADMIN', 'branch:settings:manage'),
-      ('BRAND_ADMIN', 'branch:status:manage'),
+      ('BRAND_OWNER', 'brand:branch:create'),
       (
-        'BRAND_ADMIN',
-        'branch:whitelist:manage'
+        'BRAND_OWNER',
+        'brand:pickup-whitelist:read'
       ),
-      ('BRAND_ADMIN', 'catalog:menu:manage'),
-      ('BRAND_ADMIN', 'catalog:price:update'),
-      ('BRAND_ADMIN', 'catalog:price:approve'),
-      ('BRAND_ADMIN', 'pricing:policy:manage'),
-      ('BRAND_ADMIN', 'orders:read'),
-      ('BRAND_ADMIN', 'orders:place'),
-      ('BRAND_ADMIN', 'orders:settle'),
-      ('BRAND_ADMIN', 'orders:discount:apply'),
-      ('BRAND_ADMIN', 'orders:comp:waive'),
-      ('BRAND_ADMIN', 'orders:refund'),
-      ('BRAND_ADMIN', 'ledger:read'),
-      ('BRAND_ADMIN', 'staff:roles:manage'),
-      ('BRAND_ADMIN', 'staff:manage'),
-      ('BRAND_ADMIN', 'pos:devices:pair'),
+      (
+        'BRAND_OWNER',
+        'brand:pickup-whitelist:review'
+      ),
       (
         'BRAND_OWNER',
         'brand:support:authorize'
       ),
-      ('BRAND_OWNER', 'branch:settings:manage'),
-      ('BRAND_OWNER', 'branch:status:manage'),
-      (
-        'BRAND_OWNER',
-        'branch:whitelist:manage'
-      ),
-      ('BRAND_OWNER', 'catalog:menu:manage'),
+      ('BRAND_OWNER', 'catalog:item:read'),
+      ('BRAND_OWNER', 'catalog:item:create'),
+      ('BRAND_OWNER', 'catalog:item:update'),
+      ('BRAND_OWNER', 'catalog:item:delete'),
       ('BRAND_OWNER', 'catalog:price:update'),
-      ('BRAND_OWNER', 'catalog:price:approve'),
-      ('BRAND_OWNER', 'pricing:policy:manage'),
-      ('BRAND_OWNER', 'orders:read'),
-      ('BRAND_OWNER', 'orders:place'),
-      ('BRAND_OWNER', 'orders:settle'),
+      ('BRAND_OWNER', 'catalog:price:review'),
+      ('BRAND_OWNER', 'catalog:policy:read'),
+      ('BRAND_OWNER', 'catalog:policy:update'),
+      ('BRAND_OWNER', 'orders:order:read'),
+      ('BRAND_OWNER', 'orders:order:place'),
+      ('BRAND_OWNER', 'orders:dine-in:place'),
+      (
+        'BRAND_OWNER',
+        'orders:order:transition'
+      ),
+      ('BRAND_OWNER', 'orders:order:cancel'),
+      ('BRAND_OWNER', 'orders:order:settle'),
       ('BRAND_OWNER', 'orders:discount:apply'),
       ('BRAND_OWNER', 'orders:comp:waive'),
-      ('BRAND_OWNER', 'orders:refund'),
-      ('BRAND_OWNER', 'ledger:read'),
-      ('BRAND_OWNER', 'staff:roles:manage'),
-      ('BRAND_OWNER', 'staff:manage'),
-      ('BRAND_OWNER', 'pos:devices:pair'),
+      ('BRAND_OWNER', 'orders:refund:create'),
+      ('BRAND_OWNER', 'ledger:entry:read'),
+      ('BRAND_OWNER', 'ledger:saved-card:read'),
+      (
+        'BRAND_OWNER',
+        'ledger:saved-card:manage'
+      ),
+      ('BRAND_OWNER', 'staff:member:read'),
+      ('BRAND_OWNER', 'staff:member:create'),
+      ('BRAND_OWNER', 'staff:member:update'),
+      ('BRAND_OWNER', 'staff:member:suspend'),
+      ('BRAND_OWNER', 'staff:member:reinstate'),
+      ('BRAND_OWNER', 'staff:member:offboard'),
+      ('BRAND_OWNER', 'staff:pin:update'),
+      ('BRAND_OWNER', 'staff:role:read'),
+      ('BRAND_OWNER', 'staff:role:create'),
+      ('BRAND_OWNER', 'staff:role:update'),
+      ('BRAND_OWNER', 'staff:role:delete'),
+      ('BRAND_OWNER', 'pos:terminal:read'),
+      ('BRAND_OWNER', 'pos:terminal:pair'),
+      ('BRAND_OWNER', 'pos:terminal:unpair'),
+      (
+        'BRAND_OWNER',
+        'pos:terminal:force-unpair'
+      ),
+      ('BRAND_OWNER', 'pos:terminal:revoke'),
+      ('BRAND_OWNER', 'pos:recovery:import'),
+      (
+        'BRAND_OWNER',
+        'pos:recovery:rotate-key'
+      ),
+      ('BRAND_ADMIN', 'brand:branch:read'),
+      ('BRAND_ADMIN', 'brand:branch:update'),
+      ('BRAND_ADMIN', 'brand:branch:relocate'),
+      (
+        'BRAND_ADMIN',
+        'brand:branch:deactivate'
+      ),
+      ('BRAND_ADMIN', 'brand:branch:create'),
+      (
+        'BRAND_ADMIN',
+        'brand:pickup-whitelist:read'
+      ),
+      (
+        'BRAND_ADMIN',
+        'brand:pickup-whitelist:review'
+      ),
+      (
+        'BRAND_ADMIN',
+        'brand:support:authorize'
+      ),
+      ('BRAND_ADMIN', 'catalog:item:read'),
+      ('BRAND_ADMIN', 'catalog:item:create'),
+      ('BRAND_ADMIN', 'catalog:item:update'),
+      ('BRAND_ADMIN', 'catalog:item:delete'),
+      ('BRAND_ADMIN', 'catalog:price:update'),
+      ('BRAND_ADMIN', 'catalog:price:review'),
+      ('BRAND_ADMIN', 'catalog:policy:read'),
+      ('BRAND_ADMIN', 'catalog:policy:update'),
+      ('BRAND_ADMIN', 'orders:order:read'),
+      ('BRAND_ADMIN', 'orders:order:place'),
+      ('BRAND_ADMIN', 'orders:dine-in:place'),
+      (
+        'BRAND_ADMIN',
+        'orders:order:transition'
+      ),
+      ('BRAND_ADMIN', 'orders:order:cancel'),
+      ('BRAND_ADMIN', 'orders:order:settle'),
+      ('BRAND_ADMIN', 'orders:discount:apply'),
+      ('BRAND_ADMIN', 'orders:comp:waive'),
+      ('BRAND_ADMIN', 'orders:refund:create'),
+      ('BRAND_ADMIN', 'ledger:entry:read'),
+      ('BRAND_ADMIN', 'ledger:saved-card:read'),
+      (
+        'BRAND_ADMIN',
+        'ledger:saved-card:manage'
+      ),
+      ('BRAND_ADMIN', 'staff:member:read'),
+      ('BRAND_ADMIN', 'staff:member:create'),
+      ('BRAND_ADMIN', 'staff:member:update'),
+      ('BRAND_ADMIN', 'staff:member:suspend'),
+      ('BRAND_ADMIN', 'staff:member:reinstate'),
+      ('BRAND_ADMIN', 'staff:member:offboard'),
+      ('BRAND_ADMIN', 'staff:pin:update'),
+      ('BRAND_ADMIN', 'staff:role:read'),
+      ('BRAND_ADMIN', 'staff:role:create'),
+      ('BRAND_ADMIN', 'staff:role:update'),
+      ('BRAND_ADMIN', 'staff:role:delete'),
+      ('BRAND_ADMIN', 'pos:terminal:read'),
+      ('BRAND_ADMIN', 'pos:terminal:pair'),
+      ('BRAND_ADMIN', 'pos:terminal:unpair'),
+      (
+        'BRAND_ADMIN',
+        'pos:terminal:force-unpair'
+      ),
+      ('BRAND_ADMIN', 'pos:terminal:revoke'),
+      ('BRAND_ADMIN', 'pos:recovery:import'),
+      (
+        'BRAND_ADMIN',
+        'pos:recovery:rotate-key'
+      ),
       (
         'OPERATIONAL_MANAGER',
-        'brand:branches:create'
+        'brand:branch:read'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'brand:branch:update'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'brand:branch:relocate'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'brand:branch:create'
       ),
       (
         'OPERATIONAL_MANAGER',
@@ -132,19 +235,19 @@ FROM
       ),
       (
         'OPERATIONAL_MANAGER',
-        'branch:settings:manage'
+        'catalog:item:read'
       ),
       (
         'OPERATIONAL_MANAGER',
-        'branch:status:manage'
+        'catalog:item:create'
       ),
       (
         'OPERATIONAL_MANAGER',
-        'branch:whitelist:manage'
+        'catalog:item:update'
       ),
       (
         'OPERATIONAL_MANAGER',
-        'catalog:menu:manage'
+        'catalog:item:delete'
       ),
       (
         'OPERATIONAL_MANAGER',
@@ -152,11 +255,36 @@ FROM
       ),
       (
         'OPERATIONAL_MANAGER',
-        'catalog:price:approve'
+        'catalog:price:review'
       ),
-      ('OPERATIONAL_MANAGER', 'orders:read'),
-      ('OPERATIONAL_MANAGER', 'orders:place'),
-      ('OPERATIONAL_MANAGER', 'orders:settle'),
+      (
+        'OPERATIONAL_MANAGER',
+        'catalog:policy:read'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'orders:order:read'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'orders:order:place'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'orders:dine-in:place'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'orders:order:transition'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'orders:order:cancel'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'orders:order:settle'
+      ),
       (
         'OPERATIONAL_MANAGER',
         'orders:discount:apply'
@@ -165,61 +293,158 @@ FROM
         'OPERATIONAL_MANAGER',
         'orders:comp:waive'
       ),
-      ('OPERATIONAL_MANAGER', 'orders:refund'),
-      ('OPERATIONAL_MANAGER', 'ledger:read'),
       (
         'OPERATIONAL_MANAGER',
-        'staff:roles:manage'
-      ),
-      ('OPERATIONAL_MANAGER', 'staff:manage'),
-      (
-        'BRANCH_MANAGER',
-        'branch:settings:manage'
+        'orders:refund:create'
       ),
       (
-        'BRANCH_MANAGER',
-        'branch:status:manage'
+        'OPERATIONAL_MANAGER',
+        'ledger:entry:read'
       ),
       (
-        'BRANCH_MANAGER',
-        'branch:whitelist:manage'
+        'OPERATIONAL_MANAGER',
+        'staff:member:read'
       ),
-      ('BRANCH_MANAGER', 'catalog:menu:manage'),
+      (
+        'OPERATIONAL_MANAGER',
+        'staff:member:create'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'staff:member:update'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'staff:pin:update'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'staff:role:read'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'pos:terminal:read'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'pos:terminal:pair'
+      ),
+      (
+        'OPERATIONAL_MANAGER',
+        'pos:terminal:unpair'
+      ),
+      ('BRANCH_MANAGER', 'brand:branch:read'),
+      ('BRANCH_MANAGER', 'brand:branch:update'),
+      ('BRANCH_MANAGER', 'catalog:item:read'),
+      ('BRANCH_MANAGER', 'catalog:item:create'),
+      ('BRANCH_MANAGER', 'catalog:item:update'),
+      ('BRANCH_MANAGER', 'catalog:item:delete'),
       (
         'BRANCH_MANAGER',
         'catalog:price:update'
       ),
-      ('BRANCH_MANAGER', 'orders:read'),
-      ('BRANCH_MANAGER', 'orders:place'),
-      ('BRANCH_MANAGER', 'orders:settle'),
+      ('BRANCH_MANAGER', 'orders:order:read'),
+      ('BRANCH_MANAGER', 'orders:order:place'),
+      (
+        'BRANCH_MANAGER',
+        'orders:dine-in:place'
+      ),
+      (
+        'BRANCH_MANAGER',
+        'orders:order:transition'
+      ),
+      ('BRANCH_MANAGER', 'orders:order:cancel'),
+      ('BRANCH_MANAGER', 'orders:order:settle'),
       (
         'BRANCH_MANAGER',
         'orders:discount:apply'
       ),
       ('BRANCH_MANAGER', 'orders:comp:waive'),
-      ('BRANCH_MANAGER', 'orders:refund'),
-      ('BRANCH_MANAGER', 'staff:roles:manage'),
-      ('BRANCH_MANAGER', 'staff:manage'),
+      (
+        'BRANCH_MANAGER',
+        'orders:refund:create'
+      ),
+      ('BRANCH_MANAGER', 'staff:member:read'),
+      ('BRANCH_MANAGER', 'staff:member:create'),
+      ('BRANCH_MANAGER', 'staff:member:update'),
+      ('BRANCH_MANAGER', 'staff:pin:update'),
+      ('BRANCH_MANAGER', 'staff:role:read'),
+      ('BRANCH_MANAGER', 'pos:terminal:read'),
+      ('BRANCH_MANAGER', 'pos:terminal:pair'),
+      ('SHIFT_SUPERVISOR', 'brand:branch:read'),
       (
         'SHIFT_SUPERVISOR',
-        'branch:status:manage'
+        'brand:branch:update'
       ),
-      ('SHIFT_SUPERVISOR', 'orders:read'),
-      ('SHIFT_SUPERVISOR', 'orders:place'),
-      ('SHIFT_SUPERVISOR', 'orders:settle'),
+      ('SHIFT_SUPERVISOR', 'orders:order:read'),
+      (
+        'SHIFT_SUPERVISOR',
+        'orders:order:place'
+      ),
+      (
+        'SHIFT_SUPERVISOR',
+        'orders:dine-in:place'
+      ),
+      (
+        'SHIFT_SUPERVISOR',
+        'orders:order:transition'
+      ),
+      (
+        'SHIFT_SUPERVISOR',
+        'orders:order:cancel'
+      ),
+      (
+        'SHIFT_SUPERVISOR',
+        'orders:order:settle'
+      ),
       (
         'SHIFT_SUPERVISOR',
         'orders:discount:apply'
       ),
-      ('CASHIER', 'orders:read'),
-      ('CASHIER', 'orders:place'),
-      ('CASHIER', 'orders:settle'),
-      ('KITCHEN_STAFF', 'orders:read'),
-      ('STAFF', 'branch:status:manage'),
-      ('STAFF', 'orders:read'),
-      ('STAFF', 'orders:place'),
-      ('STAFF', 'orders:settle')
+      ('CASHIER', 'orders:order:read'),
+      ('CASHIER', 'orders:order:place'),
+      ('CASHIER', 'orders:dine-in:place'),
+      ('CASHIER', 'orders:order:settle'),
+      ('KITCHEN_STAFF', 'orders:order:read'),
+      (
+        'KITCHEN_STAFF',
+        'orders:order:transition'
+      ),
+      ('STAFF', 'brand:branch:read'),
+      ('STAFF', 'brand:branch:update'),
+      ('STAFF', 'orders:order:read'),
+      ('STAFF', 'orders:order:place'),
+      ('STAFF', 'orders:order:transition'),
+      ('STAFF', 'orders:order:settle')
   ) AS perm_def (role_name, permission) ON sr."name" = perm_def.role_name
+WHERE
+  (
+    perm_def.permission <> 'brand:branch:create'
+    OR b."brandType" = 'MULTI_BRANCH'
+  )
+  AND (
+    perm_def.permission NOT LIKE 'brand:pickup-whitelist:%'
+    OR b."brandType" = 'HOME_KITCHEN'
+  )
+  AND (
+    perm_def.permission <> 'orders:dine-in:place'
+    OR b."brandType" IN ('SINGLE_BRANCH', 'MULTI_BRANCH')
+  )
+  AND (
+    perm_def.permission <> 'orders:discount:apply'
+    OR b."enableCustomerDiscounts" = TRUE
+  )
+  AND (
+    (
+      perm_def.permission NOT LIKE 'staff:%'
+      AND perm_def.permission NOT LIKE 'pos:%'
+    )
+    OR b."brandType" IN (
+      'CLOUD_KITCHEN',
+      'SINGLE_BRANCH',
+      'MULTI_BRANCH'
+    )
+  )
 ON CONFLICT DO NOTHING;
 
 
@@ -411,6 +636,51 @@ FROM
         NULL,
         NULL,
         'CASHIER'
+      ),
+      (
+        'c0000000-0000-4000-8000-000000000011',
+        'kfc',
+        'rex@kfc.com',
+        'rex',
+        'Rex Turner',
+        'Rex',
+        '+447700900601',
+        '+447700900601',
+        '10 Drury Lane, London',
+        'Owner',
+        'UK NI Number',
+        'QQ 61 62 63 A',
+        'BRAND_OWNER'
+      ),
+      (
+        'c0000000-0000-4000-8000-000000000012',
+        'kfc',
+        'jay@kfc.com',
+        'jay',
+        'Jay Bennett',
+        'Jay',
+        '+447700900602',
+        '+447700900602',
+        '24 Neal Street, London',
+        'Branch Manager',
+        'UK NI Number',
+        'QQ 64 65 66 B',
+        'BRANCH_MANAGER'
+      ),
+      (
+        'c0000000-0000-4000-8000-000000000013',
+        'kfc',
+        'taz@kfc.com',
+        'taz',
+        'Taz Morgan',
+        'Taz',
+        '+447700900603',
+        NULL,
+        '88 Charing Cross Rd, London',
+        'Cashier',
+        'UK NI Number',
+        'QQ 67 68 69 C',
+        'CASHIER'
       )
   ) AS staff_def (
     staff_id,
@@ -520,6 +790,21 @@ FROM
       (
         'c0000000-0000-4000-8000-000000000010',
         'b0000000-0000-4000-8000-000000000006',
+        TRUE
+      ),
+      (
+        'c0000000-0000-4000-8000-000000000011',
+        'b0000000-0000-4000-8000-000000000009',
+        TRUE
+      ),
+      (
+        'c0000000-0000-4000-8000-000000000012',
+        'b0000000-0000-4000-8000-000000000009',
+        TRUE
+      ),
+      (
+        'c0000000-0000-4000-8000-000000000013',
+        'b0000000-0000-4000-8000-000000000009',
         TRUE
       )
   ) AS assign_def (staff_id, branch_id, is_primary)

@@ -6,6 +6,7 @@ import { catalogRoutes, posCatalogRoutes } from '@/catalog/services/catalog-rout
 import { apiCorsMiddleware } from '@/config/cors';
 import type { FileStoragePort } from '@/config/storage';
 import { type AppEnv, rootContainer, sharedIdempotencyStore } from '@/container';
+import { type DisposableScope, runWithAmbientScope } from '@/core/di/core-tokens';
 import { AuthPolicy, guard } from '@/core/services/auth-guards';
 import { openApiValidationHook } from '@/core/services/openapi-shared';
 import { globalErrorHandler } from '@/errorHandler';
@@ -66,6 +67,9 @@ export function createApp(options: CreateAppOptions = {}): OpenAPIHono<AppEnv> {
   app.use('/api/*', apiCorsMiddleware);
   if (enableRuntimeMiddleware) {
     app.use('/api/*', createInitDiScope(rootContainer));
+    app.use('/api/*', async (c, next) =>
+      runWithAmbientScope(c.var.di as unknown as DisposableScope, next),
+    );
     app.use('/api/*', supportElevationMiddleware());
   }
 

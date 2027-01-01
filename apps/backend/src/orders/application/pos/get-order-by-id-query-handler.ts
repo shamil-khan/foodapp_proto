@@ -6,7 +6,7 @@ import type { ReadRepository } from '@/core/infrastructure/read-repository';
 
 export interface OrderDetailLineDto {
   readonly id: string;
-  readonly menuItemId: string | null;
+  readonly catalogItemId: string | null;
   readonly itemName: string;
   readonly quantity: number;
   readonly frozenPrice: string;
@@ -60,7 +60,7 @@ export function assertOrderReadAccess(params: {
     return;
   }
   if (params.request.actorSource === 'POS_STAFF') {
-    const access = params.authz.assertBranchAccess(params.order.branchId, 'orders:read');
+    const access = params.authz.assertBranchAccess(params.order.branchId, 'orders:order:read');
     if (!access.ok) {
       throw new DomainError(access.error.code, access.error.message, 403);
     }
@@ -124,7 +124,7 @@ export class GetOrderByIdQueryHandler
       rowVersion: order.rowVersion,
       items: lines.map((l) => ({
         id: l.id,
-        menuItemId: l.menuItemId,
+        catalogItemId: l.catalogItemId,
         itemName: l.itemName,
         quantity: l.quantity,
         frozenPrice: l.frozenPrice,

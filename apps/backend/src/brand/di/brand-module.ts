@@ -1,4 +1,4 @@
-import type { Spec, WithRequirements } from '@inferdi/inferdi';
+import type { Spec } from '@inferdi/inferdi';
 import {
   type BrandAdminProvides,
   registerBrandAdminBindings,
@@ -31,7 +31,7 @@ const BRAND_TOKENS = {
 type BrandProvides = BrandOnboardingProvides &
   BrandBranchesProvides &
   BrandAdminProvides & {
-    brandController: WithRequirements<Spec<BrandController, 'scoped'>, 'log' | 'request'>;
+    brandController: Spec<BrandController, 'singleton'>;
   };
 
 // Self-contained Brand bounded context composing onboarding, branches, and admin slices via container.use(...)
@@ -48,9 +48,8 @@ export const brandModule = defineBoundedContext<BrandProvides>({
         [
           CORE_TOKENS.COMMAND_BUS,
           CORE_TOKENS.QUERY_BUS,
-          CORE_TOKENS.REQUEST,
         ],
-        'scoped',
+        'singleton',
       ),
   commands: (c, commandBus) => {
     registerBrandOnboardingCommands(c, commandBus);

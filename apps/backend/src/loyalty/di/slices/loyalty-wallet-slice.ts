@@ -122,7 +122,7 @@ export type LoyaltyWalletProvides = {
     Spec<GetCustomerLoyaltyQueryHandler, 'scoped'>,
     'request'
   >;
-  loyaltyController: WithRequirements<Spec<LoyaltyController, 'scoped'>, 'log' | 'request'>;
+  loyaltyController: Spec<LoyaltyController, 'singleton'>;
 };
 
 // Registers LoyaltyLookupAdapter, wallet CommandHandlers, read-model projectors, integration EventHandlers, and LoyaltyController
@@ -264,9 +264,8 @@ export function registerLoyaltyWalletBindings(
       [
         CORE_TOKENS.COMMAND_BUS,
         CORE_TOKENS.QUERY_BUS,
-        CORE_TOKENS.REQUEST,
       ],
-      'scoped',
+      'singleton',
     );
 }
 

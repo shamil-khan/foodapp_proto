@@ -24,7 +24,6 @@ export const PlacePosOrderResponseSchema = z
     kdsTickets: z.object({
       orderId: z.string(),
       branchId: z.string(),
-      tableId: z.string().optional(),
       stationSlips: z.object({
         KITCHEN_SCREEN: z.array(KdsStationLineSlipResponseSchema),
         BAR_PRINTER: z.array(KdsStationLineSlipResponseSchema),
@@ -39,7 +38,6 @@ export const PosOrderSummaryResponseSchema = z
     id: z.string(),
     branchId: z.string(),
     currencyCode: z.string(),
-    diningTableId: z.string().nullable(),
     orderSource: z.string(),
     status: z.string(),
     stateMachineCode: z.string(),
@@ -83,7 +81,6 @@ export const SyncPosOrdersResponseSchema = z
 export const PlacePosOrderBodySchema = z
   .object({
     clientOrderId: z.string().optional(),
-    diningTableId: z.uuid().optional(),
     customerId: z.uuid().optional(),
     orderSource: OrderChannelSchema.default('DINE_IN'),
     items: z.array(OrderLineInputSchema).min(1),
@@ -109,7 +106,6 @@ export const SyncPosOrdersBodySchema = z
           occurredAt: z.iso.datetime(),
           orderSource: OrderChannelSchema.default('POS'),
           paymentMethod: PaymentChannelModeSchema,
-          diningTableId: z.uuid().optional(),
           customerId: z.uuid().optional(),
           tipAmount: z.number().min(0).optional(),
           items: z.array(OrderLineInputSchema).min(1),

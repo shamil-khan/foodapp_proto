@@ -41,14 +41,14 @@ export const DiscoveryDishItemSchema = z
     cityKey: z.string(),
     county: z.string().nullable(),
     postcodeSector: z.string(),
-    kitchenType: z.string(),
+    brandType: z.string(),
     averagePrepTimeMinutes: z.number(),
     supportsTakeaway: z.boolean(),
     supportsPlatformDelivery: z.boolean(),
   })
   .openapi('DiscoveryDishItem');
 
-export const CompiledMenuSnapshotResponseSchema = z
+export const CompiledCatalogSnapshotResponseSchema = z
   .object({
     brandId: z.string(),
     branchId: z.string(),
@@ -99,7 +99,7 @@ export const CompiledMenuSnapshotResponseSchema = z
       )
       .readonly(),
   })
-  .openapi('CompiledMenuSnapshotResponse');
+  .openapi('CompiledCatalogSnapshotResponse');
 
 export const discoverDishesRoute = createRoute({
   method: 'get',
@@ -218,7 +218,7 @@ export const getBranchMenuSnapshotRoute = createRoute({
       description: 'Compiled branch menu',
       content: {
         'application/json': {
-          schema: CompiledMenuSnapshotResponseSchema,
+          schema: CompiledCatalogSnapshotResponseSchema,
         },
       },
     },

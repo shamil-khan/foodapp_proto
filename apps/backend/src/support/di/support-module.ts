@@ -72,7 +72,7 @@ type SupportProvides = {
     Spec<ListBrandSupportTicketsQueryHandler, 'scoped'>,
     'request'
   >;
-  supportController: WithRequirements<Spec<SupportController, 'scoped'>, 'log' | 'request'>;
+  supportController: Spec<SupportController, 'singleton'>;
 };
 
 export const supportModule = defineBoundedContext<SupportProvides>({
@@ -140,9 +140,8 @@ export const supportModule = defineBoundedContext<SupportProvides>({
         [
           CORE_TOKENS.COMMAND_BUS,
           CORE_TOKENS.QUERY_BUS,
-          CORE_TOKENS.REQUEST,
         ],
-        'scoped',
+        'singleton',
       ),
   commands: (c, commandBus) => {
     commandBus.register(

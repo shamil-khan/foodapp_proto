@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
-import type { AppEnv, RequestContext } from '@/container';
+import type { AppEnv } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
+import { getAmbientRequest } from '@/core/di/core-tokens';
 import { DomainError } from '@/core/domain/result';
 import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 import type { CartLineInput } from '@/orders/application/cart-service';
@@ -23,12 +24,10 @@ export interface PosOrdersListHttpDto {
 export class OrderPosController {
   private readonly commandBus: CommandBus;
   private readonly queryBus: QueryBus;
-  private readonly request: RequestContext;
 
-  constructor(commandBus: CommandBus, queryBus: QueryBus, request: RequestContext) {
+  constructor(commandBus: CommandBus, queryBus: QueryBus) {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
-    this.request = request;
   }
 
   async listOrders(
@@ -37,7 +36,7 @@ export class OrderPosController {
       branchId?: string;
     },
   ) {
-    const branchId = query.branchId ?? this.request.branchId;
+    const branchId = query.branchId ?? getAmbientRequest().branchId;
     if (!branchId) {
       return c.json(
         {
@@ -58,7 +57,6 @@ export class OrderPosController {
           id: order.id,
           branchId: order.branchId,
           currencyCode: order.currencyCode,
-          diningTableId: order.diningTableId,
           orderSource: order.orderSource,
           status: order.status,
           stateMachineCode: order.stateMachineCode,
@@ -87,14 +85,12 @@ export class OrderPosController {
     c: Context<AppEnv>,
     body: {
       clientOrderId?: string;
-      diningTableId?: string;
       customerId?: string;
       orderSource: OrderChannel;
       items: CartLineInput[];
     },
   ) {
     const res = await this.commandBus.dispatch('PlacePosOrder', {
-      diningTableId: body.diningTableId,
       customerId: body.customerId,
       orderSource: body.orderSource,
       items: body.items,

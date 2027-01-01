@@ -116,7 +116,7 @@ export const UpsertPricingPolicyBodySchema = z.object({
   maxDirectRefundAmount: z.number().min(0),
 });
 
-export const UpsertBranchMenuOverrideBodySchema = z.object({
+export const UpsertBranchCatalogOverrideBodySchema = z.object({
   isIncluded: z.boolean().optional(),
   isAvailable: z.boolean().optional(),
   proposedPrice: z.number().min(0).nullable().optional(),
@@ -201,7 +201,7 @@ export const upsertPricingPolicyRoute = createRoute({
   },
 });
 
-export const upsertBranchMenuOverrideRoute = createRoute({
+export const upsertBranchCatalogOverrideRoute = createRoute({
   method: 'put',
   path: '/branches/{branchId}/menu/{itemId}',
   tags: [
@@ -219,7 +219,7 @@ export const upsertBranchMenuOverrideRoute = createRoute({
       required: true,
       content: {
         'application/json': {
-          schema: UpsertBranchMenuOverrideBodySchema,
+          schema: UpsertBranchCatalogOverrideBodySchema,
         },
       },
     },
@@ -274,6 +274,211 @@ export const reviewPriceOverrideRoute = createRoute({
   responses: {
     200: {
       description: 'Price override reviewed',
+      content: {
+        'application/json': {
+          schema: SuccessFlagResponseSchema,
+        },
+      },
+    },
+    400: CatalogBadRequestResponse,
+    401: CatalogUnauthorizedResponse,
+    403: CatalogForbiddenResponse,
+    404: CatalogNotFoundResponse,
+    409: CatalogConflictResponse,
+  },
+});
+
+export const PresetIdParamSchema = z.object({
+  presetId: z.uuid().openapi({
+    param: {
+      name: 'presetId',
+      in: 'path',
+    },
+  }),
+});
+
+export const BrandDiscountPresetSchema = z
+  .object({
+    id: z.string(),
+    brandId: z.string(),
+    label: z.string(),
+    discountType: z.enum([
+      'PERCENTAGE',
+      'FIXED_AMOUNT',
+    ]),
+    discountValue: z.string(),
+    isActive: z.boolean(),
+    sortOrder: z.number(),
+  })
+  .openapi('BrandDiscountPreset');
+
+export const listBrandDiscountPresetsRoute = createRoute({
+  method: 'get',
+  path: '/discount-presets',
+  tags: [
+    'POS Catalog & Pricing',
+  ],
+  summary: 'List quick POS floor discount presets for the active brand',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    query: z.object({
+      brandId: z
+        .uuid()
+        .optional()
+        .openapi({
+          param: {
+            name: 'brandId',
+            in: 'query',
+          },
+        }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Brand discount presets',
+      content: {
+        'application/json': {
+          schema: z.object({
+            enableCustomerDiscounts: z.boolean(),
+            presets: z.array(BrandDiscountPresetSchema),
+          }),
+        },
+      },
+    },
+    400: CatalogBadRequestResponse,
+    401: CatalogUnauthorizedResponse,
+    403: CatalogForbiddenResponse,
+    404: CatalogNotFoundResponse,
+    409: CatalogConflictResponse,
+  },
+});
+
+export const createBrandDiscountPresetRoute = createRoute({
+  method: 'post',
+  path: '/discount-presets',
+  tags: [
+    'POS Catalog & Pricing',
+  ],
+  summary: 'Create a quick POS floor discount preset',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: z.object({
+            brandId: z.uuid().optional(),
+            label: z.string().min(2).max(80),
+            discountType: z.enum([
+              'PERCENTAGE',
+              'FIXED_AMOUNT',
+            ]),
+            discountValue: z.string().regex(/^\d+(\.\d{1,2})?$/),
+            sortOrder: z.number().int().min(0).max(999).optional(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: 'Discount preset created',
+      content: {
+        'application/json': {
+          schema: z.object({
+            presetId: z.string(),
+          }),
+        },
+      },
+    },
+    400: CatalogBadRequestResponse,
+    401: CatalogUnauthorizedResponse,
+    403: CatalogForbiddenResponse,
+    404: CatalogNotFoundResponse,
+    409: CatalogConflictResponse,
+  },
+});
+
+export const updateBrandDiscountPresetRoute = createRoute({
+  method: 'patch',
+  path: '/discount-presets/{presetId}',
+  tags: [
+    'POS Catalog & Pricing',
+  ],
+  summary: 'Update a quick POS floor discount preset',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    params: PresetIdParamSchema,
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: z.object({
+            label: z.string().min(2).max(80).optional(),
+            discountType: z
+              .enum([
+                'PERCENTAGE',
+                'FIXED_AMOUNT',
+              ])
+              .optional(),
+            discountValue: z
+              .string()
+              .regex(/^\d+(\.\d{1,2})?$/)
+              .optional(),
+            isActive: z.boolean().optional(),
+            sortOrder: z.number().int().min(0).max(999).optional(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Discount preset updated',
+      content: {
+        'application/json': {
+          schema: SuccessFlagResponseSchema,
+        },
+      },
+    },
+    400: CatalogBadRequestResponse,
+    401: CatalogUnauthorizedResponse,
+    403: CatalogForbiddenResponse,
+    404: CatalogNotFoundResponse,
+    409: CatalogConflictResponse,
+  },
+});
+
+export const deleteBrandDiscountPresetRoute = createRoute({
+  method: 'delete',
+  path: '/discount-presets/{presetId}',
+  tags: [
+    'POS Catalog & Pricing',
+  ],
+  summary: 'Soft-delete a quick POS floor discount preset',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    params: PresetIdParamSchema,
+  },
+  responses: {
+    200: {
+      description: 'Discount preset deleted',
       content: {
         'application/json': {
           schema: SuccessFlagResponseSchema,

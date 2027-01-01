@@ -1,19 +1,22 @@
 import * as crypto from 'node:crypto';
 import {
   BRAND_OWNER_ROLE_NAME,
+  type BrandType,
   STANDARD_OPERATIONAL_ROLE_NAMES,
   type SystemRoleName,
 } from '@foodapp/db';
 import { env } from '@/config/env';
 import type { EventBus, EventHandler } from '@/core/application/event-bus';
 import type { DomainEvent } from '@/core/domain/domain-event';
-import type { BrandBootstrap } from '@/iam/application/contracts/brand-bootstrap';
+import type { BrandOnboardingRepository } from '@/iam/application/contracts/brand-onboarding-repository';
 import { resolveBrandOwnerEmail } from '@/iam/domain/auth-actor';
+import { AppLogger } from '@/logger';
 
 export interface BrandOnboardingPayload {
   readonly brandId: string;
   readonly branchId: string;
-  readonly isMultiBranchEnterprise: boolean;
+  readonly brandType: BrandType;
+  readonly enableCustomerDiscounts: boolean;
   readonly ownerStaffId: string;
   readonly ownerName: string;
   readonly ownerEmail?: string;
@@ -22,12 +25,13 @@ export interface BrandOnboardingPayload {
   readonly ownerPasswordHash: string;
 }
 
-// Consumes BrandProvisioned to seed default brand RBAC roles and bootstrap the owner account
+// Consumes BrandOnboarded to seed default brand RBAC roles and bootstrap the owner account
 export class BrandOnboardingEventHandler implements EventHandler<BrandOnboardingPayload> {
-  private readonly boot: BrandBootstrap;
+  private readonly log = new AppLogger('iam-onboarding');
+  private readonly boot: BrandOnboardingRepository;
   private readonly eventBus: EventBus;
 
-  constructor(boot: BrandBootstrap, eventBus: EventBus) {
+  constructor(boot: BrandOnboardingRepository, eventBus: EventBus) {
     this.boot = boot;
     this.eventBus = eventBus;
   }
@@ -51,10 +55,12 @@ export class BrandOnboardingEventHandler implements EventHandler<BrandOnboarding
         syntheticEmailDomain: env.syntheticEmailDomain,
       });
 
-      const ownerRoleId = await this.boot.seedBrandRolesAndOwner({
+      const ownerRoleId = await this.boot.createRolesAndOwner({
         eventId: event.eventId,
         brandId: p.brandId,
         branchId: p.branchId,
+        brandType: p.brandType,
+        enableCustomerDiscounts: p.enableCustomerDiscounts,
         rolesToSeed,
         ownerRoleName,
         ownerStaffId: p.ownerStaffId,
@@ -70,7 +76,7 @@ export class BrandOnboardingEventHandler implements EventHandler<BrandOnboarding
           eventId: crypto.randomUUID(),
           aggregateId: p.brandId,
           aggregateType: 'IamOnboarding',
-          eventType: 'BrandOwnerBootstrapped',
+          eventType: 'IamBrandOnboardingCompleted',
           version: 1,
           occurredAt: new Date(),
           payload: {
@@ -83,6 +89,8 @@ export class BrandOnboardingEventHandler implements EventHandler<BrandOnboarding
         },
       ]);
     } catch (error) {
+      this.log
+        .error`IAM onboarding failed for brand=${p.brandId}: ${error instanceof Error ? error.message : String(error)}`;
       await this.eventBus.publish([
         {
           eventId: crypto.randomUUID(),
@@ -95,7 +103,7 @@ export class BrandOnboardingEventHandler implements EventHandler<BrandOnboarding
             brandId: p.brandId,
             branchId: p.branchId,
             ownerStaffId: p.ownerStaffId,
-            failedStep: 'IAM_OWNER_BOOTSTRAP',
+            failedStep: 'IAM_ONBOARDING',
             reason: error instanceof Error ? error.message : String(error),
           },
           metadata: event.metadata,

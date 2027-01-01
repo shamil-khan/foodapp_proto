@@ -1,15 +1,21 @@
 import type { OpenAPIHono } from '@hono/zod-openapi';
 import { CATALOG_MANAGEMENT_TOKENS } from '@/catalog/di/slices/catalog-management-slice';
-import { getPricingPolicyRoute } from '@/catalog/services/catalog-pricing-schemas';
+import {
+  createBrandDiscountPresetRoute,
+  deleteBrandDiscountPresetRoute,
+  getPricingPolicyRoute,
+  listBrandDiscountPresetsRoute,
+  updateBrandDiscountPresetRoute,
+} from '@/catalog/services/catalog-pricing-schemas';
 import {
   createCategoryRoute,
   deleteCategoryRoute,
   updateCategoryRoute,
 } from '@/catalog/services/pos-category-schemas';
 import {
-  deleteMenuItemRoute,
+  deleteCatalogItemRoute,
   getBranchCatalogRoute,
-  updateMenuItemRoute,
+  updateCatalogItemRoute,
   upsertModifiersRoute,
 } from '@/catalog/services/pos-item-schemas';
 import type { AppEnv } from '@/container';
@@ -17,30 +23,54 @@ import { AuthPolicy, guard } from '@/core/services/auth-guards';
 
 // Mounts POS branch catalog read model, category CRUD, item CRUD, and modifier management routes
 export function mountPosCatalogManagementRoutes(router: OpenAPIHono<AppEnv>): void {
-  const manageGuard = guard(
-    AuthPolicy.tenantOrElevatedPermission(
+  const createGuard = guard(
+    AuthPolicy.brandOrElevatedPermission(
       'platform:support:catalog-override',
-      'catalog:menu:manage',
+      'catalog:item:create',
+    ),
+  );
+  const updateGuard = guard(
+    AuthPolicy.brandOrElevatedPermission(
+      'platform:support:catalog-override',
+      'catalog:item:update',
+    ),
+  );
+  const deleteGuard = guard(
+    AuthPolicy.brandOrElevatedPermission(
+      'platform:support:catalog-override',
+      'catalog:item:delete',
     ),
   );
   const readGuard = guard(
-    AuthPolicy.tenantOrElevatedPermission(
+    AuthPolicy.brandOrElevatedPermission(
       'platform:support:catalog-override',
-      'catalog:menu:manage',
+      'catalog:item:read',
+      'catalog:item:create',
+      'catalog:item:update',
       'catalog:price:update',
-      'catalog:price:approve',
-      'pricing:policy:manage',
+      'catalog:price:review',
+      'catalog:policy:update',
     ),
   );
 
   router.get('/branches/:branchId/items', readGuard);
+  const policyGuard = guard(
+    AuthPolicy.brandOrElevatedPermission(
+      'platform:support:catalog-override',
+      'catalog:policy:update',
+    ),
+  );
   router.get('/pricing-policy', readGuard);
-  router.post('/categories', manageGuard);
-  router.patch('/categories/:categoryId', manageGuard);
-  router.delete('/categories/:categoryId', manageGuard);
-  router.patch('/items/:itemId', manageGuard);
-  router.delete('/items/:itemId', manageGuard);
-  router.put('/items/:itemId/modifiers', manageGuard);
+  router.get('/discount-presets', readGuard);
+  router.post('/discount-presets', policyGuard);
+  router.patch('/discount-presets/:presetId', policyGuard);
+  router.delete('/discount-presets/:presetId', policyGuard);
+  router.post('/categories', createGuard);
+  router.patch('/categories/:categoryId', updateGuard);
+  router.delete('/categories/:categoryId', deleteGuard);
+  router.patch('/items/:itemId', updateGuard);
+  router.delete('/items/:itemId', deleteGuard);
+  router.put('/items/:itemId/modifiers', updateGuard);
 
   router.openapi(getBranchCatalogRoute, (c) =>
     c.var.di
@@ -51,6 +81,26 @@ export function mountPosCatalogManagementRoutes(router: OpenAPIHono<AppEnv>): vo
     c.var.di
       .get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER)
       .getPricingPolicy(c, c.req.valid('query')),
+  );
+  router.openapi(listBrandDiscountPresetsRoute, (c) =>
+    c.var.di
+      .get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER)
+      .listBrandDiscountPresets(c, c.req.valid('query')),
+  );
+  router.openapi(createBrandDiscountPresetRoute, (c) =>
+    c.var.di
+      .get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER)
+      .createBrandDiscountPreset(c, c.req.valid('json')),
+  );
+  router.openapi(updateBrandDiscountPresetRoute, (c) =>
+    c.var.di
+      .get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER)
+      .updateBrandDiscountPreset(c, c.req.valid('param'), c.req.valid('json')),
+  );
+  router.openapi(deleteBrandDiscountPresetRoute, (c) =>
+    c.var.di
+      .get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER)
+      .deleteBrandDiscountPreset(c, c.req.valid('param')),
   );
   router.openapi(createCategoryRoute, (c) =>
     c.var.di.get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER).createCategory(c, c.req.valid('json')),
@@ -63,13 +113,15 @@ export function mountPosCatalogManagementRoutes(router: OpenAPIHono<AppEnv>): vo
   router.openapi(deleteCategoryRoute, (c) =>
     c.var.di.get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER).deleteCategory(c, c.req.valid('param')),
   );
-  router.openapi(updateMenuItemRoute, (c) =>
+  router.openapi(updateCatalogItemRoute, (c) =>
     c.var.di
       .get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER)
-      .updateMenuItem(c, c.req.valid('param'), c.req.valid('json')),
+      .updateCatalogItem(c, c.req.valid('param'), c.req.valid('json')),
   );
-  router.openapi(deleteMenuItemRoute, (c) =>
-    c.var.di.get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER).deleteMenuItem(c, c.req.valid('param')),
+  router.openapi(deleteCatalogItemRoute, (c) =>
+    c.var.di
+      .get(CATALOG_MANAGEMENT_TOKENS.POS_CONTROLLER)
+      .deleteCatalogItem(c, c.req.valid('param')),
   );
   router.openapi(upsertModifiersRoute, (c) =>
     c.var.di

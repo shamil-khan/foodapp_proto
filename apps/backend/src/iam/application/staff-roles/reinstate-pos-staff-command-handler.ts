@@ -47,7 +47,7 @@ export class ReinstatePosStaffCommandHandler implements CommandHandler<Reinstate
     const isPlatformAdmin = this.authz.isPlatformAdmin();
 
     if (!isPlatformAdmin) {
-      const access = this.authz.assertBrandAccess(brandId, 'staff:manage');
+      const access = this.authz.assertBrandAccess(brandId, 'staff:member:reinstate');
       if (!access.ok) return access;
     }
 
@@ -57,7 +57,7 @@ export class ReinstatePosStaffCommandHandler implements CommandHandler<Reinstate
         reinstatedByActorId: this.request.actorId,
         auditReason: cmd.auditReason,
         isPlatformAdmin,
-        actorHasBrandOwnership: this.authz.hasPermission('brand:ownership'),
+        actorHasBrandOwnership: this.authz.hasPermission('brand:ownership:hold'),
         targetRoleName,
       },
       {

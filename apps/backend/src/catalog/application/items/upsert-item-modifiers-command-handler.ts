@@ -1,5 +1,5 @@
 import type { ItemModifierEntry, ResolvedItemModifier } from '@/catalog/domain/catalog-events';
-import { MenuItemAggregate } from '@/catalog/domain/menu-item-aggregate';
+import { CatalogItemAggregate } from '@/catalog/domain/catalog-item-aggregate';
 import type { CatalogLookupAdapter } from '@/catalog/infrastructure/catalog-lookup-adapter';
 import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
@@ -12,11 +12,11 @@ export interface UpsertItemModifiersResultDto {
 }
 
 export interface UpsertItemModifiersCommand extends Command<UpsertItemModifiersResultDto> {
-  readonly menuItemId: string;
+  readonly catalogItemId: string;
   readonly modifiers: readonly ItemModifierEntry[];
 }
 
-// Rehydrates MenuItemAggregate with v0 baseline, replaces its modifiers, and commits ItemModifiersReplaced
+// Rehydrates CatalogItemAggregate with v0 baseline, replaces its modifiers, and commits ItemModifiersReplaced
 export class UpsertItemModifiersCommandHandler
   implements CommandHandler<UpsertItemModifiersCommand, UpsertItemModifiersResultDto>
 {
@@ -41,10 +41,10 @@ export class UpsertItemModifiersCommandHandler
   }
 
   async execute(cmd: UpsertItemModifiersCommand): Promise<Result<UpsertItemModifiersResultDto>> {
-    const baseline = await this.lookup.findMenuItemBaseline(cmd.menuItemId);
+    const baseline = await this.lookup.findCatalogItemBaseline(cmd.catalogItemId);
     const item = await this.rehydrator.rehydrate(
-      cmd.menuItemId,
-      MenuItemAggregate.empty,
+      cmd.catalogItemId,
+      CatalogItemAggregate.empty,
       baseline ?? undefined,
     );
     if (!item || item.snapshot.isDeleted) {
@@ -52,8 +52,8 @@ export class UpsertItemModifiersCommandHandler
     }
 
     const access = item.snapshot.branchId
-      ? this.authz.assertBranchAccess(item.snapshot.branchId, 'catalog:menu:manage')
-      : this.authz.assertBrandAccess(item.snapshot.brandId, 'catalog:menu:manage');
+      ? this.authz.assertBranchAccess(item.snapshot.branchId, 'catalog:item:update')
+      : this.authz.assertBrandAccess(item.snapshot.brandId, 'catalog:item:update');
     if (!access.ok) return access;
 
     const replaceRes = item.replaceModifiers(cmd.modifiers, {

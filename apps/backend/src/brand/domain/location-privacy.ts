@@ -1,4 +1,4 @@
-import type { HomePickupPrivacyMode, KitchenType } from '@foodapp/db';
+import type { BrandType, HomePickupPrivacyMode } from '@foodapp/db';
 
 export interface DropPointConfig {
   readonly label: string;
@@ -14,7 +14,7 @@ export interface TakeawayWhitelistEntry {
 }
 
 export interface BranchPrivacyInput {
-  readonly kitchenType: KitchenType;
+  readonly brandType: BrandType;
   readonly postcodeSector: string;
   readonly streetAddress: string;
   readonly areaLocality: string | null;
@@ -57,7 +57,7 @@ export function projectBranchLocationForViewer(
   const fullLat = branch.latitude !== null ? Number.parseFloat(branch.latitude) : null;
   const fullLng = branch.longitude !== null ? Number.parseFloat(branch.longitude) : null;
 
-  if (branch.kitchenType !== 'HOME_KITCHEN' || viewer.isPrivilegedStaffOrRider) {
+  if (branch.brandType !== 'HOME_KITCHEN' || viewer.isPrivilegedStaffOrRider) {
     return {
       isAddressRedacted: false,
       privacyNotice: null,

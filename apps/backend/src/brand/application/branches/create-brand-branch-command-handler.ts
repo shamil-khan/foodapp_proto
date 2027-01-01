@@ -1,5 +1,5 @@
 import * as crypto from 'node:crypto';
-import type { KitchenType, MenuSelectionMode } from '@foodapp/db';
+import type { CatalogSelectionMode } from '@foodapp/db';
 import { slugifyKey } from '@/brand/application/onboarding/brand-command-helpers';
 import { BranchAggregate } from '@/brand/domain/branch-aggregate';
 import type { BrandLookupAdapter } from '@/brand/infrastructure/brand-lookup-adapter';
@@ -21,7 +21,6 @@ export interface CreateBrandBranchCommand extends Command<CreateBrandBranchResul
   readonly city: string;
   readonly county?: string;
   readonly servesOnline?: boolean;
-  readonly kitchenType: KitchenType;
   readonly postcodeSector: string;
   readonly streetAddress: string;
   readonly areaLocality?: string;
@@ -33,7 +32,7 @@ export interface CreateBrandBranchCommand extends Command<CreateBrandBranchResul
   readonly supportsDineIn?: boolean;
   readonly supportsTakeaway?: boolean;
   readonly supportsPlatformDelivery?: boolean;
-  readonly menuSelectionMode?: MenuSelectionMode;
+  readonly catalogSelectionMode?: CatalogSelectionMode;
 }
 
 // CommandHandler -> BranchAggregate -> BranchCreated -> DomainEventCommitter
@@ -58,7 +57,7 @@ export class CreateBrandBranchCommandHandler
   }
 
   async execute(cmd: CreateBrandBranchCommand): Promise<Result<CreateBrandBranchResult>> {
-    const access = this.authz.assertBrandAccess(cmd.brandId, 'brand:branches:create');
+    const access = this.authz.assertBrandAccess(cmd.brandId, 'brand:branch:create');
     if (!access.ok) return access;
 
     // TODO(subscription-adr): Enforce active subscription maxBranches and multi-branch plan
@@ -78,22 +77,35 @@ export class CreateBrandBranchCommandHandler
       );
     }
 
-    const brandMeta = await this.lookup.findBrandMetadata(cmd.brandId);
+    const brand = await this.lookup.findBrandById(cmd.brandId);
+    if (!brand) {
+      return err(new DomainError('BRAND_NOT_FOUND', 'Brand not found.', 404));
+    }
+    if (brand.brandType !== 'MULTI_BRANCH') {
+      return err(
+        new DomainError(
+          'MULTI_BRANCH_REQUIRED',
+          'Only MULTI_BRANCH brands can create additional branches.',
+          403,
+        ),
+      );
+    }
+
     const branchId = crypto.randomUUID();
 
     const aggRes = BranchAggregate.create(
       branchId,
       {
         brandId: cmd.brandId,
-        brandName: brandMeta?.name ?? cmd.name.trim(),
-        countryCode: brandMeta?.countryCode ?? 'GB',
-        currencyCode: brandMeta?.currencyCode ?? 'GBP',
+        brandName: brand.name,
+        countryCode: brand.countryCode,
+        currencyCode: brand.currencyCode,
         name: cmd.name,
         branchKey: cmd.branchKey,
         city: cmd.city,
         county: cmd.county,
         servesOnline: cmd.servesOnline,
-        kitchenType: cmd.kitchenType,
+        brandType: brand.brandType,
         postcodeSector: cmd.postcodeSector,
         streetAddress: cmd.streetAddress,
         areaLocality: cmd.areaLocality,
@@ -105,7 +117,7 @@ export class CreateBrandBranchCommandHandler
         supportsDineIn: cmd.supportsDineIn,
         supportsTakeaway: cmd.supportsTakeaway,
         supportsPlatformDelivery: cmd.supportsPlatformDelivery,
-        menuSelectionMode: cmd.menuSelectionMode,
+        catalogSelectionMode: cmd.catalogSelectionMode,
       },
       {
         requestId: this.request.requestId,

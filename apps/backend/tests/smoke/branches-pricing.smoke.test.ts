@@ -24,7 +24,6 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
       name: 'Pizza Hut Headingley',
       branchKey: uniqueBranchKey,
       city: 'Leeds',
-      kitchenType: 'BRAND_BRANCH',
       postcodeSector: 'LS6',
       streetAddress: '32 Otley Road, Headingley, Leeds LS6 2AL',
       contactPersonName: 'Ben',
@@ -114,7 +113,7 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
       `/api/pos/brands/branches/${createdBranchId}/settings`,
       {
         supportsTakeaway: true,
-        menuSelectionMode: 'OPT_OUT_DEFAULT',
+        catalogSelectionMode: 'OPT_OUT_DEFAULT',
       },
       {
         token: branchToken,
@@ -129,10 +128,10 @@ describe('POS Branches, Pricing Policies & Branch Menu Overrides', () => {
         decision: 'APPROVED',
       },
       {
-        token: branchToken,
+        token: ownerToken,
       },
     );
-    expect(whitelist.status).toBe(200);
+    expect(whitelist.status).toBe(403);
   });
 
   it('creates branch menu item, updates PricingPolicy, applies override, and handles 404 review', async () => {

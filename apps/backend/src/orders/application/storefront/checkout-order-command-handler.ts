@@ -178,6 +178,16 @@ export class CheckoutOrderCommandHandler
     const branch = await this.lookup.findBranchPolicy(cmd.branchId);
     if (!branch) return err(new DomainError('BRANCH_NOT_FOUND', 'Branch not found.', 404));
 
+    if (await this.lookup.hasActiveOrderBlockingHold(branch.brandId)) {
+      return err(
+        new DomainError(
+          'BRAND_ORDER_HOLD_ACTIVE',
+          'This merchant is temporarily unable to accept new orders due to an active compliance review.',
+          403,
+        ),
+      );
+    }
+
     const capCheck = validateChannelCapability(branch, cmd.orderSource, cmd.paymentMethod);
     if (!capCheck.ok) return capCheck;
 

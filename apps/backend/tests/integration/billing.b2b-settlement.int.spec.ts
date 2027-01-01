@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { pgPool, redisClient } from '@foodapp/db';
+import {
+  FinancialLedgerTable,
+  OrderTable,
+  pgPool,
+  redisClient,
+  sqlInsert,
+  sqlSelect,
+} from '@foodapp/db';
 import Decimal from 'decimal.js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
@@ -12,17 +19,19 @@ async function insertStubOrder(
   total: string,
   actorId: string,
 ): Promise<void> {
-  await pgPool.query(
-    `INSERT INTO "Order" ("id", "branchId", "currencyCode", "status", "subtotal", "totalAmount", "createdBy", "updatedBy")
-     VALUES ($1, $2, 'GBP', 'COMPLETED', $3, $4, $5, $5)`,
-    [
-      orderId,
+  const insOrder = sqlInsert(OrderTable)
+    .values({
+      id: orderId,
       branchId,
+      currencyCode: 'GBP',
+      status: 'COMPLETED',
       subtotal,
-      total,
-      actorId,
-    ],
-  );
+      totalAmount: total,
+      createdBy: actorId,
+      updatedBy: actorId,
+    })
+    .compile();
+  await pgPool.query(insOrder.text, Array.from(insOrder.params));
 }
 
 describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting & Payout', () => {
@@ -124,15 +133,18 @@ describe('billing.b2b-settlement — Online Payable vs Cash Commission Netting &
       });
       expect(cashRec.ok).toBe(true);
 
+      const flCols = FinancialLedgerTable.cols;
+      const flQuery = sqlSelect(FinancialLedgerTable)
+        .select([
+          flCols.creditAmount,
+          flCols.debitAmount,
+        ])
+        .whereEq(flCols.orderId, cashOrderId)
+        .compile();
       const ledgerRows = await pgPool.query<{
         creditAmount: string;
         debitAmount: string;
-      }>(
-        `SELECT "creditAmount"::text, "debitAmount"::text FROM "FinancialLedger" WHERE "orderId" = $1`,
-        [
-          cashOrderId,
-        ],
-      );
+      }>(flQuery.text, Array.from(flQuery.params));
       expect(ledgerRows.rows.length).toBeGreaterThanOrEqual(2);
     });
   });

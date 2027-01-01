@@ -1,4 +1,5 @@
 import type { Container, Spec, WithRequirements } from '@inferdi/inferdi';
+import { BrandRecoveryKeyRotatedEventHandler } from '@/brand/application/events/branch-lifecycle-projected-event-handlers';
 import { BrandOnboardingSaga } from '@/brand/application/events/brand-onboarding-saga';
 import { BrandRegisteredEventHandler } from '@/brand/application/events/brand-registered-event-handler';
 import {
@@ -6,11 +7,18 @@ import {
   RegisterBrandCommandHandler,
   type RegisterBrandResult,
 } from '@/brand/application/onboarding/register-brand-command-handler';
+import {
+  type RequestBrandOnboardingOtpCommand,
+  RequestBrandOnboardingOtpCommandHandler,
+  type RequestBrandOnboardingOtpResult,
+} from '@/brand/application/onboarding/request-brand-onboarding-otp-command-handler';
 import type {
-  BrandCatalogInitializedPayload,
+  BillingBrandOnboardingCompletedPayload,
   BrandOnboardingStepFailedPayload,
-  BrandOwnerBootstrappedPayload,
+  BrandRecoveryKeyRotatedPayload,
   BrandRegisteredPayload,
+  CatalogBrandOnboardingCompletedPayload,
+  IamBrandOnboardingCompletedPayload,
 } from '@/brand/domain/brand-events';
 import { BrandLookupAdapter } from '@/brand/infrastructure/brand-lookup-adapter';
 import type { CommandBus } from '@/core/application/cqrs';
@@ -22,6 +30,10 @@ import type { Result } from '@/core/domain/result';
 
 declare module '@/core/application/cqrs' {
   interface AppCommandMap {
+    RequestBrandOnboardingOtp: CommandSpec<
+      RequestBrandOnboardingOtpCommand,
+      Result<RequestBrandOnboardingOtpResult>
+    >;
     RegisterBrand: CommandSpec<RegisterBrandCommand, Result<RegisterBrandResult>>;
   }
 }
@@ -30,6 +42,8 @@ export const BRAND_ONBOARDING_TOKENS = {
   LOOKUP_ADAPTER: 'brandLookupAdapter',
   ONBOARDING_SAGA: 'brandOnboardingSaga',
   BRAND_REGISTERED_EVENT_HANDLER: 'brandRegisteredEventHandler',
+  BRAND_RECOVERY_KEY_ROTATED_EVENT_HANDLER: 'brandRecoveryKeyRotatedEventHandler',
+  REQUEST_ONBOARDING_OTP_HANDLER: 'requestBrandOnboardingOtpHandler',
   REGISTER_BRAND_HANDLER: 'registerBrandHandler',
 } as const;
 
@@ -37,6 +51,8 @@ export type BrandOnboardingProvides = {
   brandLookupAdapter: Spec<BrandLookupAdapter, 'singleton'>;
   brandOnboardingSaga: Spec<BrandOnboardingSaga, 'singleton'>;
   brandRegisteredEventHandler: Spec<BrandRegisteredEventHandler, 'singleton'>;
+  brandRecoveryKeyRotatedEventHandler: Spec<BrandRecoveryKeyRotatedEventHandler, 'singleton'>;
+  requestBrandOnboardingOtpHandler: Spec<RequestBrandOnboardingOtpCommandHandler, 'singleton'>;
   registerBrandHandler: WithRequirements<Spec<RegisterBrandCommandHandler, 'scoped'>, 'request'>;
 };
 
@@ -73,11 +89,29 @@ export function registerBrandOnboardingBindings(
       'singleton',
     )
     .registerClass(
+      BRAND_ONBOARDING_TOKENS.BRAND_RECOVERY_KEY_ROTATED_EVENT_HANDLER,
+      BrandRecoveryKeyRotatedEventHandler,
+      [
+        CORE_TOKENS.UOW,
+      ],
+      'singleton',
+    )
+    .registerClass(
+      BRAND_ONBOARDING_TOKENS.REQUEST_ONBOARDING_OTP_HANDLER,
+      RequestBrandOnboardingOtpCommandHandler,
+      [
+        BRAND_ONBOARDING_TOKENS.LOOKUP_ADAPTER,
+        CORE_TOKENS.REDIS,
+      ],
+      'singleton',
+    )
+    .registerClass(
       BRAND_ONBOARDING_TOKENS.REGISTER_BRAND_HANDLER,
       RegisterBrandCommandHandler,
       [
         CORE_TOKENS.COMMITTER,
         BRAND_ONBOARDING_TOKENS.LOOKUP_ADAPTER,
+        CORE_TOKENS.REDIS,
         CORE_TOKENS.REQUEST,
       ],
       'scoped',
@@ -88,6 +122,10 @@ export function registerBrandOnboardingCommands(
   c: ContextResolver<InferContextResolved<BrandOnboardingProvides>>,
   commandBus: CommandBus,
 ): void {
+  commandBus.register(
+    'RequestBrandOnboardingOtp',
+    c.get(BRAND_ONBOARDING_TOKENS.REQUEST_ONBOARDING_OTP_HANDLER),
+  );
   commandBus.register('RegisterBrand', c.get(BRAND_ONBOARDING_TOKENS.REGISTER_BRAND_HANDLER));
 }
 
@@ -103,11 +141,25 @@ export function registerBrandOnboardingSubscribers(
     await brandRegistered.execute(typed);
     await onboardingSaga.onBrandRegistered(typed);
   });
-  bus.subscribe('BrandOwnerBootstrapped', (event) =>
-    onboardingSaga.onBrandOwnerBootstrapped(event as DomainEvent<BrandOwnerBootstrappedPayload>),
+  bus.subscribe('IamBrandOnboardingCompleted', (event) =>
+    onboardingSaga.onIamBrandOnboardingCompleted(
+      event as DomainEvent<IamBrandOnboardingCompletedPayload>,
+    ),
   );
-  bus.subscribe('BrandCatalogInitialized', (event) =>
-    onboardingSaga.onBrandCatalogInitialized(event as DomainEvent<BrandCatalogInitializedPayload>),
+  bus.subscribe('CatalogBrandOnboardingCompleted', (event) =>
+    onboardingSaga.onCatalogBrandOnboardingCompleted(
+      event as DomainEvent<CatalogBrandOnboardingCompletedPayload>,
+    ),
+  );
+  bus.subscribe('BillingBrandOnboardingCompleted', (event) =>
+    onboardingSaga.onBillingBrandOnboardingCompleted(
+      event as DomainEvent<BillingBrandOnboardingCompletedPayload>,
+    ),
+  );
+  bus.subscribe('BrandRecoveryKeyRotated', (event) =>
+    scope
+      .get(BRAND_ONBOARDING_TOKENS.BRAND_RECOVERY_KEY_ROTATED_EVENT_HANDLER)
+      .execute(event as DomainEvent<BrandRecoveryKeyRotatedPayload>),
   );
   bus.subscribe('BrandOnboardingStepFailed', (event) =>
     onboardingSaga.onBrandOnboardingStepFailed(

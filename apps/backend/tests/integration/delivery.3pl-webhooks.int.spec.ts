@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { pgPool, redisClient } from '@foodapp/db';
+import { OrderTable, pgPool, redisClient, sqlSelect } from '@foodapp/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { signDeliveryWebhookPayload } from '@/orders/infrastructure/mocks/simulated-courier';
 import { buildCustomerContext, buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
@@ -21,22 +21,31 @@ describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot A
       branchId: SEED_IDS.BURGERLAB_BRANCH,
     });
 
-    const orderId = await withScopedServices(buildCustomerContext(), async (customerScope) => {
-      const checkout = await customerScope.get('commandBus').dispatch('CheckoutOrder', {
-        branchId: SEED_IDS.BURGERLAB_BRANCH,
-        orderSource: 'ONLINE_DELIVERY',
-        paymentMethod: 'ONLINE_GATEWAY',
-        paymentToken: 'tok_visa_approved',
-        items: [
-          {
-            menuItemId: SEED_IDS.BURGERLAB_ITEM,
-            quantity: 1,
-          },
+    const orderId = await withScopedServices(
+      buildCustomerContext(SEED_IDS.CUSTOMER_ALICE, {
+        permissions: [
+          'storefront:order:place',
+          'storefront:order:read',
+          'loyalty:wallet:read',
         ],
-      });
-      expect(checkout.ok).toBe(true);
-      return checkout.ok ? checkout.value.orderId : '';
-    });
+      }),
+      async (customerScope) => {
+        const checkout = await customerScope.get('commandBus').dispatch('CheckoutOrder', {
+          branchId: SEED_IDS.BURGERLAB_BRANCH,
+          orderSource: 'ONLINE_DELIVERY',
+          paymentMethod: 'ONLINE_GATEWAY',
+          paymentToken: 'tok_visa_approved',
+          items: [
+            {
+              catalogItemId: SEED_IDS.BURGERLAB_ITEM,
+              quantity: 1,
+            },
+          ],
+        });
+        expect(checkout.ok).toBe(true);
+        return checkout.ok ? checkout.value.orderId : '';
+      },
+    );
 
     if (!orderId) return;
 
@@ -93,12 +102,18 @@ describe('delivery.3pl-webhooks — Inbound Courier Webhook & Payload Snapshot A
       });
       expect(finalTr.ok).toBe(true);
 
+      const oCols = OrderTable.cols;
+      const statusQuery = sqlSelect(OrderTable)
+        .select([
+          oCols.status,
+          oCols.deliveryProviderCode,
+        ])
+        .whereEq(oCols.id, orderId)
+        .compile();
       const statusRow = await pgPool.query<{
         status: string;
         deliveryProviderCode: string | null;
-      }>(`SELECT "status", "deliveryProviderCode" FROM "Order" WHERE "id" = $1`, [
-        orderId,
-      ]);
+      }>(statusQuery.text, Array.from(statusQuery.params));
       expect(statusRow.rows[0]?.status).toBe('COMPLETED');
       expect(statusRow.rows[0]?.deliveryProviderCode).toBe('stuart');
     });

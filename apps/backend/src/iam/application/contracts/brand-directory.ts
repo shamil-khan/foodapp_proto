@@ -1,11 +1,11 @@
 import type { BrandPermission } from '@/core/domain/shared-types';
-import type { RiskPolicyLookupEntry } from '@/iam/domain/device-pairing';
 import type {
-  DeviceProvisioningState,
-  PosDeviceAggregateState,
-} from '@/iam/domain/pos-device-aggregate';
+  PosTerminalAggregateState,
+  TerminalRequestState,
+} from '@/iam/domain/pos-terminal-aggregate';
 import type { StaffMemberAggregateState } from '@/iam/domain/staff-member-aggregate';
 import type { StaffRoleAggregateState } from '@/iam/domain/staff-role-aggregate';
+import type { RiskPolicyLookupEntry } from '@/iam/domain/terminal-pairing';
 
 // Outbound read-only contract for cross-aggregate uniqueness checks and v0 baseline rehydration
 export interface BrandDirectory {
@@ -83,8 +83,8 @@ export interface BrandDirectory {
     cleanLabel: string,
     excludeDeviceId?: string,
   ): Promise<boolean>;
-  loadDeviceBaseline(deviceId: string): Promise<PosDeviceAggregateState | undefined>;
-  loadProvisioningRequestBaseline(requestId: string): Promise<DeviceProvisioningState | undefined>;
+  loadTerminalBaseline(deviceId: string): Promise<PosTerminalAggregateState | undefined>;
+  loadTerminalRequestBaseline(requestId: string): Promise<TerminalRequestState | undefined>;
   findCustomerAddresses(userId: string): Promise<
     readonly {
       readonly id: string;

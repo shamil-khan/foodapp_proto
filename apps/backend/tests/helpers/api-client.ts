@@ -1,4 +1,4 @@
-import { SEED_CREDENTIALS } from './test-fixtures';
+import { SEED_CREDENTIALS, SEED_IDS } from './test-fixtures';
 
 export interface ApiResponse<T = Record<string, unknown>> {
   status: number;
@@ -175,4 +175,85 @@ export async function loginPlatformAdmin(
     throw new Error(`Admin login failed (${res.status}): ${res.rawText}`);
   }
   return res.body.token;
+}
+
+function resolveDefaultPlanId(countryCode: string, brandType: string): string {
+  if (countryCode === 'US') return SEED_IDS.US_SINGLE_RESTAURANT_PLAN;
+  if (countryCode === 'PK') return SEED_IDS.PK_HOME_STARTER_PLAN;
+  if (brandType === 'HOME_KITCHEN') return SEED_IDS.GB_HOME_STARTER_PLAN;
+  if (brandType === 'MULTI_BRANCH') return SEED_IDS.GB_MULTI_STANDARD_PLAN;
+  return SEED_IDS.GB_SINGLE_RESTAURANT_PLAN;
+}
+
+function resolveDefaultCurrency(countryCode: string): string {
+  if (countryCode === 'US') return 'USD';
+  if (countryCode === 'PK') return 'PKR';
+  return 'GBP';
+}
+
+export async function registerBrandWithOtp(
+  client: ApiTestClient,
+  payload: Record<string, unknown>,
+  options?: RequestOptions,
+): Promise<
+  ApiResponse<{
+    brandId: string;
+    brandHandle: string;
+    brandType: string;
+    countryCode: string;
+    currencyCode: string;
+    branchId: string;
+    branchKey: string;
+    cityKey: string;
+    ownerStaffId: string;
+    code?: string;
+  }>
+> {
+  const countryCode = String(payload.countryCode ?? 'GB');
+  const brandType = String(payload.brandType ?? 'SINGLE_BRANCH');
+  const planId = String(payload.planId ?? resolveDefaultPlanId(countryCode, brandType));
+  const selectedGatewayCode = String(
+    payload.selectedGatewayCode ?? (countryCode === 'PK' ? 'PAYFAST' : 'STRIPE'),
+  );
+  const termsAcceptedVersion = String(payload.termsAcceptedVersion ?? '2026.1');
+
+  let otpRequestId = payload.otpRequestId as string | undefined;
+  let otpCode = payload.otpCode as string | undefined;
+  if (!otpRequestId && !payload.skipOtpForAdmin) {
+    const otpRes = await client.post<{
+      otpRequestId: string;
+      devOtpPreview?: string;
+      code?: string;
+    }>('/api/brands/register/request-otp', {
+      handle: String(payload.handle ?? 'test-brand'),
+      ownerName: String(payload.ownerName ?? 'Owner'),
+      ownerEmail: String(payload.ownerEmail ?? 'owner@example.com'),
+      countryCode,
+      planId,
+      selectedGatewayCode,
+      termsAcceptedVersion,
+    });
+    if (otpRes.status !== 200) {
+      return otpRes as unknown as ApiResponse<never>;
+    }
+    otpRequestId = otpRes.body.otpRequestId;
+    otpCode = otpRes.body.devOtpPreview;
+  }
+
+  const registrationBody: Record<string, unknown> = Object.assign(
+    {
+      brandType,
+      countryCode,
+      currencyCode: resolveDefaultCurrency(countryCode),
+      planId,
+      billingCycle: 'MONTHLY',
+      selectedGatewayCode,
+      termsAcceptedVersion,
+      otpRequestId,
+      otpCode,
+    },
+    payload,
+  );
+
+  return client.post('/api/brands/register', registrationBody, options);
 }

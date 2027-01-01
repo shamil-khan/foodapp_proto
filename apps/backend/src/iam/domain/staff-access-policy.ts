@@ -7,17 +7,17 @@ import {
   type BrandPermission,
   type PermissionEffect,
 } from '@/core/domain/shared-types';
-import {
-  extractAuditReasonRequiredPermissions,
-  extractConsentRequiredPermissions,
-  type RiskPolicyLookupEntry,
-} from '@/iam/domain/device-pairing';
 import type {
   NormalizedDirectPermissionRule,
   StaffIdProofEntry,
   StaffIdProofInput,
 } from '@/iam/domain/iam-events';
 import { sanitizeBrandPermissions } from '@/iam/domain/staff-role-aggregate';
+import {
+  extractAuditReasonRequiredPermissions,
+  extractConsentRequiredPermissions,
+  type RiskPolicyLookupEntry,
+} from '@/iam/domain/terminal-pairing';
 
 const BRAND_PERM_SET = new Set<string>(BRAND_PERMISSIONS);
 

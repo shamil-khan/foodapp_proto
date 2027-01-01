@@ -2,16 +2,15 @@ import {
   BrandBranchTable,
   BrandLayoutTable,
   BrandTable,
-  PaymentConfigTable,
   ProcessedEventTable,
   sqlInsert,
   type UnitOfWork,
 } from '@foodapp/db';
-import type { BrandProvisionedPayload, BrandRegisteredPayload } from '@/brand/domain/brand-events';
+import type { BrandOnboardedPayload, BrandRegisteredPayload } from '@/brand/domain/brand-events';
 import type { EventBus, EventHandler } from '@/core/application/event-bus';
 import { consumerScopedEventId, type DomainEvent } from '@/core/domain/domain-event';
 
-// Idempotent read-model EventHandler projecting BrandRegistered and emitting BrandProvisioned post-commit
+// Idempotent read-model EventHandler projecting BrandRegistered and emitting BrandOnboarded post-commit
 export class BrandRegisteredEventHandler implements EventHandler<BrandRegisteredPayload> {
   public static readonly CONSUMER_NAME = 'BrandRegisteredEventHandler';
   private readonly uow: UnitOfWork;
@@ -51,11 +50,30 @@ export class BrandRegisteredEventHandler implements EventHandler<BrandRegistered
             id: p.brandId,
             name: p.brandName,
             handle: p.brandHandle,
+            brandType: p.brandType,
+            legalEntityName: p.legalEntityName,
+            companyRegistrationNumber: p.companyRegistrationNumber,
             countryCode: p.countryCode,
             currencyCode: p.currencyCode,
             logoUrl: p.logoUrl,
             description: p.description,
+            enableCustomerDiscounts: p.enableCustomerDiscounts,
+            isVatRegistered: p.isVatRegistered,
+            vatNumber: p.vatNumber,
+            billingEmail: p.billingEmail,
+            referralPartnerCode: p.referralPartnerCode,
+            selectedGatewayCode: p.selectedGatewayCode,
+            payoutAccountId: p.payoutAccountId,
             isActiveOverride: true,
+            termsAcceptedVersion: p.termsAcceptedVersion,
+            termsAcceptedAt: new Date(p.termsAcceptedAt),
+            acceptedIp: p.acceptedIp,
+            acceptedUserAgent: p.acceptedUserAgent,
+            isPayoutHeld: false,
+            activeRiskHoldCount: 0,
+            recoveryPublicKey: p.recoveryPublicKey,
+            recoveryPrivateKeyEncrypted: p.recoveryPrivateKeyEncrypted,
+            recoveryKeyVersion: p.recoveryKeyVersion,
             createdBy: actorId,
             updatedBy: actorId,
           })
@@ -73,7 +91,7 @@ export class BrandRegisteredEventHandler implements EventHandler<BrandRegistered
             cityKey: p.cityKey,
             county: p.county,
             servesOnline: p.servesOnline,
-            kitchenType: p.kitchenType,
+            brandType: p.brandType,
             postcodeSector: p.postcodeSector,
             streetAddress: p.streetAddress,
             areaLocality: p.areaLocality,
@@ -104,47 +122,48 @@ export class BrandRegisteredEventHandler implements EventHandler<BrandRegistered
           .compile(),
       );
 
-      await tx.execute(
-        sqlInsert(PaymentConfigTable)
-          .values({
-            brandId: p.brandId,
-            routingPolicy: 'CENTRAL_ESCROW',
-            createdBy: actorId,
-            updatedBy: actorId,
-          })
-          .compile(),
-      );
-
       return true;
     });
 
-    // Publish BrandProvisioned strictly post-commit so IAM & Catalog observe durable Brand/Branch rows
+    // Publish BrandOnboarded strictly post-commit so IAM, Catalog & Billing observe durable Brand/Branch rows
     if (provisioned) {
       await this.eventBus.publish([
         {
           eventId: crypto.randomUUID(),
           aggregateId: p.brandId,
           aggregateType: 'BrandAggregate',
-          eventType: 'BrandProvisioned',
+          eventType: 'BrandOnboarded',
           version: 1,
           occurredAt: new Date(),
           payload: {
             brandId: p.brandId,
             brandName: p.brandName,
             brandHandle: p.brandHandle,
+            brandType: p.brandType,
             countryCode: p.countryCode,
             currencyCode: p.currencyCode,
+            enableCustomerDiscounts: p.enableCustomerDiscounts,
+            referralPartnerCode: p.referralPartnerCode,
+            selectedGatewayCode: p.selectedGatewayCode,
+            payoutAccountId: p.payoutAccountId,
+            planId: p.planId,
+            billingCycle: p.billingCycle,
+            addonModuleKeys: p.addonModuleKeys,
+            paymentMethodToken: p.paymentMethodToken,
+            agreementId: p.agreementId,
+            termsAcceptedVersion: p.termsAcceptedVersion,
+            acceptedIp: p.acceptedIp,
+            acceptedUserAgent: p.acceptedUserAgent,
             branchId: p.branchId,
             branchName: p.branchName,
             postcodeSector: p.postcodeSector,
-            kitchenType: p.kitchenType,
-            isMultiBranchEnterprise: p.isMultiBranchEnterprise,
+            streetAddress: p.streetAddress,
             ownerStaffId: p.ownerStaffId,
             ownerName: p.ownerName,
             ownerEmail: p.ownerEmail,
             ownerPhone: p.ownerPhone,
             ownerPasswordHash: p.ownerPasswordHash,
-          } satisfies BrandProvisionedPayload,
+          } satisfies BrandOnboardedPayload,
           metadata: event.metadata,
         },
       ]);

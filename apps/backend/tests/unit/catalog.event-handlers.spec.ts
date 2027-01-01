@@ -1,24 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { BranchCatalogOverrideReviewedEventHandler } from '@/catalog/application/events/branch-catalog-override-reviewed-event-handler';
+import { BranchCatalogOverrideUpsertedEventHandler } from '@/catalog/application/events/branch-catalog-override-upserted-event-handler';
 import { BranchCatalogSyncSaga } from '@/catalog/application/events/branch-catalog-sync-saga';
-import { BranchMenuOverrideReviewedEventHandler } from '@/catalog/application/events/branch-menu-override-reviewed-event-handler';
-import { BranchMenuOverrideUpsertedEventHandler } from '@/catalog/application/events/branch-menu-override-upserted-event-handler';
 import { BrandCompensationEventHandler } from '@/catalog/application/events/brand-compensation-event-handler';
 import { BrandOnboardingEventHandler } from '@/catalog/application/events/brand-onboarding-event-handler';
+import { CatalogItemDeletedEventHandler } from '@/catalog/application/events/catalog-item-deleted-event-handler';
+import { CatalogItemUpsertedEventHandler } from '@/catalog/application/events/catalog-item-upserted-event-handler';
 import { CategoryDeletedEventHandler } from '@/catalog/application/events/category-deleted-event-handler';
 import { CategoryUpsertedEventHandler } from '@/catalog/application/events/category-upserted-event-handler';
 import { ItemModifiersReplacedEventHandler } from '@/catalog/application/events/item-modifiers-replaced-event-handler';
-import { MenuItemDeletedEventHandler } from '@/catalog/application/events/menu-item-deleted-event-handler';
-import { MenuItemUpsertedEventHandler } from '@/catalog/application/events/menu-item-upserted-event-handler';
 import { PricingPolicyUpsertedEventHandler } from '@/catalog/application/events/pricing-policy-upserted-event-handler';
+import { CatalogItemAggregate } from '@/catalog/domain/catalog-item-aggregate';
 import { CategoryAggregate } from '@/catalog/domain/category-aggregate';
-import { MenuItemAggregate } from '@/catalog/domain/menu-item-aggregate';
 import { InMemoryEventBus } from '@/core/application/event-bus';
 import type { PgSagaRepository } from '@/core/infrastructure/pg-saga-repository';
 import { createFakeUnitOfWork } from '../helpers/fake-uow';
 import { SEED_IDS } from '../helpers/test-fixtures';
 
 describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Saga', () => {
-  it('replays CategoryUpserted and MenuItemUpserted deterministically on aggregates', () => {
+  it('replays CategoryUpserted and CatalogItemUpserted deterministically on aggregates', () => {
     const catRes = CategoryAggregate.create(
       'cat-replay-1',
       {
@@ -49,7 +49,7 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
     expect(rehydratedCat.snapshot.name).toBe('Artisan Pizzas');
     expect(rehydratedCat.snapshot.sortWeight).toBe(2);
 
-    const itemRes = MenuItemAggregate.create(
+    const itemRes = CatalogItemAggregate.create(
       'item-replay-1',
       {
         brandId: SEED_IDS.PIZZA_HUT_BRAND,
@@ -73,7 +73,7 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
       },
     );
     const itemEvents = itemRes.value.pullDomainEvents();
-    const rehydratedItem = MenuItemAggregate.empty('item-replay-1');
+    const rehydratedItem = CatalogItemAggregate.empty('item-replay-1');
     rehydratedItem.loadFromHistory(itemEvents);
     expect(rehydratedItem.snapshot.basePrice).toBe(15.25);
   });
@@ -144,16 +144,16 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
     await catDelete.execute(catDelEvent);
     expect(sqlWrites).toBe(2);
 
-    const itemUpsert = new MenuItemUpsertedEventHandler(uow);
+    const itemUpsert = new CatalogItemUpsertedEventHandler(uow);
     const itemEvent = {
       eventId: 'evt-item-1',
       aggregateId: 'item-1',
-      aggregateType: 'MenuItemAggregate',
-      eventType: 'MenuItemUpserted',
+      aggregateType: 'CatalogItemAggregate',
+      eventType: 'CatalogItemUpserted',
       version: 1,
       occurredAt: new Date(),
       payload: {
-        menuItemId: 'item-1',
+        catalogItemId: 'item-1',
         brandId: SEED_IDS.PIZZA_HUT_BRAND,
         categoryId: 'cat-1',
         branchId: null,
@@ -184,12 +184,12 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
     const modEvent = {
       eventId: 'evt-mod-1',
       aggregateId: 'item-1',
-      aggregateType: 'MenuItemAggregate',
+      aggregateType: 'CatalogItemAggregate',
       eventType: 'ItemModifiersReplaced',
       version: 2,
       occurredAt: new Date(),
       payload: {
-        menuItemId: 'item-1',
+        catalogItemId: 'item-1',
         brandId: SEED_IDS.PIZZA_HUT_BRAND,
         branchId: null,
         modifiers: [
@@ -207,16 +207,16 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
     await modHandler.execute(modEvent);
     expect(sqlWrites).toBe(4);
 
-    const itemDelete = new MenuItemDeletedEventHandler(uow);
+    const itemDelete = new CatalogItemDeletedEventHandler(uow);
     const itemDelEvent = {
       eventId: 'evt-item-del-1',
       aggregateId: 'item-1',
-      aggregateType: 'MenuItemAggregate',
-      eventType: 'MenuItemDeleted',
+      aggregateType: 'CatalogItemAggregate',
+      eventType: 'CatalogItemDeleted',
       version: 3,
       occurredAt: new Date(),
       payload: {
-        menuItemId: 'item-1',
+        catalogItemId: 'item-1',
         brandId: SEED_IDS.PIZZA_HUT_BRAND,
         branchId: null,
       },
@@ -257,16 +257,16 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
     await policyHandler.execute(policyEvent);
     expect(sqlWrites).toBe(6);
 
-    const overrideUpsert = new BranchMenuOverrideUpsertedEventHandler(uow);
+    const overrideUpsert = new BranchCatalogOverrideUpsertedEventHandler(uow);
     const overrideEvent = {
       eventId: 'evt-ov-1',
       aggregateId: 'item-1',
-      aggregateType: 'MenuItemAggregate',
-      eventType: 'BranchMenuOverrideUpserted',
+      aggregateType: 'CatalogItemAggregate',
+      eventType: 'BranchCatalogOverrideUpserted',
       version: 4,
       occurredAt: new Date(),
       payload: {
-        menuItemId: 'item-1',
+        catalogItemId: 'item-1',
         brandId: SEED_IDS.PIZZA_HUT_BRAND,
         branchId: SEED_IDS.CLIFTON_BRANCH,
         defaultIncluded: true,
@@ -285,16 +285,16 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
     await overrideUpsert.execute(overrideEvent);
     expect(sqlWrites).toBe(7);
 
-    const overrideReview = new BranchMenuOverrideReviewedEventHandler(uow);
+    const overrideReview = new BranchCatalogOverrideReviewedEventHandler(uow);
     const reviewEvent = {
       eventId: 'evt-ov-rev-1',
       aggregateId: 'item-1',
-      aggregateType: 'MenuItemAggregate',
-      eventType: 'BranchMenuOverrideReviewed',
+      aggregateType: 'CatalogItemAggregate',
+      eventType: 'BranchCatalogOverrideReviewed',
       version: 5,
       occurredAt: new Date(),
       payload: {
-        menuItemId: 'item-1',
+        catalogItemId: 'item-1',
         brandId: SEED_IDS.PIZZA_HUT_BRAND,
         branchId: SEED_IDS.CLIFTON_BRANCH,
         overrideRowId: 'ov-row-1',
@@ -311,17 +311,17 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
     expect(sqlWrites).toBe(8);
   });
 
-  it('initializes brand catalog on BrandProvisioned, purges on compensation, and fans out BrandMenuUpdated in BranchCatalogSyncSaga', async () => {
+  it('initializes brand catalog on BrandOnboarded, purges on compensation, and fans out BrandCatalogUpdated in BranchCatalogSyncSaga', async () => {
     const claimed = new Set<string>();
     const emitted: string[] = [];
     let sqlWrites = 0;
 
     const bus = new InMemoryEventBus();
-    bus.subscribe('BrandCatalogInitialized', async () => {
-      emitted.push('BrandCatalogInitialized');
+    bus.subscribe('CatalogBrandOnboardingCompleted', async () => {
+      emitted.push('CatalogBrandOnboardingCompleted');
     });
-    bus.subscribe('BranchMenuUpdated', async () => {
-      emitted.push('BranchMenuUpdated');
+    bus.subscribe('BranchCatalogUpdated', async () => {
+      emitted.push('BranchCatalogUpdated');
     });
     const uow = createFakeUnitOfWork({
       queryOne: async (compiled) => {
@@ -345,7 +345,7 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
       eventId: 'evt-cat-onboard-1',
       aggregateId: 'brand-1',
       aggregateType: 'BrandAggregate',
-      eventType: 'BrandProvisioned',
+      eventType: 'BrandOnboarded',
       version: 1,
       occurredAt: new Date(),
       payload: {
@@ -356,7 +356,8 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
         branchId: 'branch-1',
         branchName: 'Main Branch',
         postcodeSector: 'SW1A',
-        isMultiBranchEnterprise: false,
+        brandType: 'SINGLE_BRANCH' as const,
+        enableCustomerDiscounts: false,
         ownerStaffId: 'staff-1',
       },
       metadata: {
@@ -364,7 +365,7 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
       },
     });
     expect(sqlWrites).toBe(5);
-    expect(emitted).toContain('BrandCatalogInitialized');
+    expect(emitted).toContain('CatalogBrandOnboardingCompleted');
     const compensation = new BrandCompensationEventHandler(uow);
     await compensation.execute({
       eventId: 'evt-cat-comp-1',
@@ -408,7 +409,7 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
       eventId: 'evt-brand-fanout-1',
       aggregateId: 'brand-1',
       aggregateType: 'CategoryAggregate',
-      eventType: 'BrandMenuUpdated',
+      eventType: 'BrandCatalogUpdated',
       version: 1,
       occurredAt: new Date(),
       payload: {
@@ -419,6 +420,6 @@ describe('catalog.event-handlers — Idempotent Read-Model Projections & Sync Sa
         actorId: SEED_IDS.TOM_STAFF,
       },
     });
-    expect(emitted.filter((e) => e === 'BranchMenuUpdated')).toHaveLength(2);
+    expect(emitted.filter((e) => e === 'BranchCatalogUpdated')).toHaveLength(2);
   });
 });

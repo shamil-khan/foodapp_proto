@@ -30,10 +30,10 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
     const now = new Date('2026-11-24T12:00:00.000Z');
     const effective = evaluateEffectivePermissions({
       rolePermissions: [
-        'orders:read',
-        'orders:place',
-        'orders:settle',
-        'orders:refund',
+        'orders:order:read',
+        'orders:order:place',
+        'orders:order:settle',
+        'orders:refund:create',
       ],
       directRules: [
         {
@@ -43,13 +43,13 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
           expiresAt: '2026-11-24T18:00:00.000Z',
         },
         {
-          permission: 'orders:refund',
+          permission: 'orders:refund:create',
           effect: 'DENY',
           validFrom: null,
           expiresAt: null,
         },
         {
-          permission: 'orders:comp:waive',
+          permission: 'orders:comp:apply',
           effect: 'ALLOW',
           validFrom: '2026-11-24T10:00:00.000Z',
           expiresAt: '2026-11-24T11:30:00.000Z',
@@ -58,19 +58,19 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
       now,
     });
 
-    expect(effective).toContain('orders:read');
+    expect(effective).toContain('orders:order:read');
     expect(effective).toContain('orders:discount:apply');
-    expect(effective).not.toContain('orders:refund');
-    expect(effective).not.toContain('orders:comp:waive');
+    expect(effective).not.toContain('orders:refund:create');
+    expect(effective).not.toContain('orders:comp:apply');
   });
 
   it('isolates PLATFORM_STAFF from customer and unapproved tenant operations', () => {
     const policy = new AuthorizationPolicy(buildPlatformAdminContext());
 
-    expect(policy.hasPermission('platform:brands:manage')).toBe(true);
-    expect(policy.hasPermission('storefront:orders:place')).toBe(false);
-    expect(policy.hasPermission('orders:place')).toBe(false);
-    expect(policy.assertBranchAccess(SEED_IDS.CLIFTON_BRANCH, 'branch:status:manage').ok).toBe(
+    expect(policy.hasPermission('platform:brand:status-update')).toBe(true);
+    expect(policy.hasPermission('storefront:order:place')).toBe(false);
+    expect(policy.hasPermission('orders:order:place')).toBe(false);
+    expect(policy.assertBranchAccess(SEED_IDS.CLIFTON_BRANCH, 'brand:branch:update').ok).toBe(
       false,
     );
   });
@@ -96,9 +96,9 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
       name: 'Tom',
       email: 'tom@pizza-hut.com',
       permissions: [
-        'orders:read',
-        'platform:brands:manage',
-        'storefront:orders:place',
+        'orders:order:read',
+        'platform:brand:status-update',
+        'storefront:order:place',
         '*',
       ],
       assignedBranches: [
@@ -124,10 +124,10 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
     expect(claims?.brandId).toBe(SEED_IDS.PIZZA_HUT_BRAND);
     expect(claims?.assignedBranches).toHaveLength(1);
     expect(claims?.permissions).toEqual([
-      'orders:read',
+      'orders:order:read',
     ]);
-    expect(claims?.permissions).not.toContain('platform:brands:manage');
-    expect(claims?.permissions).not.toContain('storefront:orders:place');
+    expect(claims?.permissions).not.toContain('platform:brand:status-update');
+    expect(claims?.permissions).not.toContain('storefront:order:place');
   });
 
   it('rejects empty, expired, tampered, and APP_USER tokens in PosTokenService.verifyRawToken', async () => {
@@ -141,7 +141,7 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
       staffId: SEED_IDS.TOM_STAFF,
       brandId: SEED_IDS.PIZZA_HUT_BRAND,
       permissions: [
-        'orders:read',
+        'orders:order:read',
       ],
       exp: Math.floor(Date.now() / 1000) - 60,
     });
@@ -152,7 +152,7 @@ describe('iam.policy-evaluator — Role + Direct ALLOW/DENY Precedence & Actor I
         staffId: SEED_IDS.TOM_STAFF,
         brandId: SEED_IDS.PIZZA_HUT_BRAND,
         permissions: [
-          'orders:read',
+          'orders:order:read',
         ],
         exp: Math.floor(Date.now() / 1000) + 3600,
       },

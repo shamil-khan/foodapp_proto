@@ -2,6 +2,7 @@ import Decimal from 'decimal.js';
 import type { Context } from 'hono';
 import { describe, expect, it } from 'vitest';
 import type { AppEnv } from '@/container';
+import { runWithAmbientScope } from '@/core/di/core-tokens';
 import type { OrderChannel, OrderPaymentMode } from '@/orders/domain/order-events';
 import { OrderPosController } from '@/orders/services/order-pos-controller';
 
@@ -68,7 +69,7 @@ describe('OrderPosController.listOrders — Active Branch Resolution', () => {
         brandId: 'brand-uuid-111',
         branchId: 'branch-uuid-222',
         permissions: [
-          'orders:read',
+          'orders:order:read',
         ],
       },
     );
@@ -80,7 +81,22 @@ describe('OrderPosController.listOrders — Active Branch Resolution', () => {
       }),
     } as unknown as Context<AppEnv>;
 
-    await controller.listOrders(fakeCtx, {});
+    const fakeScope = {
+      get: (tok: string) =>
+        tok === 'request'
+          ? {
+              requestId: 'req-list-1',
+              actorId: 'staff-1',
+              actorSource: 'POS_STAFF',
+              brandId: 'brand-uuid-111',
+              branchId: 'branch-uuid-222',
+              permissions: [
+                'orders:order:read',
+              ],
+            }
+          : undefined,
+    };
+    await runWithAmbientScope(fakeScope as never, () => controller.listOrders(fakeCtx, {}));
     expect(askedQueryPayload?.branchId).toBe('branch-uuid-222');
   });
 });

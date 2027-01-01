@@ -6,16 +6,16 @@ import {
   BRAND_PERMISSIONS,
   type BrandPermission,
 } from '@/core/domain/shared-types';
-import {
-  extractAuditReasonRequiredPermissions,
-  extractConsentRequiredPermissions,
-  type RiskPolicyLookupEntry,
-} from '@/iam/domain/device-pairing';
 import type {
   StaffRoleCreatedPayload,
   StaffRoleDeletedPayload,
   StaffRoleUpdatedPayload,
 } from '@/iam/domain/iam-events';
+import {
+  extractAuditReasonRequiredPermissions,
+  extractConsentRequiredPermissions,
+  type RiskPolicyLookupEntry,
+} from '@/iam/domain/terminal-pairing';
 
 const VALID_BRAND_PERMS = new Set<string>(BRAND_PERMISSIONS);
 

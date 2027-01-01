@@ -24,7 +24,7 @@ import type { OrderVisitor } from '@/orders/domain/order-visitor';
 
 export interface HydratedCartLineInput {
   readonly lineId: string;
-  readonly menuItemId: string;
+  readonly catalogItemId: string;
   readonly itemName: string;
   readonly quantity: number;
   readonly unitPrice: Decimal;
@@ -43,7 +43,6 @@ export interface OrderAggregateState {
   brandId: string;
   currencyCode: string;
   customerId?: string;
-  diningTableId?: string;
   orderSource: OrderChannel;
   status: OrderStatus;
   stateMachineCode: OrderStateMachineCode;
@@ -177,7 +176,7 @@ export function computeAuthoritativeLineSnapshots(params: {
 
     return {
       lineId: entry.raw.lineId,
-      menuItemId: entry.raw.menuItemId,
+      catalogItemId: entry.raw.catalogItemId,
       itemName: entry.raw.itemName,
       quantity: entry.raw.quantity,
       unitPrice: formatMoney(entry.raw.unitPrice),
@@ -243,7 +242,6 @@ export class OrderAggregate
       readonly brandId: string;
       readonly currencyCode: string;
       readonly customerId?: string;
-      readonly diningTableId?: string;
       readonly orderSource: OrderChannel;
       readonly stateMachineCode: OrderStateMachineCode;
       readonly paymentMethod: OrderPaymentMode;
@@ -292,7 +290,6 @@ export class OrderAggregate
         brandId: params.brandId,
         currencyCode: params.currencyCode,
         customerId: params.customerId,
-        diningTableId: params.diningTableId,
         orderSource: params.orderSource,
         initialStatus,
         stateMachineCode: params.stateMachineCode,
@@ -338,7 +335,6 @@ export class OrderAggregate
       {
         orderId: this.id,
         branchId: this.state.branchId,
-        diningTableId: this.state.diningTableId,
         ticketsByStation: grouped,
       },
       metadata,
@@ -558,7 +554,6 @@ export class OrderAggregate
         this.state.brandId = p.brandId;
         this.state.currencyCode = p.currencyCode;
         this.state.customerId = p.customerId;
-        this.state.diningTableId = p.diningTableId;
         this.state.orderSource = p.orderSource;
         this.state.status = p.initialStatus;
         this.state.stateMachineCode = p.stateMachineCode;
@@ -621,7 +616,6 @@ export class OrderAggregate
     return visitor.visitOrder({
       id: this.id,
       branchId: this.state.branchId,
-      diningTableId: this.state.diningTableId,
       items: this.state.items,
       subtotal: this.state.subtotal,
       vatTotal: this.state.vatTotal,

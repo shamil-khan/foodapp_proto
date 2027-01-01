@@ -1,13 +1,20 @@
+import { CUSTOMER_PERMISSIONS } from '@foodapp/db';
 import { describe, expect, it } from 'vitest';
 import { AuthorizationPolicy } from '@/core/application/authorization';
 import { DeleteCustomerAddressCommandHandler } from '@/iam/application/customer/delete-customer-address-command-handler';
 import { SaveCustomerSearchCommandHandler } from '@/iam/application/customer/save-customer-search-command-handler';
 import { ToggleCustomerFavoriteCommandHandler } from '@/iam/application/customer/toggle-customer-favorite-command-handler';
-import { RequestDevicePairingCommandHandler } from '@/iam/application/devices/request-device-pairing-command-handler';
-import { RevokePosDeviceCommandHandler } from '@/iam/application/devices/revoke-pos-device-command-handler';
-import { UnpairPosDeviceCommandHandler } from '@/iam/application/devices/unpair-pos-device-command-handler';
-import { VerifyDevicePairingOtpCommandHandler } from '@/iam/application/devices/verify-device-pairing-otp-command-handler';
 import { SetStaffPinCommandHandler } from '@/iam/application/staff-roles/set-staff-pin-command-handler';
+import { RequestTerminalPairingCommandHandler } from '@/iam/application/terminals/request-terminal-pairing-command-handler';
+import { RevokePosTerminalCommandHandler } from '@/iam/application/terminals/revoke-pos-terminal-command-handler';
+import { UnpairPosTerminalCommandHandler } from '@/iam/application/terminals/unpair-pos-terminal-command-handler';
+import { VerifyTerminalPairingOtpCommandHandler } from '@/iam/application/terminals/verify-terminal-pairing-otp-command-handler';
+import { CustomerPreferencesAggregate } from '@/iam/domain/customer-preferences-aggregate';
+import {
+  assertBrandOwnerRolePolicy,
+  assertStaffPermissionRiskPolicy,
+} from '@/iam/domain/staff-access-policy';
+import { StaffMemberAggregate } from '@/iam/domain/staff-member-aggregate';
 import {
   extractAuditReasonRequiredPermissions,
   extractConsentRequiredPermissions,
@@ -21,12 +28,7 @@ import {
   validateFourDigitStationNumber,
   validateNumericPin,
   validateStaffCode,
-} from '@/iam/domain/device-pairing';
-import {
-  assertBrandOwnerRolePolicy,
-  assertStaffPermissionRiskPolicy,
-} from '@/iam/domain/staff-access-policy';
-import { StaffMemberAggregate } from '@/iam/domain/staff-member-aggregate';
+} from '@/iam/domain/terminal-pairing';
 import { iamCrypto } from '@/iam/infrastructure/iam-crypto-adapter';
 import { createFakeRedis } from '../fakes/fake-redis';
 import { buildPosStaffContext, SEED_IDS } from '../helpers/test-fixtures';
@@ -110,24 +112,24 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
   });
 
   it('evaluates 4-tier permission risk policies for consent and audit reason enforcement', () => {
-    expect(resolvePermissionRiskPolicy('orders:read').code).toBe('STANDARD');
+    expect(resolvePermissionRiskPolicy('orders:order:read').code).toBe('STANDARD');
     expect(resolvePermissionRiskPolicy('orders:discount:apply').code).toBe('OPERATIONAL');
-    expect(resolvePermissionRiskPolicy('orders:refund').code).toBe('FINANCIAL');
-    expect(resolvePermissionRiskPolicy('staff:manage').code).toBe('ADMINISTRATIVE');
+    expect(resolvePermissionRiskPolicy('orders:refund:create').code).toBe('FINANCIAL');
+    expect(resolvePermissionRiskPolicy('staff:member:update').code).toBe('ADMINISTRATIVE');
 
     const granted = [
-      'orders:read' as const,
+      'orders:order:read' as const,
       'orders:discount:apply' as const,
-      'orders:refund' as const,
-      'staff:manage' as const,
+      'orders:refund:create' as const,
+      'staff:member:update' as const,
     ];
     expect(extractConsentRequiredPermissions(granted)).toEqual([
-      'orders:refund',
-      'staff:manage',
+      'orders:refund:create',
+      'staff:member:update',
     ]);
     expect(extractAuditReasonRequiredPermissions(granted)).toEqual([
-      'orders:refund',
-      'staff:manage',
+      'orders:refund:create',
+      'staff:member:update',
     ]);
   });
 
@@ -179,7 +181,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
     };
     const store = {
       getEffectivePermissionsForStaffBranch: async () => [
-        'pos:devices:pair',
+        'pos:terminal:pair',
       ],
     };
     const otpSender = {
@@ -189,7 +191,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
       }),
     };
 
-    const reqHandler = new RequestDevicePairingCommandHandler(
+    const reqHandler = new RequestTerminalPairingCommandHandler(
       directory as never,
       store as never,
       otpSender,
@@ -259,7 +261,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
     expect(okReq.ok).toBe(true);
     if (!okReq.ok) return;
 
-    const verifyHandler = new VerifyDevicePairingOtpCommandHandler(
+    const verifyHandler = new VerifyTerminalPairingOtpCommandHandler(
       {
         commit: async () => {},
       },
@@ -278,7 +280,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
     const cashierSelf = buildPosStaffContext({
       actorId: SEED_IDS.MAX_STAFF,
       permissions: [
-        'orders:read',
+        'orders:order:read',
       ],
     });
     const staffAgg = StaffMemberAggregate.empty(SEED_IDS.MAX_STAFF);
@@ -314,7 +316,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
     expect(
       assertStaffPermissionRiskPolicy({
         allowDirectPermissions: [
-          'orders:refund',
+          'orders:refund:create',
         ],
         consentAcknowledged: false,
       }).ok,
@@ -322,7 +324,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
     expect(
       assertStaffPermissionRiskPolicy({
         allowDirectPermissions: [
-          'orders:refund',
+          'orders:refund:create',
         ],
         consentAcknowledged: true,
         auditReason: 'no',
@@ -339,10 +341,11 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
     // 3. Revoke & Unpair device not-found / missing-token branches
     const ownerReq = buildPosStaffContext({
       permissions: [
-        'pos:devices:pair',
+        'pos:terminal:pair',
+        'pos:terminal:unpair',
       ],
     });
-    const revokeHandler = new RevokePosDeviceCommandHandler(
+    const revokeHandler = new RevokePosTerminalCommandHandler(
       {
         rehydrate: async () => null,
       },
@@ -350,7 +353,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
         commit: async () => {},
       },
       {
-        loadDeviceBaseline: async () => undefined,
+        loadTerminalBaseline: async () => undefined,
       } as never,
       new AuthorizationPolicy(ownerReq),
       ownerReq,
@@ -363,7 +366,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
       ).ok,
     ).toBe(false);
 
-    const unpairHandler = new UnpairPosDeviceCommandHandler(
+    const unpairHandler = new UnpairPosTerminalCommandHandler(
       {
         rehydrate: async () => null,
       },
@@ -372,7 +375,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
       },
       {
         findDeviceIdByRawToken: async () => null,
-        loadDeviceBaseline: async () => undefined,
+        loadTerminalBaseline: async () => undefined,
       } as never,
       new AuthorizationPolicy(ownerReq),
       ownerReq,
@@ -397,9 +400,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
       requestId: 'req-cust-cov',
       actorId: SEED_IDS.CUSTOMER_ALICE,
       actorSource: 'CUSTOMER' as const,
-      permissions: [
-        'storefront:orders:place' as const,
-      ],
+      permissions: CUSTOMER_PERMISSIONS,
     };
     const delAddr = new DeleteCustomerAddressCommandHandler(
       {
@@ -424,7 +425,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
 
     const saveSearch = new SaveCustomerSearchCommandHandler(
       {
-        rehydrate: async () => null,
+        rehydrate: async () => CustomerPreferencesAggregate.empty(SEED_IDS.CUSTOMER_ALICE) as never,
       },
       {
         commit: async () => {},
@@ -443,7 +444,7 @@ describe('iam.device-pairing-pin — Subdomain Tenant Extraction, OTP/PIN Crypto
 
     const toggleFav = new ToggleCustomerFavoriteCommandHandler(
       {
-        rehydrate: async () => null,
+        rehydrate: async () => CustomerPreferencesAggregate.empty(SEED_IDS.CUSTOMER_ALICE) as never,
       },
       {
         commit: async () => {},

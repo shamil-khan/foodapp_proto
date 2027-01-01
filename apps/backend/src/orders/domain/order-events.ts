@@ -34,7 +34,7 @@ export interface OrderItemModifierSnapshot {
 
 export interface OrderLineSnapshot {
   readonly lineId: string;
-  readonly menuItemId: string;
+  readonly catalogItemId: string;
   readonly itemName: string;
   readonly quantity: number;
   readonly unitPrice: string;
@@ -51,7 +51,6 @@ export interface OrderPlacedPayload {
   readonly brandId: string;
   readonly currencyCode: string;
   readonly customerId?: string;
-  readonly diningTableId?: string;
   readonly orderSource: OrderChannel;
   readonly initialStatus: OrderStatus;
   readonly stateMachineCode: OrderStateMachineCode;
@@ -118,7 +117,6 @@ export interface OrderCancelledOrRejectedPayload {
 export interface KitchenTicketRequestedPayload {
   readonly orderId: string;
   readonly branchId: string;
-  readonly diningTableId?: string;
   readonly ticketsByStation: Record<KdsRoutingTarget, readonly OrderLineSnapshot[]>;
 }
 

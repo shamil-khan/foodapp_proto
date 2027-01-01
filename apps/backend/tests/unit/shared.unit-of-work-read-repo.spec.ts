@@ -141,7 +141,7 @@ describe('shared.unit-of-work-read-repo — UnitOfWork, ReadRepository & Post-Co
 
     const staffCtx = buildPosStaffContext({
       permissions: [
-        'orders:place',
+        'orders:order:place',
       ],
     });
     const committer = new PgDomainEventCommitter(uow, eventStore, eventBus);

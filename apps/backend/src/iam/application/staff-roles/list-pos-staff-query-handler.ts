@@ -144,7 +144,7 @@ export class ListPosStaffQueryHandler
   }
 
   async execute(query: ListPosStaffQuery): Promise<BrandStaffItemDto[]> {
-    const access = this.authz.assertBrandAccess(query.brandId, 'staff:manage');
+    const access = this.authz.assertBrandAccess(query.brandId, 'staff:member:read');
     if (!access.ok) {
       throw new DomainError(access.error.code, access.error.message, 403);
     }

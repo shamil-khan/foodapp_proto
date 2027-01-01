@@ -49,7 +49,7 @@ export class CreateStaffRoleCommandHandler
   }
 
   async execute(cmd: CreateStaffRoleCommand): Promise<Result<CreateStaffRoleResult>> {
-    const access = this.authz.assertBrandAccess(cmd.brandId, 'staff:roles:manage');
+    const access = this.authz.assertBrandAccess(cmd.brandId, 'staff:role:create');
     if (!access.ok) return access;
 
     const cleanName = cmd.name.trim().toUpperCase();

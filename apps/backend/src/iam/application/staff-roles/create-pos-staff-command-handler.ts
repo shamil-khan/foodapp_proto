@@ -6,10 +6,13 @@ import { DomainError, err, ok, type Result } from '@/core/domain/result';
 import type { BrandDirectory } from '@/iam/application/contracts/brand-directory';
 import type { BrandEntitlements } from '@/iam/application/contracts/brand-entitlements';
 import type { CredentialCrypto } from '@/iam/application/contracts/credential-crypto';
-import { validateNumericPin, validateStaffCode } from '@/iam/domain/device-pairing';
 import type { StaffIdProofInput } from '@/iam/domain/iam-events';
-import { assertPermissionsEntitled } from '@/iam/domain/staff-access-policy';
+import {
+  assertBrandOwnerRolePolicy,
+  assertPermissionsEntitled,
+} from '@/iam/domain/staff-access-policy';
 import { StaffMemberAggregate } from '@/iam/domain/staff-member-aggregate';
+import { validateNumericPin, validateStaffCode } from '@/iam/domain/terminal-pairing';
 
 export interface CreatePosStaffCommand extends Command<CreatePosStaffResult> {
   readonly brandId: string;
@@ -87,7 +90,7 @@ export class CreatePosStaffCommandHandler
   }
 
   async execute(cmd: CreatePosStaffCommand): Promise<Result<CreatePosStaffResult>> {
-    const access = this.authz.assertBrandAccess(cmd.brandId, 'staff:manage');
+    const access = this.authz.assertBrandAccess(cmd.brandId, 'staff:member:create');
     if (!access.ok) return access;
 
     const cleanUsername = cmd.username.trim().toLowerCase();
@@ -116,6 +119,12 @@ export class CreatePosStaffCommandHandler
     if (!target.roleExists) {
       return err(new DomainError('ROLE_NOT_FOUND', 'Staff role not found in this brand.', 404));
     }
+
+    const ownerPolicyRes = assertBrandOwnerRolePolicy({
+      targetRoleName: target.roleName,
+      actorHasBrandOwnership: this.authz.hasPermission('brand:ownership:hold'),
+    });
+    if (!ownerPolicyRes.ok) return ownerPolicyRes;
 
     // TODO(subscription-adr): Enforces active plan eligibility once real entitlements replace DefaultAllowAllEntitlementAdapter.
     const entitlementSnapshot = await this.entitlements.getBrandEntitlements(cmd.brandId);
@@ -153,7 +162,7 @@ export class CreatePosStaffCommandHandler
         branchId: cmd.branchId,
         roleId: cmd.roleId,
         targetRoleName: target.roleName,
-        actorHasBrandOwnership: this.authz.hasPermission('brand:ownership'),
+        actorHasBrandOwnership: this.authz.hasPermission('brand:ownership:hold'),
         primaryAddress: cmd.primaryAddress,
         secondaryAddress: cmd.secondaryAddress,
         avatarUrl: cmd.avatarUrl,

@@ -91,7 +91,7 @@ export class UpdatePosStaffProfileCommandHandler
     const isSelf = this.request.actorSource === 'POS_STAFF' && this.request.actorId === staff.id;
 
     if (!isSelf) {
-      const access = this.authz.assertBrandAccess(brandId, 'staff:manage');
+      const access = this.authz.assertBrandAccess(brandId, 'staff:member:update');
       if (!access.ok) return access;
     } else if (this.request.brandId !== brandId) {
       return err(

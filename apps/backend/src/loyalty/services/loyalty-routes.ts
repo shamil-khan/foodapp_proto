@@ -20,9 +20,9 @@ loyaltyRoutes.openapi(getMyLoyaltyWalletRoute, (c) =>
 loyaltyRoutes.patch(
   '/governance',
   guard(
-    AuthPolicy.tenantOrElevatedPermission(
-      'platform:support:loyalty-governance',
-      'pricing:policy:manage',
+    AuthPolicy.brandOrElevatedPermission(
+      'platform:support:loyalty-policy',
+      'catalog:policy:update',
     ),
   ),
 );

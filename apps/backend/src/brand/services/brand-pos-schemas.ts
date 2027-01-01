@@ -1,6 +1,6 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import {
-  KitchenTypeSchema,
+  BrandTypeSchema,
   OperationalStatusSchema,
 } from '@/brand/services/brand-storefront-schemas';
 import {
@@ -19,7 +19,7 @@ export const BranchIdParamSchema = z.object({
   }),
 });
 
-export const MenuSelectionModeSchema = z.enum([
+export const CatalogSelectionModeSchema = z.enum([
   'OPT_OUT_DEFAULT',
   'OPT_IN_ONLY',
 ]);
@@ -35,7 +35,7 @@ export const BrandBranchSummarySchema = z
     county: z.string().nullable(),
     servesOnline: z.boolean(),
     postcodeSector: z.string(),
-    kitchenType: KitchenTypeSchema,
+    brandType: BrandTypeSchema,
     streetAddress: z.string(),
     operationalStatus: OperationalStatusSchema,
     statusLockedUntil: z.string().nullable(),
@@ -46,7 +46,7 @@ export const BrandBranchSummarySchema = z
       'ORDER_ACCEPTANCE',
       'WHITELIST',
     ]),
-    menuSelectionMode: MenuSelectionModeSchema,
+    catalogSelectionMode: CatalogSelectionModeSchema,
   })
   .openapi('BrandBranchSummary');
 
@@ -73,7 +73,6 @@ export const CreateBranchBodySchema = z
     city: z.string().min(2).max(80),
     county: z.string().min(2).max(80).optional(),
     servesOnline: z.boolean().optional(),
-    kitchenType: KitchenTypeSchema.default('BRAND_BRANCH'),
     postcodeSector: z.string().min(2).max(20),
     streetAddress: z.string().min(4).max(255),
     areaLocality: z.string().optional(),
@@ -85,7 +84,7 @@ export const CreateBranchBodySchema = z
     supportsDineIn: z.boolean().optional(),
     supportsTakeaway: z.boolean().optional(),
     supportsPlatformDelivery: z.boolean().optional(),
-    menuSelectionMode: MenuSelectionModeSchema.optional(),
+    catalogSelectionMode: CatalogSelectionModeSchema.optional(),
   })
   .openapi('CreateBranchBody');
 
@@ -116,7 +115,7 @@ export const UpdateBranchSettingsBodySchema = z.object({
     })
     .nullable()
     .optional(),
-  menuSelectionMode: MenuSelectionModeSchema.optional(),
+  catalogSelectionMode: CatalogSelectionModeSchema.optional(),
   scheduleConfig: z.record(z.string(), z.unknown()).optional(),
   contactPersonName: z.string().optional(),
   contactPersonPhone: z.string().optional(),
@@ -341,6 +340,105 @@ export const updateBranchSettingsRoute = createRoute({
   },
 });
 
+export const RelocateBranchBodySchema = z.object({
+  city: z.string().min(2).max(80),
+  county: z.string().min(2).max(80).nullable().optional(),
+  postcodeSector: z.string().min(2).max(20),
+  streetAddress: z.string().min(4).max(255),
+  areaLocality: z.string().nullable().optional(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+  auditReason: z.string().min(3).max(240),
+});
+
+export const DeactivateBranchBodySchema = z.object({
+  auditReason: z.string().min(3).max(240),
+});
+
+export const relocateBranchRoute = createRoute({
+  method: 'patch',
+  path: '/branches/{branchId}/relocate',
+  tags: [
+    'POS Brands & Branches',
+  ],
+  summary: 'Relocate branch physical address, postcode sector, city, and coordinates',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    params: BranchIdParamSchema,
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: RelocateBranchBodySchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Branch relocated',
+      content: {
+        'application/json': {
+          schema: z.object({
+            branchId: z.string(),
+          }),
+        },
+      },
+    },
+    400: PosBranchBadRequest,
+    401: PosBranchUnauthorized,
+    403: PosBranchForbidden,
+    404: PosBranchNotFound,
+    409: PosBranchConflict,
+  },
+});
+
+export const deactivateBranchRoute = createRoute({
+  method: 'post',
+  path: '/branches/{branchId}/deactivate',
+  tags: [
+    'POS Brands & Branches',
+  ],
+  summary: 'Permanently deactivate a branch when no unsettled active orders remain',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    params: BranchIdParamSchema,
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: DeactivateBranchBodySchema,
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Branch deactivated',
+      content: {
+        'application/json': {
+          schema: z.object({
+            branchId: z.string(),
+          }),
+        },
+      },
+    },
+    400: PosBranchBadRequest,
+    401: PosBranchUnauthorized,
+    403: PosBranchForbidden,
+    404: PosBranchNotFound,
+    409: PosBranchConflict,
+  },
+});
+
 export const reviewWhitelistRoute = createRoute({
   method: 'post',
   path: '/branches/{branchId}/whitelist',
@@ -370,6 +468,127 @@ export const reviewWhitelistRoute = createRoute({
       content: {
         'application/json': {
           schema: SuccessFlagResponseSchema,
+        },
+      },
+    },
+    400: PosBranchBadRequest,
+    401: PosBranchUnauthorized,
+    403: PosBranchForbidden,
+    404: PosBranchNotFound,
+    409: PosBranchConflict,
+  },
+});
+
+export const BrandRecoveryKeyResponseSchema = z
+  .object({
+    brandId: z.string(),
+    recoveryPublicKey: z.string(),
+    recoveryKeyVersion: z.number(),
+  })
+  .openapi('BrandRecoveryKeyResponse');
+
+export const getBrandRecoveryKeyRoute = createRoute({
+  method: 'get',
+  path: '/recovery-key',
+  tags: [
+    'POS Brands & Branches',
+  ],
+  summary: 'Fetch brand public recovery key for encrypting offline POS orders',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  responses: {
+    200: {
+      description: 'Brand recovery public key',
+      content: {
+        'application/json': {
+          schema: BrandRecoveryKeyResponseSchema,
+        },
+      },
+    },
+    400: PosBranchBadRequest,
+    401: PosBranchUnauthorized,
+    403: PosBranchForbidden,
+    404: PosBranchNotFound,
+    409: PosBranchConflict,
+  },
+});
+
+export const rotateBrandRecoveryKeyRoute = createRoute({
+  method: 'post',
+  path: '/recovery-key/rotate',
+  tags: [
+    'POS Brands & Branches',
+  ],
+  summary: 'Rotate per-brand offline recovery RSA keypair',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: z.object({
+            auditReason: z.string().min(3).max(255),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Rotated brand recovery keypair',
+      content: {
+        'application/json': {
+          schema: BrandRecoveryKeyResponseSchema,
+        },
+      },
+    },
+    400: PosBranchBadRequest,
+    401: PosBranchUnauthorized,
+    403: PosBranchForbidden,
+    404: PosBranchNotFound,
+    409: PosBranchConflict,
+  },
+});
+
+export const updateBrandSettingsRoute = createRoute({
+  method: 'patch',
+  path: '/settings',
+  tags: [
+    'POS Brands & Branches',
+  ],
+  summary: 'Update brand-level settings such as customer floor discount opt-in',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    body: {
+      required: true,
+      content: {
+        'application/json': {
+          schema: z.object({
+            enableCustomerDiscounts: z.boolean(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Brand settings updated',
+      content: {
+        'application/json': {
+          schema: z.object({
+            success: z.literal(true),
+          }),
         },
       },
     },

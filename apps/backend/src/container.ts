@@ -23,7 +23,9 @@ import {
   CORE_TOKENS,
   type CoreWithBusDeps,
   type DisposableScope,
+  getAmbientScope,
   setChildScopeFactory,
+  setFallbackAmbientScope,
 } from '@/core/di/core-tokens';
 import { iamModule } from '@/iam/di/iam-module';
 import { AppLogger } from '@/logger';
@@ -122,38 +124,18 @@ type AllContextResolved = InferContextResolved<AllContextProvides>;
 
 export type RootContainerDeps = CoreWithBusDeps & AllContextProvides;
 
-// Registers request-scoped CommandBus and QueryBus factories onto coreContainer
+const sharedCommandBus: CommandBus = new InMemoryCommandBus();
+
+const sharedQueryBus: QueryBus = new InMemoryQueryBus();
+
+// Registers singleton CommandBus and QueryBus instances onto coreContainer
 function createBusContainer(): Container<CoreWithBusDeps> {
   return coreContainer
-    .registerFactory(
+    .registerValue<typeof CORE_TOKENS.COMMAND_BUS, CommandBus>(
       CORE_TOKENS.COMMAND_BUS,
-      (c): CommandBus => {
-        const bus = new InMemoryCommandBus(c.get(CORE_TOKENS.LOG), c.get(CORE_TOKENS.AUTHZ));
-        for (const ctx of BOUNDED_CONTEXTS) {
-          ctx.commands(c as unknown as ContextResolver<AllContextResolved>, bus);
-        }
-        return bus;
-      },
-      [
-        CORE_TOKENS.LOG,
-        CORE_TOKENS.AUTHZ,
-      ],
-      'scoped',
+      sharedCommandBus,
     )
-    .registerFactory(
-      CORE_TOKENS.QUERY_BUS,
-      (c): QueryBus => {
-        const bus = new InMemoryQueryBus(c.get(CORE_TOKENS.AUTHZ));
-        for (const ctx of BOUNDED_CONTEXTS) {
-          ctx.queries(c as unknown as ContextResolver<AllContextResolved>, bus);
-        }
-        return bus;
-      },
-      [
-        CORE_TOKENS.AUTHZ,
-      ],
-      'scoped',
-    );
+    .registerValue<typeof CORE_TOKENS.QUERY_BUS, QueryBus>(CORE_TOKENS.QUERY_BUS, sharedQueryBus);
 }
 
 // Registers identity, support, and brand modules with duplicate-token detection
@@ -221,6 +203,27 @@ const bootScope: RequestScope = rootContainer.createScope({
   },
   log: new AppLogger('bootstrap'),
 });
+
+setFallbackAmbientScope(bootScope as unknown as DisposableScope);
+
+// Resolves scoped CommandHandlers and QueryHandlers lazily from the active AsyncLocalStorage request scope
+const lazyAmbientResolver = {
+  get(token: string) {
+    return {
+      execute(payload: unknown) {
+        const handler = getAmbientScope().get<{
+          execute(input: unknown): unknown;
+        }>(token);
+        return handler.execute(payload);
+      },
+    };
+  },
+} as unknown as ContextResolver<AllContextResolved>;
+
+for (const ctx of BOUNDED_CONTEXTS) {
+  ctx.commands(lazyAmbientResolver, sharedCommandBus);
+  ctx.queries(lazyAmbientResolver, sharedQueryBus);
+}
 
 registerDomainEventSubscribers(bootScope, sharedEventBus);
 

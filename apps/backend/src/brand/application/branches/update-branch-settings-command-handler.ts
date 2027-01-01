@@ -1,7 +1,6 @@
-import type { HomePickupPrivacyMode, MenuSelectionMode } from '@foodapp/db';
+import type { CatalogSelectionMode, HomePickupPrivacyMode } from '@foodapp/db';
 import { BranchAggregate } from '@/brand/domain/branch-aggregate';
 import type { DropPointConfig } from '@/brand/domain/location-privacy';
-import type { BrandLookupAdapter } from '@/brand/infrastructure/brand-lookup-adapter';
 import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
@@ -17,7 +16,7 @@ export interface UpdateBranchSettingsCommand extends Command {
   readonly supportsPlatformDelivery?: boolean;
   readonly homePickupPrivacyMode?: HomePickupPrivacyMode;
   readonly dropPointConfig?: DropPointConfig | null;
-  readonly menuSelectionMode?: MenuSelectionMode;
+  readonly catalogSelectionMode?: CatalogSelectionMode;
   readonly scheduleConfig?: Record<string, unknown>;
   readonly contactPersonName?: string;
   readonly contactPersonPhone?: string;
@@ -30,34 +29,27 @@ export class UpdateBranchSettingsCommandHandler
 {
   private readonly rehydrator: AggregateRehydrator;
   private readonly committer: DomainEventCommitter;
-  private readonly lookup: BrandLookupAdapter;
   private readonly authz: AuthorizationPolicy;
   private readonly request: RequestContext;
 
   constructor(
     rehydrator: AggregateRehydrator,
     committer: DomainEventCommitter,
-    lookup: BrandLookupAdapter,
     authz: AuthorizationPolicy,
     request: RequestContext,
   ) {
     this.rehydrator = rehydrator;
     this.committer = committer;
-    this.lookup = lookup;
     this.authz = authz;
     this.request = request;
   }
 
   async execute(cmd: UpdateBranchSettingsCommand): Promise<Result<void>> {
-    const access = this.authz.assertBranchAccess(cmd.branchId, 'branch:settings:manage');
+    const access = this.authz.assertBranchAccess(cmd.branchId, 'brand:branch:update');
     if (!access.ok) return access;
 
-    const baseline = await this.lookup.loadBranchBaseline(cmd.branchId);
-    const aggregate = await this.rehydrator.rehydrate(
-      cmd.branchId,
-      BranchAggregate.empty,
-      baseline,
-    );
+    // Pure event-sourced rehydration from PgEventStore
+    const aggregate = await this.rehydrator.rehydrate(cmd.branchId, BranchAggregate.empty);
     if (!aggregate) {
       return err(new DomainError('BRANCH_NOT_FOUND', 'Branch not found.', 404));
     }
@@ -71,7 +63,7 @@ export class UpdateBranchSettingsCommandHandler
         supportsPlatformDelivery: cmd.supportsPlatformDelivery,
         homePickupPrivacyMode: cmd.homePickupPrivacyMode,
         dropPointConfig: cmd.dropPointConfig,
-        menuSelectionMode: cmd.menuSelectionMode,
+        catalogSelectionMode: cmd.catalogSelectionMode,
         scheduleConfig: cmd.scheduleConfig,
         contactPersonName: cmd.contactPersonName,
         contactPersonPhone: cmd.contactPersonPhone,

@@ -1,5 +1,6 @@
 import { createApp } from '@/app';
 import { type RequestContext, rootContainer } from '@/container';
+import { runWithAmbientScope } from '@/core/di/core-tokens';
 import { AppLogger } from '@/logger';
 import { ApiTestClient } from './api-client';
 
@@ -15,7 +16,7 @@ export async function withScopedServices<T>(
     log: new AppLogger(request.requestId),
   });
   try {
-    return await work(scope);
+    return await runWithAmbientScope(scope, () => work(scope));
   } finally {
     await scope.dispose();
   }

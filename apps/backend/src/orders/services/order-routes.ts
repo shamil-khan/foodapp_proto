@@ -42,14 +42,17 @@ export function createStorefrontOrderRoutes(idempotencyStore: IdempotencyStorePo
     }),
   );
 
-  routes.get('/:id', guard(AuthPolicy.anyPermission('storefront:orders:read', 'orders:read')));
+  routes.get(
+    '/:id',
+    guard(AuthPolicy.anyPermission('storefront:orders:read', 'orders:order:read')),
+  );
   routes.use(
     '/:id/stream',
-    guard(AuthPolicy.anyPermission('storefront:orders:read', 'orders:read')),
+    guard(AuthPolicy.anyPermission('storefront:orders:read', 'orders:order:read')),
   );
   routes.patch(
     '/:id/status',
-    guard(AuthPolicy.anyPermission('storefront:orders:place', 'orders:place')),
+    guard(AuthPolicy.anyPermission('storefront:orders:place', 'orders:order:place')),
   );
 
   routes.openapi(getCartRoute, (c) =>
@@ -98,10 +101,10 @@ export function createPosOrderRoutes(idempotencyStore: IdempotencyStorePort) {
     defaultHook: openApiValidationHook,
   });
 
-  routes.on('GET', '/', guard(AuthPolicy.permission('orders:read')));
-  routes.on('POST', '/', guard(AuthPolicy.permission('orders:place')));
-  routes.post('/:id/settle', guard(AuthPolicy.permission('orders:settle')));
-  routes.post('/sync', guard(AuthPolicy.permission('orders:place')));
+  routes.on('GET', '/', guard(AuthPolicy.permission('orders:order:read')));
+  routes.on('POST', '/', guard(AuthPolicy.permission('orders:order:place')));
+  routes.post('/:id/settle', guard(AuthPolicy.permission('orders:order:settle')));
+  routes.post('/sync', guard(AuthPolicy.permission('orders:order:place')));
 
   routes.use(
     '/sync',

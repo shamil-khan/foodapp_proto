@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { DbReader, redisClient, UnitOfWork } from '@foodapp/db';
 import type { ScopeInputMap, Spec, WithRequirements } from '@inferdi/inferdi';
 import type { BackendEnvConfig } from '@/config/env';
@@ -51,6 +52,33 @@ export function getActiveChildScopeFactory(): ChildScopeFactory {
   return activeChildScopeFactory;
 }
 
+let fallbackAmbientScope: DisposableScope | null = null;
+
+export function setFallbackAmbientScope(scope: DisposableScope): void {
+  fallbackAmbientScope = scope;
+}
+
+const ambientScopeStorage = new AsyncLocalStorage<DisposableScope>();
+
+export function runWithAmbientScope<T>(scope: DisposableScope, fn: () => T): T {
+  return ambientScopeStorage.run(scope, fn);
+}
+
+export function getAmbientScope(): DisposableScope {
+  const scope = ambientScopeStorage.getStore() ?? fallbackAmbientScope;
+  if (!scope) {
+    throw new CoreConfigurationError(
+      'CONTAINER_NOT_INITIALIZED',
+      'Ambient DI scope not initialized',
+    );
+  }
+  return scope;
+}
+
+export function getAmbientRequest(): RequestContext {
+  return getAmbientScope().get<RequestContext>(CORE_TOKENS.REQUEST);
+}
+
 /**
  * Shared infrastructure and request-scope DI tokens available to every bounded context.
  */
@@ -96,11 +124,11 @@ export type CoreDeps = ScopeInputMap<{
 };
 
 /**
- * Core dependency contract extended with request-scoped `commandBus` and `queryBus`.
+ * Core dependency contract extended with singleton `commandBus` and `queryBus`.
  * All bounded context modules build against `CoreWithBusDeps` so HTTP controllers can
- * be registered inside their own context module.
+ * be registered inside their own context module as singletons.
  */
 export type CoreWithBusDeps = CoreDeps & {
-  commandBus: WithRequirements<Spec<CommandBus, 'scoped'>, 'log' | 'request'>;
-  queryBus: WithRequirements<Spec<QueryBus, 'scoped'>, 'request'>;
+  commandBus: Spec<CommandBus, 'singleton'>;
+  queryBus: Spec<QueryBus, 'singleton'>;
 };

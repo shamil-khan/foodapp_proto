@@ -16,7 +16,6 @@ export interface OfflinePosOrderBatchItem {
   readonly occurredAt: string;
   readonly orderSource: OrderChannel;
   readonly paymentMethod: OrderPaymentMode;
-  readonly diningTableId?: string;
   readonly customerId?: string;
   readonly tipAmount?: number;
   readonly items: readonly CartLineInput[];
@@ -63,7 +62,7 @@ export class SyncPosOrdersCommandHandler
     if (!branchId) {
       return err(new DomainError('MISSING_BRANCH', 'Active branch session required.', 403));
     }
-    const access = this.authz.assertBranchAccess(branchId, 'orders:place');
+    const access = this.authz.assertBranchAccess(branchId, 'orders:order:place');
     if (!access.ok) return access;
 
     if (cmd.orders.length === 0 || cmd.orders.length > 50) {
@@ -110,7 +109,6 @@ export class SyncPosOrdersCommandHandler
           brandId,
           currencyCode,
           customerId: item.customerId,
-          diningTableId: item.diningTableId,
           orderSource: item.orderSource,
           stateMachineCode,
           paymentMethod: item.paymentMethod,

@@ -2,7 +2,7 @@ import {
   BrandBranchTable,
   BrandLayoutTable,
   BrandTable,
-  type KitchenType,
+  type BrandType,
   type OperationalStatus,
   sqlSelect,
 } from '@foodapp/db';
@@ -19,7 +19,7 @@ export interface StorefrontBranchDto {
   cityKey: string;
   county: string | null;
   servesOnline: boolean;
-  kitchenType: KitchenType;
+  brandType: BrandType;
   operationalStatus: OperationalStatus;
   statusLockedUntil: string | null;
   supportsDineIn: boolean;

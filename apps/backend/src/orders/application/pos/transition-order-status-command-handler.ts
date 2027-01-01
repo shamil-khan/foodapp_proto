@@ -61,14 +61,18 @@ export class TransitionOrderStatusCommandHandler
       }
       return ok(undefined);
     }
+    const requiredPerm =
+      toStatus === 'CANCELLED' || toStatus === 'REJECTED'
+        ? 'orders:order:cancel'
+        : 'orders:order:transition';
     if (this.request.actorSource === 'PLATFORM_STAFF') {
       return this.authz.assertBranchAccess(
         order.snapshot.branchId,
-        'orders:place',
+        requiredPerm,
         'platform:support:branch-override',
       );
     }
-    return this.authz.assertBranchAccess(order.snapshot.branchId, 'orders:place');
+    return this.authz.assertBranchAccess(order.snapshot.branchId, requiredPerm);
   }
 
   private async dispatchExternalCourierIfNeeded(

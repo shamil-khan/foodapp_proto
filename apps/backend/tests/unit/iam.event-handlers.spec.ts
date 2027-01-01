@@ -6,21 +6,21 @@ import { CustomerAddressDeletedEventHandler } from '@/iam/application/events/cus
 import { CustomerAddressSavedEventHandler } from '@/iam/application/events/customer-address-saved-event-handler';
 import { CustomerFavoriteToggledEventHandler } from '@/iam/application/events/customer-favorite-toggled-event-handler';
 import { CustomerSearchSavedEventHandler } from '@/iam/application/events/customer-search-saved-event-handler';
-import { DeviceProvisioningRequestedEventHandler } from '@/iam/application/events/device-provisioning-requested-event-handler';
-import { PosDevicePairedEventHandler } from '@/iam/application/events/pos-device-paired-event-handler';
-import { PosDeviceRevokedEventHandler } from '@/iam/application/events/pos-device-revoked-event-handler';
-import { PosDeviceUnpairedEventHandler } from '@/iam/application/events/pos-device-unpaired-event-handler';
 import { PosStaffProvisionedEventHandler } from '@/iam/application/events/pos-staff-provisioned-event-handler';
+import { PosTerminalPairedEventHandler } from '@/iam/application/events/pos-terminal-paired-event-handler';
+import { PosTerminalRevokedEventHandler } from '@/iam/application/events/pos-terminal-revoked-event-handler';
+import { PosTerminalUnpairedEventHandler } from '@/iam/application/events/pos-terminal-unpaired-event-handler';
 import { StaffOffboardedEventHandler } from '@/iam/application/events/staff-offboarded-event-handler';
 import { StaffPinConfiguredEventHandler } from '@/iam/application/events/staff-pin-configured-event-handler';
 import { StaffReinstatedEventHandler } from '@/iam/application/events/staff-reinstated-event-handler';
 import { StaffRoleCreatedEventHandler } from '@/iam/application/events/staff-role-created-event-handler';
 import { StaffSuspendedEventHandler } from '@/iam/application/events/staff-suspended-event-handler';
+import { TerminalRequestSubmittedEventHandler } from '@/iam/application/events/terminal-request-submitted-event-handler';
 import { createFakeUnitOfWork } from '../helpers/fake-uow';
 import { SEED_IDS } from '../helpers/test-fixtures';
 
 describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding EventHandlers', () => {
-  it('claims consumerScopedEventId once and skips duplicate StaffRoleCreated, PosDevicePaired, and CustomerFavoriteToggled deliveries', async () => {
+  it('claims consumerScopedEventId once and skips duplicate StaffRoleCreated, PosTerminalPaired, and CustomerFavoriteToggled deliveries', async () => {
     const claimed = new Set<string>();
     let sqlWrites = 0;
     const uow = createFakeUnitOfWork({
@@ -55,8 +55,8 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
         name: 'FLOOR_LEAD',
         description: 'Shift floor lead',
         permissions: [
-          'orders:read' as const,
-          'orders:place' as const,
+          'orders:order:read' as const,
+          'orders:order:place' as const,
         ],
       },
       metadata: {
@@ -69,12 +69,12 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
     await roleHandler.execute(roleEvent);
     expect(sqlWrites).toBe(3);
 
-    const deviceHandler = new PosDevicePairedEventHandler(uow);
+    const deviceHandler = new PosTerminalPairedEventHandler(uow);
     const deviceEvent = {
       eventId: 'evt-iam-dev-1',
       aggregateId: 'dev-new-1',
       aggregateType: 'PosDeviceAggregate',
-      eventType: 'PosDevicePaired',
+      eventType: 'PosTerminalPaired',
       version: 1,
       occurredAt: new Date(),
       payload: {
@@ -177,11 +177,11 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
     ]);
   });
 
-  it('emits BrandOwnerBootstrapped or BrandOnboardingStepFailed and executes purge on compensation', async () => {
+  it('emits IamBrandOnboardingCompleted or BrandOnboardingStepFailed and executes purge on compensation', async () => {
     const bus = new InMemoryEventBus();
     const emitted: string[] = [];
-    bus.subscribe('BrandOwnerBootstrapped', async () => {
-      emitted.push('BrandOwnerBootstrapped');
+    bus.subscribe('IamBrandOnboardingCompleted', async () => {
+      emitted.push('IamBrandOnboardingCompleted');
     });
     bus.subscribe('BrandOnboardingStepFailed', async () => {
       emitted.push('BrandOnboardingStepFailed');
@@ -190,11 +190,11 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
     let shouldFail = false;
     let purged = false;
     const fakeAdapter = {
-      seedBrandRolesAndOwner: async () => {
+      createRolesAndOwner: async () => {
         if (shouldFail) throw new Error('Simulated DB error');
         return 'role-owner-1';
       },
-      purgeBrandRecords: async () => {
+      deleteRolesAndOwner: async () => {
         purged = true;
       },
     };
@@ -206,13 +206,14 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
       eventId: 'evt-onboard-1',
       aggregateId: 'brand-new-1',
       aggregateType: 'BrandAggregate',
-      eventType: 'BrandRegistered',
+      eventType: 'BrandOnboarded',
       version: 1,
       occurredAt: new Date(),
       payload: {
         brandId: 'brand-new-1',
         branchId: 'branch-new-1',
-        isMultiBranchEnterprise: false,
+        brandType: 'SINGLE_BRANCH' as const,
+        enableCustomerDiscounts: false,
         ownerStaffId: 'staff-new-1',
         ownerName: 'Owner',
         ownerEmail: 'owner@test.local',
@@ -246,7 +247,7 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
     });
 
     expect(emitted).toEqual([
-      'BrandOwnerBootstrapped',
+      'IamBrandOnboardingCompleted',
       'BrandOnboardingStepFailed',
     ]);
     expect(purged).toBe(true);
@@ -370,7 +371,7 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
     );
     expect(invalidated).toHaveLength(6);
 
-    // Additional IAM event handlers: PosStaffProvisioned, PosDeviceRevoked, PosDeviceUnpaired, DeviceProvisioningRequested, CustomerAddress/Search
+    // Additional IAM event handlers: PosStaffProvisioned, PosTerminalRevoked, PosTerminalUnpaired, TerminalRequestSubmitted, CustomerAddress/Search
     const provHandler = new PosStaffProvisionedEventHandler(uow);
     await provHandler.execute({
       eventId: 'evt-prov-cov-1',
@@ -406,11 +407,11 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
       },
     });
 
-    await new PosDeviceRevokedEventHandler(uow).execute({
+    await new PosTerminalRevokedEventHandler(uow).execute({
       eventId: 'evt-dev-rev-cov-1',
       aggregateId: 'dev-1',
       aggregateType: 'PosDeviceAggregate',
-      eventType: 'PosDeviceRevoked',
+      eventType: 'PosTerminalRevoked',
       version: 2,
       occurredAt: new Date(),
       payload: {
@@ -425,11 +426,11 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
       },
     });
 
-    await new PosDeviceUnpairedEventHandler(uow).execute({
+    await new PosTerminalUnpairedEventHandler(uow).execute({
       eventId: 'evt-dev-unpair-cov-1',
       aggregateId: 'dev-1',
       aggregateType: 'PosDeviceAggregate',
-      eventType: 'PosDeviceUnpaired',
+      eventType: 'PosTerminalUnpaired',
       version: 3,
       occurredAt: new Date(),
       payload: {
@@ -444,11 +445,11 @@ describe('iam.event-handlers — Idempotent IAM Projections & Brand Onboarding E
       },
     });
 
-    await new DeviceProvisioningRequestedEventHandler(uow).execute({
+    await new TerminalRequestSubmittedEventHandler(uow).execute({
       eventId: 'evt-dev-req-cov-1',
       aggregateId: 'req-1',
       aggregateType: 'DeviceProvisioningAggregate',
-      eventType: 'DeviceProvisioningRequested',
+      eventType: 'TerminalRequestSubmitted',
       version: 1,
       occurredAt: new Date(),
       payload: {

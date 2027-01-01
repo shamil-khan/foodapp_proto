@@ -59,7 +59,7 @@ export class BranchSettingsUpdatedEventHandler
               p.dropPointConfig !== undefined
                 ? (p.dropPointConfig as unknown as Record<string, unknown>)
                 : undefined,
-            menuSelectionMode: p.menuSelectionMode,
+            catalogSelectionMode: p.catalogSelectionMode,
             scheduleConfig: p.scheduleConfig,
             contactPersonName: p.contactPersonName,
             contactPersonPhone: p.contactPersonPhone,

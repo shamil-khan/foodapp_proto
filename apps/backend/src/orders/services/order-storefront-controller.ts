@@ -1,8 +1,9 @@
 import type { Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import type { AppEnv, RequestContext } from '@/container';
+import type { AppEnv } from '@/container';
 import type { CommandBus, QueryBus } from '@/core/application/cqrs';
 import type { EventBus } from '@/core/application/event-bus';
+import { getAmbientRequest } from '@/core/di/core-tokens';
 import { DomainError } from '@/core/domain/result';
 import { mapDomainErrorToHttp } from '@/core/services/openapi-shared';
 import type {
@@ -29,20 +30,17 @@ export class OrderStorefrontController {
   private readonly queryBus: QueryBus;
   private readonly cartStore: CartStorePort;
   private readonly eventBus: EventBus;
-  private readonly request: RequestContext;
 
   constructor(
     commandBus: CommandBus,
     queryBus: QueryBus,
     cartStore: CartStorePort,
     eventBus: EventBus,
-    request: RequestContext,
   ) {
     this.commandBus = commandBus;
     this.queryBus = queryBus;
     this.cartStore = cartStore;
     this.eventBus = eventBus;
-    this.request = request;
   }
 
   async getCart(
@@ -51,7 +49,7 @@ export class OrderStorefrontController {
       branchId: string;
     },
   ) {
-    if (this.request.actorSource === 'ANONYMOUS') {
+    if (getAmbientRequest().actorSource === 'ANONYMOUS') {
       return c.json(
         {
           code: 'UNAUTHORIZED',
@@ -60,7 +58,7 @@ export class OrderStorefrontController {
         401,
       );
     }
-    if (this.request.actorSource !== 'CUSTOMER') {
+    if (getAmbientRequest().actorSource !== 'CUSTOMER') {
       return c.json(
         {
           code: 'FORBIDDEN',
@@ -70,9 +68,9 @@ export class OrderStorefrontController {
       );
     }
 
-    const cart = await this.cartStore.getCart(this.request.actorId, params.branchId);
+    const cart = await this.cartStore.getCart(getAmbientRequest().actorId, params.branchId);
     const responseBody: StoredCustomerCart = cart ?? {
-      userId: this.request.actorId,
+      userId: getAmbientRequest().actorId,
       branchId: params.branchId,
       orderSource: 'ONLINE_DELIVERY',
       lines: [],
@@ -93,7 +91,7 @@ export class OrderStorefrontController {
       lines: CartLineInput[];
     },
   ) {
-    if (this.request.actorSource === 'ANONYMOUS') {
+    if (getAmbientRequest().actorSource === 'ANONYMOUS') {
       return c.json(
         {
           code: 'UNAUTHORIZED',
@@ -102,7 +100,7 @@ export class OrderStorefrontController {
         401,
       );
     }
-    if (this.request.actorSource !== 'CUSTOMER') {
+    if (getAmbientRequest().actorSource !== 'CUSTOMER') {
       return c.json(
         {
           code: 'FORBIDDEN',
@@ -114,7 +112,7 @@ export class OrderStorefrontController {
 
     if (body.mergeWithExisting) {
       const merged = await this.cartStore.mergeGuestCart({
-        userId: this.request.actorId,
+        userId: getAmbientRequest().actorId,
         branchId: params.branchId,
         orderSource: body.orderSource,
         promoCode: body.promoCode,
@@ -124,7 +122,7 @@ export class OrderStorefrontController {
     }
 
     const cart: StoredCustomerCart = {
-      userId: this.request.actorId,
+      userId: getAmbientRequest().actorId,
       branchId: params.branchId,
       orderSource: body.orderSource,
       promoCode: body.promoCode,
@@ -184,7 +182,7 @@ export class OrderStorefrontController {
   }
 
   async listMyOrders(c: Context<AppEnv>) {
-    if (this.request.actorSource !== 'CUSTOMER') {
+    if (getAmbientRequest().actorSource !== 'CUSTOMER') {
       return c.json(
         {
           code: 'FORBIDDEN',
@@ -194,7 +192,7 @@ export class OrderStorefrontController {
       );
     }
     const orders = await this.queryBus.ask('ListCustomerOrders', {
-      customerId: this.request.actorId,
+      customerId: getAmbientRequest().actorId,
     });
     const responseBody: CustomerOrdersListHttpDto = {
       orders,

@@ -22,14 +22,20 @@ import {
 
 // Mounts PBAC role management, staff profile/ID proof uploads, and branch-access routes
 export function mountIamStaffRoleRoutes(router: OpenAPIHono<AppEnv>): void {
+  router.use('/pos/roles*', guard(AuthPolicy.moduleEnabled('TEAM_POS')));
+  router.use('/pos/staff*', guard(AuthPolicy.moduleEnabled('TEAM_POS')));
+
   router.get(
     '/pos/roles/permissions',
-    guard(AuthPolicy.anyPermission('staff:roles:manage', 'staff:manage')),
+    guard(AuthPolicy.anyPermission('staff:role:read', 'staff:member:update')),
   );
-  router.use('/pos/roles', guard(AuthPolicy.anyPermission('staff:roles:manage', 'staff:manage')));
-  router.post('/pos/roles', guard(AuthPolicy.permission('staff:roles:manage')));
-  router.patch('/pos/roles/:roleId', guard(AuthPolicy.permission('staff:roles:manage')));
-  router.delete('/pos/roles/:roleId', guard(AuthPolicy.permission('staff:roles:manage')));
+  router.use(
+    '/pos/roles',
+    guard(AuthPolicy.anyPermission('staff:role:read', 'staff:member:update')),
+  );
+  router.post('/pos/roles', guard(AuthPolicy.permission('staff:role:create')));
+  router.patch('/pos/roles/:roleId', guard(AuthPolicy.permission('staff:role:update')));
+  router.delete('/pos/roles/:roleId', guard(AuthPolicy.permission('staff:role:delete')));
 
   router.openapi(listAssignablePermissionsRoute, (c) =>
     c.var.di.get('iamStaffRoleController').listAssignablePermissions(c),
@@ -49,23 +55,39 @@ export function mountIamStaffRoleRoutes(router: OpenAPIHono<AppEnv>): void {
     c.var.di.get('iamStaffRoleController').deleteStaffRole(c, c.req.valid('param')),
   );
 
-  router.use('/pos/staff', guard(AuthPolicy.permission('staff:manage')));
-  router.post('/pos/staff/upload', guard(AuthPolicy.permission('staff:manage')));
+  router.get('/pos/staff', guard(AuthPolicy.permission('staff:member:read')));
+  router.post('/pos/staff', guard(AuthPolicy.permission('staff:member:create')));
+  router.post(
+    '/pos/staff/upload',
+    guard(AuthPolicy.anyPermission('staff:member:create', 'staff:member:update')),
+  );
   router.delete('/pos/staff/upload', guard(AuthPolicy.posStaff()));
   router.patch('/pos/staff/:staffId', guard(AuthPolicy.posStaff()));
-  router.patch('/pos/staff/:staffId/branch-access', guard(AuthPolicy.permission('staff:manage')));
-  // Allows POS staff with staff:manage or PLATFORM_STAFF; command handlers enforce rank & owner rules
+  router.patch(
+    '/pos/staff/:staffId/branch-access',
+    guard(AuthPolicy.permission('staff:member:update')),
+  );
+  // Enforces staff:member:suspend / staff:member:offboard for brand staff or elevated JIT support scope for platform staff
   router.post(
     '/pos/staff/:staffId/suspend',
-    guard(AuthPolicy.anyPermission('staff:manage', 'platform:brands:manage')),
+    guard(
+      AuthPolicy.brandOrElevatedPermission('platform:brand:status-update', 'staff:member:suspend'),
+    ),
   );
   router.post(
     '/pos/staff/:staffId/reinstate',
-    guard(AuthPolicy.anyPermission('staff:manage', 'platform:brands:manage')),
+    guard(
+      AuthPolicy.brandOrElevatedPermission(
+        'platform:brand:status-update',
+        'staff:member:reinstate',
+      ),
+    ),
   );
   router.delete(
     '/pos/staff/:staffId',
-    guard(AuthPolicy.anyPermission('staff:manage', 'platform:brands:manage')),
+    guard(
+      AuthPolicy.brandOrElevatedPermission('platform:brand:status-update', 'staff:member:offboard'),
+    ),
   );
 
   router.openapi(listPosStaffRoute, (c) =>

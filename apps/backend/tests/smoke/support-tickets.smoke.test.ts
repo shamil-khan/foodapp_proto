@@ -20,6 +20,24 @@ describe('Brand-Authorized JIT Support Tickets & Elevation Smoke Flow', () => {
   });
 
   it('creates JIT support ticket (201), elevates platform admin request (200), lists tickets, and revokes (200)', async () => {
+    const branchRes = await client.post<{
+      branchId: string;
+    }>(
+      '/api/pos/brands/branches',
+      {
+        name: `Support Target Branch ${Date.now()}`,
+        city: 'Bristol',
+        postcodeSector: 'BS8',
+        streetAddress: '99 Whiteladies Rd, Bristol BS8 2NT',
+        contactPersonName: 'Tom',
+        contactPersonPhone: '+44-117-496-0900',
+      },
+      {
+        token: ownerToken,
+      },
+    );
+    expect(branchRes.status).toBe(201);
+    const targetBranchId = branchRes.body.branchId;
     const created = await client.post<{
       ticketId: string;
       status: string;
@@ -27,7 +45,7 @@ describe('Brand-Authorized JIT Support Tickets & Elevation Smoke Flow', () => {
     }>(
       '/api/pos/support-tickets',
       {
-        branchId: SEED_IDS.CLIFTON_BRANCH,
+        branchId: targetBranchId,
         assignedPlatformUserId: SEED_IDS.PLATFORM_ADMIN,
         scopePermission: 'platform:support:branch-override',
         reason: 'Smoke test emergency branch status intervention',
@@ -43,7 +61,7 @@ describe('Brand-Authorized JIT Support Tickets & Elevation Smoke Flow', () => {
 
     // Platform admin can invoke elevated branch status endpoint when presenting X-Support-Ticket-Id
     const elevatedCheck = await client.patch(
-      `/api/pos/brands/branches/${SEED_IDS.CLIFTON_BRANCH}/status`,
+      `/api/pos/brands/branches/${targetBranchId}/status`,
       {
         operationalStatus: 'OPEN',
         reason: 'Verified open via JIT support ticket',
@@ -53,7 +71,7 @@ describe('Brand-Authorized JIT Support Tickets & Elevation Smoke Flow', () => {
         headers: {
           'X-Support-Ticket-Id': ticketId,
           'X-Support-Brand-Id': SEED_IDS.PIZZA_HUT_BRAND,
-          'X-Support-Branch-Id': SEED_IDS.CLIFTON_BRANCH,
+          'X-Support-Branch-Id': targetBranchId,
         },
       },
     );
@@ -84,7 +102,7 @@ describe('Brand-Authorized JIT Support Tickets & Elevation Smoke Flow', () => {
 
     // Presenting revoked ticket must fail with 403
     const postRevokeAttempt = await client.patch(
-      `/api/pos/brands/branches/${SEED_IDS.CLIFTON_BRANCH}/status`,
+      `/api/pos/brands/branches/${targetBranchId}/status`,
       {
         operationalStatus: 'OPEN',
       },
@@ -93,7 +111,7 @@ describe('Brand-Authorized JIT Support Tickets & Elevation Smoke Flow', () => {
         headers: {
           'X-Support-Ticket-Id': ticketId,
           'X-Support-Brand-Id': SEED_IDS.PIZZA_HUT_BRAND,
-          'X-Support-Branch-Id': SEED_IDS.CLIFTON_BRANCH,
+          'X-Support-Branch-Id': targetBranchId,
         },
       },
     );

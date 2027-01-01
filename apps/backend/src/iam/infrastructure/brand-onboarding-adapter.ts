@@ -1,6 +1,8 @@
 import {
   BrandStaffTable,
+  type BrandType,
   ProcessedEventTable,
+  resolveEligiblePermissionsForBrand,
   StaffBranchAssignmentTable,
   StaffRolePermissionTable,
   StaffRoleTable,
@@ -12,10 +14,10 @@ import {
   type UnitOfWork,
 } from '@foodapp/db';
 import { consumerScopedEventId } from '@/core/domain/domain-event';
-import type { BrandBootstrap } from '@/iam/application/contracts/brand-bootstrap';
+import type { BrandOnboardingRepository } from '@/iam/application/contracts/brand-onboarding-repository';
 
 // Persistence adapter for BrandRegistered IAM role/owner bootstrap and compensating rollback purges
-export class BrandOnboardingAdapter implements BrandBootstrap {
+export class BrandOnboardingAdapter implements BrandOnboardingRepository {
   private readonly uow: UnitOfWork;
 
   constructor(uow: UnitOfWork) {
@@ -23,10 +25,12 @@ export class BrandOnboardingAdapter implements BrandBootstrap {
   }
 
   // Atomically claims a BrandRegistered event (scoped to consumer) and seeds system roles + owner staff
-  async seedBrandRolesAndOwner(params: {
+  async createRolesAndOwner(params: {
     readonly eventId: string;
     readonly brandId: string;
     readonly branchId: string;
+    readonly brandType: BrandType;
+    readonly enableCustomerDiscounts: boolean;
     readonly rolesToSeed: readonly SystemRoleName[];
     readonly ownerRoleName: SystemRoleName;
     readonly ownerStaffId: string;
@@ -83,7 +87,11 @@ export class BrandOnboardingAdapter implements BrandBootstrap {
           ownerRoleId = createdRoleId;
         }
 
-        for (const perm of def.permissions) {
+        const eligibleSet = new Set<string>(
+          resolveEligiblePermissionsForBrand(params.brandType, [], params.enableCustomerDiscounts),
+        );
+        const filteredPerms = def.permissions.filter((p) => eligibleSet.has(p));
+        for (const perm of filteredPerms) {
           await tx.execute(
             sqlInsert(StaffRolePermissionTable)
               .values({
@@ -134,7 +142,7 @@ export class BrandOnboardingAdapter implements BrandBootstrap {
   }
 
   // Compensating rollback purge removing seeded IAM rows using type-safe sqlDelete
-  async purgeBrandRecords(brandId: string, ownerStaffId: string): Promise<void> {
+  async deleteRolesAndOwner(brandId: string, ownerStaffId: string): Promise<void> {
     const aCols = StaffBranchAssignmentTable.cols;
     const sCols = BrandStaffTable.cols;
     const pCols = StaffRolePermissionTable.cols;

@@ -5,6 +5,7 @@ import {
   AuthorizingQueryHandlerDecorator,
   LoggingCommandHandlerDecorator,
 } from '@/core/application/cqrs-decorators';
+import { CORE_TOKENS, getAmbientScope } from '@/core/di/core-tokens';
 import type { DomainError, Result } from '@/core/domain/result';
 import { CoreConfigurationError, InfrastructureError } from '@/core/errors';
 import type { AppLogger } from '@/logger';
@@ -53,9 +54,15 @@ export type KnownCommandName = keyof AppCommandMap & string;
 
 export type KnownQueryName = keyof AppQueryMap & string;
 
-type StoredCommandHandler = CommandHandler<never, unknown>;
+interface RegisteredCommandEntry {
+  readonly handler: CommandHandler<never, unknown>;
+  readonly options?: ExecutionAuthOptions;
+}
 
-type StoredQueryHandler = QueryHandler<never, unknown>;
+interface RegisteredQueryEntry {
+  readonly handler: QueryHandler<never, unknown>;
+  readonly options?: ExecutionAuthOptions;
+}
 
 export interface CommandBus {
   register<K extends KnownCommandName>(
@@ -103,16 +110,9 @@ export interface QueryBus {
   ): Promise<TResult>;
 }
 
-// In-memory command dispatcher wrapping handlers with optional PBAC, latency logging, and duplicate-registration guard
+// Singleton in-memory command dispatcher resolving ambient request authz & logger per execution
 export class InMemoryCommandBus implements CommandBus {
-  private readonly handlers = new Map<string, StoredCommandHandler>();
-  private readonly log: AppLogger;
-  private readonly authz?: AuthorizationPolicy;
-
-  constructor(log: AppLogger, authz?: AuthorizationPolicy) {
-    this.log = log;
-    this.authz = authz;
-  }
+  private readonly handlers = new Map<string, RegisteredCommandEntry>();
 
   register<TCommand extends Command<TData>, TData>(
     commandName: string,
@@ -127,42 +127,44 @@ export class InMemoryCommandBus implements CommandBus {
       );
     }
 
-    let wrapped: CommandHandler<TCommand, TData> = handler;
-    if (options?.requiredPermission && this.authz) {
-      wrapped = new AuthorizingCommandHandlerDecorator(
-        wrapped,
-        this.authz,
-        options.requiredPermission,
-        options.elevatedPermission,
-      );
-    }
-    const decorated = new LoggingCommandHandlerDecorator(wrapped, commandName, this.log);
-    this.handlers.set(commandName, decorated);
+    this.handlers.set(commandName, {
+      handler: handler as CommandHandler<never, unknown>,
+      options,
+    });
   }
 
   async dispatch<TResult, TPayload extends object = Record<string, unknown>>(
     commandName: string,
     command: TPayload,
   ): Promise<TResult> {
-    const handler = this.handlers.get(commandName);
-    if (!handler) {
+    const entry = this.handlers.get(commandName);
+    if (!entry) {
       throw new InfrastructureError(
         'UNREGISTERED_COMMAND_HANDLER',
         `No CommandHandler registered for: ${commandName}`,
       );
     }
-    return (await (handler as CommandHandler<TPayload, TResult>).execute(command)) as TResult;
+
+    const scope = getAmbientScope();
+    const log = scope.get<AppLogger>(CORE_TOKENS.LOG);
+    const authz = scope.get<AuthorizationPolicy>(CORE_TOKENS.AUTHZ);
+    let wrapped = entry.handler as unknown as CommandHandler<TPayload, TResult>;
+    if (entry.options?.requiredPermission) {
+      wrapped = new AuthorizingCommandHandlerDecorator(
+        wrapped,
+        authz,
+        entry.options.requiredPermission,
+        entry.options.elevatedPermission,
+      );
+    }
+    const decorated = new LoggingCommandHandlerDecorator(wrapped, commandName, log);
+    return (await decorated.execute(command)) as TResult;
   }
 }
 
-// In-memory query dispatcher wrapping handlers with optional PBAC authorization and duplicate-registration guard
+// Singleton in-memory query dispatcher resolving ambient request authz per execution
 export class InMemoryQueryBus implements QueryBus {
-  private readonly handlers = new Map<string, StoredQueryHandler>();
-  private readonly authz?: AuthorizationPolicy;
-
-  constructor(authz?: AuthorizationPolicy) {
-    this.authz = authz;
-  }
+  private readonly handlers = new Map<string, RegisteredQueryEntry>();
 
   register<TQuery extends Query<TResult>, TResult>(
     queryName: string,
@@ -177,29 +179,34 @@ export class InMemoryQueryBus implements QueryBus {
       );
     }
 
-    let wrapped: QueryHandler<TQuery, TResult> = handler;
-    if (options?.requiredPermission && this.authz) {
-      wrapped = new AuthorizingQueryHandlerDecorator(
-        wrapped,
-        this.authz,
-        options.requiredPermission,
-        options.elevatedPermission,
-      );
-    }
-    this.handlers.set(queryName, wrapped);
+    this.handlers.set(queryName, {
+      handler: handler as QueryHandler<never, unknown>,
+      options,
+    });
   }
 
   async ask<TResult, TPayload extends object = Record<string, unknown>>(
     queryName: string,
     query: TPayload,
   ): Promise<TResult> {
-    const handler = this.handlers.get(queryName);
-    if (!handler) {
+    const entry = this.handlers.get(queryName);
+    if (!entry) {
       throw new InfrastructureError(
         'UNREGISTERED_QUERY_HANDLER',
         `No QueryHandler registered for: ${queryName}`,
       );
     }
-    return (await (handler as QueryHandler<TPayload, TResult>).execute(query)) as TResult;
+
+    const authz = getAmbientScope().get<AuthorizationPolicy>(CORE_TOKENS.AUTHZ);
+    let wrapped = entry.handler as unknown as QueryHandler<TPayload, TResult>;
+    if (entry.options?.requiredPermission) {
+      wrapped = new AuthorizingQueryHandlerDecorator(
+        wrapped,
+        authz,
+        entry.options.requiredPermission,
+        entry.options.elevatedPermission,
+      );
+    }
+    return (await wrapped.execute(query)) as TResult;
   }
 }

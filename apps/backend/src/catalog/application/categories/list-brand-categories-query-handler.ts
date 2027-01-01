@@ -1,5 +1,7 @@
 import { CategoryTable, sqlSelect } from '@foodapp/db';
+import type { AuthorizationPolicy } from '@/core/application/authorization';
 import type { Query, QueryHandler } from '@/core/application/cqrs';
+import { DomainError } from '@/core/domain/result';
 import type { ReadRepository } from '@/core/infrastructure/read-repository';
 
 export interface BrandCategoryDto {
@@ -18,12 +20,32 @@ export class ListBrandCategoriesQueryHandler
   implements QueryHandler<ListBrandCategoriesQuery, BrandCategoryDto[]>
 {
   private readonly readRepo: ReadRepository;
+  private readonly authz: AuthorizationPolicy;
 
-  constructor(readRepo: ReadRepository) {
+  constructor(readRepo: ReadRepository, authz: AuthorizationPolicy) {
     this.readRepo = readRepo;
+    this.authz = authz;
   }
 
   async execute(query: ListBrandCategoriesQuery): Promise<BrandCategoryDto[]> {
+    const access = this.authz.assertBrandAccess(query.brandId);
+    if (!access.ok) {
+      throw new DomainError(access.error.code, access.error.message, 403);
+    }
+
+    const permCheck = this.authz.assertAnyPermission([
+      'catalog:item:read',
+      'catalog:item:create',
+      'catalog:item:update',
+      'catalog:price:update',
+      'catalog:price:review',
+      'catalog:policy:update',
+      'platform:support:catalog-override',
+    ]);
+    if (!permCheck.ok) {
+      throw new DomainError(permCheck.error.code, permCheck.error.message, 403);
+    }
+
     const cCols = CategoryTable.cols;
     const rows = await this.readRepo.findMany(
       sqlSelect(CategoryTable)
