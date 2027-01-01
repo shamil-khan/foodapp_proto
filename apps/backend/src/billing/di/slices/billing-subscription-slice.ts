@@ -6,6 +6,11 @@ import { BrandSubscriptionLifecycleProjectedEventHandler } from '@/billing/appli
 import { RegionalBillingPolicyProjectedEventHandler } from '@/billing/application/events/regional-billing-policy-projected-event-handler';
 import { RegionalLegalAgreementPublishedEventHandler } from '@/billing/application/events/regional-legal-agreement-published-event-handler';
 import {
+  type AdminLegalAgreementItemDto,
+  type ListRegionalLegalAgreementsQuery,
+  ListRegionalLegalAgreementsQueryHandler,
+} from '@/billing/application/legal/list-regional-legal-agreements-query-handler';
+import {
   type PublishRegionalLegalAgreementCommand,
   PublishRegionalLegalAgreementCommandHandler,
 } from '@/billing/application/legal/publish-regional-legal-agreement-command-handler';
@@ -23,6 +28,11 @@ import {
   IssueMandatoryNoticeCommandHandler,
 } from '@/billing/application/plans/issue-mandatory-notice-command-handler';
 import {
+  type AdminBillingPoliciesDto,
+  type ListAdminBillingPoliciesQuery,
+  ListAdminBillingPoliciesQueryHandler,
+} from '@/billing/application/plans/list-admin-billing-policies-query-handler';
+import {
   type UpsertRegionalBillingPlanCommand,
   UpsertRegionalBillingPlanCommandHandler,
 } from '@/billing/application/plans/upsert-regional-billing-plan-command-handler';
@@ -30,6 +40,14 @@ import {
   type UpsertRegionalDiscountPolicyCommand,
   UpsertRegionalDiscountPolicyCommandHandler,
 } from '@/billing/application/plans/upsert-regional-discount-policy-command-handler';
+import {
+  type BillingComplianceLogSummaryDto,
+  type BrandRiskHoldSummaryDto,
+  type ListBillingComplianceLogsQuery,
+  ListBillingComplianceLogsQueryHandler,
+  type ListBrandRiskHoldsQuery,
+  ListBrandRiskHoldsQueryHandler,
+} from '@/billing/application/risk-holds/list-brand-risk-holds-query-handler';
 import {
   type PlaceBrandRiskHoldCommand,
   PlaceBrandRiskHoldCommandHandler,
@@ -113,6 +131,16 @@ declare module '@/core/application/cqrs' {
       GetRegionalOnboardingOptionsQuery,
       RegionalOnboardingOptionsDto
     >;
+    ListAdminBillingPolicies: QuerySpec<ListAdminBillingPoliciesQuery, AdminBillingPoliciesDto>;
+    ListRegionalLegalAgreements: QuerySpec<
+      ListRegionalLegalAgreementsQuery,
+      readonly AdminLegalAgreementItemDto[]
+    >;
+    ListBrandRiskHolds: QuerySpec<ListBrandRiskHoldsQuery, readonly BrandRiskHoldSummaryDto[]>;
+    ListBillingComplianceLogs: QuerySpec<
+      ListBillingComplianceLogsQuery,
+      readonly BillingComplianceLogSummaryDto[]
+    >;
   }
 }
 
@@ -124,6 +152,10 @@ export const BILLING_SUBSCRIPTION_TOKENS = {
   LEGAL_AGREEMENT_PUBLISHED_EVENT_HANDLER: 'regionalLegalAgreementPublishedEventHandler',
   RISK_HOLD_PROJECTED_EVENT_HANDLER: 'brandRiskHoldProjectedEventHandler',
   GET_REGIONAL_OPTIONS_HANDLER: 'getRegionalOnboardingOptionsHandler',
+  LIST_ADMIN_POLICIES_HANDLER: 'listAdminBillingPoliciesHandler',
+  LIST_LEGAL_AGREEMENTS_HANDLER: 'listRegionalLegalAgreementsHandler',
+  LIST_RISK_HOLDS_HANDLER: 'listBrandRiskHoldsHandler',
+  LIST_COMPLIANCE_LOGS_HANDLER: 'listBillingComplianceLogsHandler',
   UPSERT_PLAN_HANDLER: 'upsertRegionalBillingPlanHandler',
   UPSERT_DISCOUNT_HANDLER: 'upsertRegionalDiscountPolicyHandler',
   ACTIVATE_CUSTOM_QUOTE_HANDLER: 'activateCustomQuoteHandler',
@@ -151,6 +183,22 @@ export type BillingSubscriptionProvides = {
   >;
   brandRiskHoldProjectedEventHandler: Spec<BrandRiskHoldProjectedEventHandler, 'singleton'>;
   getRegionalOnboardingOptionsHandler: Spec<GetRegionalOnboardingOptionsQueryHandler, 'singleton'>;
+  listAdminBillingPoliciesHandler: WithRequirements<
+    Spec<ListAdminBillingPoliciesQueryHandler, 'scoped'>,
+    'request'
+  >;
+  listRegionalLegalAgreementsHandler: WithRequirements<
+    Spec<ListRegionalLegalAgreementsQueryHandler, 'scoped'>,
+    'request'
+  >;
+  listBrandRiskHoldsHandler: WithRequirements<
+    Spec<ListBrandRiskHoldsQueryHandler, 'scoped'>,
+    'request'
+  >;
+  listBillingComplianceLogsHandler: WithRequirements<
+    Spec<ListBillingComplianceLogsQueryHandler, 'scoped'>,
+    'request'
+  >;
   upsertRegionalBillingPlanHandler: WithRequirements<
     Spec<UpsertRegionalBillingPlanCommandHandler, 'scoped'>,
     'request'
@@ -247,9 +295,46 @@ export function registerBillingSubscriptionBindings(
       'singleton',
     )
     .registerClass(
+      BILLING_SUBSCRIPTION_TOKENS.LIST_ADMIN_POLICIES_HANDLER,
+      ListAdminBillingPoliciesQueryHandler,
+      [
+        CORE_TOKENS.READ_REPO,
+        CORE_TOKENS.AUTHZ,
+      ],
+      'scoped',
+    )
+    .registerClass(
+      BILLING_SUBSCRIPTION_TOKENS.LIST_LEGAL_AGREEMENTS_HANDLER,
+      ListRegionalLegalAgreementsQueryHandler,
+      [
+        CORE_TOKENS.READ_REPO,
+        CORE_TOKENS.AUTHZ,
+      ],
+      'scoped',
+    )
+    .registerClass(
+      BILLING_SUBSCRIPTION_TOKENS.LIST_RISK_HOLDS_HANDLER,
+      ListBrandRiskHoldsQueryHandler,
+      [
+        CORE_TOKENS.READ_REPO,
+        CORE_TOKENS.AUTHZ,
+      ],
+      'scoped',
+    )
+    .registerClass(
+      BILLING_SUBSCRIPTION_TOKENS.LIST_COMPLIANCE_LOGS_HANDLER,
+      ListBillingComplianceLogsQueryHandler,
+      [
+        CORE_TOKENS.READ_REPO,
+        CORE_TOKENS.AUTHZ,
+      ],
+      'scoped',
+    )
+    .registerClass(
       BILLING_SUBSCRIPTION_TOKENS.UPSERT_PLAN_HANDLER,
       UpsertRegionalBillingPlanCommandHandler,
       [
+        CORE_TOKENS.REHYDRATOR,
         CORE_TOKENS.COMMITTER,
         BILLING_SETTLEMENT_TOKENS.LOOKUP_ADAPTER,
         CORE_TOKENS.AUTHZ,
@@ -261,6 +346,7 @@ export function registerBillingSubscriptionBindings(
       BILLING_SUBSCRIPTION_TOKENS.UPSERT_DISCOUNT_HANDLER,
       UpsertRegionalDiscountPolicyCommandHandler,
       [
+        CORE_TOKENS.REHYDRATOR,
         CORE_TOKENS.COMMITTER,
         BILLING_SETTLEMENT_TOKENS.LOOKUP_ADAPTER,
         CORE_TOKENS.AUTHZ,
@@ -330,6 +416,7 @@ export function registerBillingSubscriptionBindings(
       BillingSubscriptionController,
       [
         CORE_TOKENS.COMMAND_BUS,
+        CORE_TOKENS.QUERY_BUS,
       ],
       'singleton',
     );
@@ -342,16 +429,10 @@ export function registerBillingSubscriptionCommands(
   commandBus.register(
     'UpsertRegionalBillingPlan',
     c.get(BILLING_SUBSCRIPTION_TOKENS.UPSERT_PLAN_HANDLER),
-    {
-      requiredPermission: 'platform:billing-plan:create',
-    },
   );
   commandBus.register(
     'UpsertRegionalDiscountPolicy',
     c.get(BILLING_SUBSCRIPTION_TOKENS.UPSERT_DISCOUNT_HANDLER),
-    {
-      requiredPermission: 'platform:billing-discount:create',
-    },
   );
   commandBus.register(
     'ActivateCustomQuote',
@@ -397,6 +478,34 @@ export function registerBillingSubscriptionQueries(
   queryBus.register(
     'GetRegionalOnboardingOptions',
     c.get(BILLING_SUBSCRIPTION_TOKENS.GET_REGIONAL_OPTIONS_HANDLER),
+  );
+  queryBus.register(
+    'ListAdminBillingPolicies',
+    c.get(BILLING_SUBSCRIPTION_TOKENS.LIST_ADMIN_POLICIES_HANDLER),
+    {
+      requiredPermission: 'platform:billing-plan:read',
+    },
+  );
+  queryBus.register(
+    'ListRegionalLegalAgreements',
+    c.get(BILLING_SUBSCRIPTION_TOKENS.LIST_LEGAL_AGREEMENTS_HANDLER),
+    {
+      requiredPermission: 'platform:legal-agreement:read',
+    },
+  );
+  queryBus.register(
+    'ListBrandRiskHolds',
+    c.get(BILLING_SUBSCRIPTION_TOKENS.LIST_RISK_HOLDS_HANDLER),
+    {
+      requiredPermission: 'platform:risk-hold:read',
+    },
+  );
+  queryBus.register(
+    'ListBillingComplianceLogs',
+    c.get(BILLING_SUBSCRIPTION_TOKENS.LIST_COMPLIANCE_LOGS_HANDLER),
+    {
+      requiredPermission: 'platform:compliance-log:read',
+    },
   );
 }
 

@@ -8,6 +8,7 @@ import {
   deletePlatformRoleRoute,
   getCurrentActorRoute,
   listPlatformRolesRoute,
+  listPlatformStaffRoute,
   loginCustomerPhoneRoute,
   loginPlatformAdminRoute,
   loginPosStaffRoute,
@@ -46,6 +47,7 @@ export function mountIamAuthRoutes(router: OpenAPIHono<AppEnv>): void {
 
   router.openapi(logoutPosStaffRoute, (c) => c.var.di.get('iamAuthController').logoutPosStaff(c));
   router.get('/admin/roles', guard(AuthPolicy.permission('platform:role:read')));
+  router.get('/admin/staff', guard(AuthPolicy.permission('platform:role:read')));
   router.post('/admin/roles', guard(AuthPolicy.permission('platform:role:create')));
   router.patch('/admin/roles/:roleId', guard(AuthPolicy.permission('platform:role:update')));
   router.delete('/admin/roles/:roleId', guard(AuthPolicy.permission('platform:role:delete')));
@@ -54,6 +56,9 @@ export function mountIamAuthRoutes(router: OpenAPIHono<AppEnv>): void {
     guard(AuthPolicy.permission('platform:staff:assign-role')),
   );
 
+  router.openapi(listPlatformStaffRoute, (c) =>
+    c.var.di.get('iamAuthController').listPlatformStaff(c),
+  );
   router.openapi(listPlatformRolesRoute, (c) =>
     c.var.di.get('iamAuthController').listPlatformRoles(c),
   );

@@ -428,7 +428,57 @@ describe('billing.regional-onboarding-admin — ADR-026 Onboarding, Module Gatin
         token: adminToken,
       },
     );
-    expect(updatePlan.status).toBe(409);
+    expect(updatePlan.status).toBe(200);
+
+    const listPolicies = await client.get<{
+      plans: Array<{
+        id: string;
+        name: string;
+      }>;
+    }>('/api/billing/admin/policies?countryCode=GB', {
+      token: adminToken,
+    });
+    expect(listPolicies.status).toBe(200);
+    expect(
+      listPolicies.body.plans.some(
+        (p) => p.id === createPlan.body.planId && p.name === 'UK Cloud Test Plan v2',
+      ),
+    ).toBe(true);
+
+    const listHolds = await client.get<{
+      holds: Array<{
+        id: string;
+      }>;
+    }>('/api/billing/admin/risk-holds', {
+      token: adminToken,
+    });
+    expect(listHolds.status).toBe(200);
+    expect(listHolds.body.holds.some((h) => h.id === placeHold.body.holdId)).toBe(true);
+
+    const listLogs = await client.get<{
+      logs: unknown[];
+    }>('/api/billing/admin/compliance-logs', {
+      token: adminToken,
+    });
+    expect(listLogs.status).toBe(200);
+
+    const listLegal = await client.get<{
+      agreements: unknown[];
+    }>('/api/billing/admin/legal-agreements?countryCode=GB', {
+      token: adminToken,
+    });
+    expect(listLegal.status).toBe(200);
+    expect(listLegal.body.agreements.length).toBeGreaterThan(0);
+
+    const listStaff = await client.get<{
+      staff: Array<{
+        id: string;
+      }>;
+    }>('/api/admin/staff', {
+      token: adminToken,
+    });
+    expect(listStaff.status).toBe(200);
+    expect(listStaff.body.staff.some((s) => s.id === SEED_IDS.PLATFORM_ADMIN)).toBe(true);
 
     const upsertDiscount = await client.post(
       '/api/billing/admin/discounts',

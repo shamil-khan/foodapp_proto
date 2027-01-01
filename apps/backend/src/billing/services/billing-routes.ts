@@ -13,6 +13,10 @@ import {
 import {
   activateCustomQuoteRoute,
   issueMandatoryNoticeRoute,
+  listAdminBillingPoliciesRoute,
+  listBillingComplianceLogsRoute,
+  listBrandRiskHoldsRoute,
+  listRegionalLegalAgreementsRoute,
   placeBrandRiskHoldRoute,
   publishRegionalLegalAgreementRoute,
   resolveBrandRiskHoldRoute,
@@ -83,7 +87,12 @@ billingRoutes.openapi(settleMerchantRoute, (c) =>
     .settleMerchant(c, c.req.valid('param'), c.req.valid('json')),
 );
 
-billingRoutes.use(
+billingRoutes.get('/admin/policies', guard(AuthPolicy.permission('platform:billing-plan:read')));
+billingRoutes.openapi(listAdminBillingPoliciesRoute, (c) =>
+  c.var.di.get('billingSubscriptionController').listAdminPolicies(c, c.req.valid('query')),
+);
+
+billingRoutes.post(
   '/admin/plans',
   guard(AuthPolicy.anyPermission('platform:billing-plan:create', 'platform:billing-plan:update')),
 );
@@ -91,7 +100,7 @@ billingRoutes.openapi(upsertRegionalPlanRoute, (c) =>
   c.var.di.get('billingSubscriptionController').upsertRegionalPlan(c, c.req.valid('json')),
 );
 
-billingRoutes.use(
+billingRoutes.post(
   '/admin/discounts',
   guard(
     AuthPolicy.anyPermission(
@@ -104,7 +113,7 @@ billingRoutes.openapi(upsertRegionalDiscountRoute, (c) =>
   c.var.di.get('billingSubscriptionController').upsertRegionalDiscount(c, c.req.valid('json')),
 );
 
-billingRoutes.use(
+billingRoutes.post(
   '/admin/subscriptions/:brandId/activate-quote',
   guard(AuthPolicy.permission('platform:custom-quote:approve')),
 );
@@ -114,7 +123,7 @@ billingRoutes.openapi(activateCustomQuoteRoute, (c) =>
     .activateCustomQuote(c, c.req.valid('param'), c.req.valid('json')),
 );
 
-billingRoutes.use(
+billingRoutes.post(
   '/admin/subscriptions/:brandId/issue-notice',
   guard(AuthPolicy.permission('platform:brand:notice-issue')),
 );
@@ -124,9 +133,16 @@ billingRoutes.openapi(issueMandatoryNoticeRoute, (c) =>
     .issueMandatoryNotice(c, c.req.valid('param'), c.req.valid('json')),
 );
 
-billingRoutes.use(
+billingRoutes.get(
+  '/admin/legal-agreements',
+  guard(AuthPolicy.permission('platform:legal-agreement:read')),
+);
+billingRoutes.post(
   '/admin/legal-agreements',
   guard(AuthPolicy.permission('platform:legal-agreement:create')),
+);
+billingRoutes.openapi(listRegionalLegalAgreementsRoute, (c) =>
+  c.var.di.get('billingSubscriptionController').listLegalAgreements(c, c.req.valid('query')),
 );
 billingRoutes.openapi(publishRegionalLegalAgreementRoute, (c) =>
   c.var.di
@@ -134,9 +150,21 @@ billingRoutes.openapi(publishRegionalLegalAgreementRoute, (c) =>
     .publishRegionalLegalAgreement(c, c.req.valid('json')),
 );
 
-billingRoutes.use('/admin/risk-holds', guard(AuthPolicy.permission('platform:risk-hold:place')));
+billingRoutes.get('/admin/risk-holds', guard(AuthPolicy.permission('platform:risk-hold:read')));
+billingRoutes.post('/admin/risk-holds', guard(AuthPolicy.permission('platform:risk-hold:place')));
+billingRoutes.openapi(listBrandRiskHoldsRoute, (c) =>
+  c.var.di.get('billingSubscriptionController').listBrandRiskHolds(c, c.req.valid('query')),
+);
 billingRoutes.openapi(placeBrandRiskHoldRoute, (c) =>
   c.var.di.get('billingSubscriptionController').placeBrandRiskHold(c, c.req.valid('json')),
+);
+
+billingRoutes.get(
+  '/admin/compliance-logs',
+  guard(AuthPolicy.permission('platform:compliance-log:read')),
+);
+billingRoutes.openapi(listBillingComplianceLogsRoute, (c) =>
+  c.var.di.get('billingSubscriptionController').listComplianceLogs(c, c.req.valid('query')),
 );
 
 billingRoutes.use(

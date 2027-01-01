@@ -652,4 +652,47 @@ export const assignPlatformStaffRoleRoute = createRoute({
   },
 });
 
+export const PlatformStaffUserSummarySchema = z
+  .object({
+    id: z.string(),
+    email: z.string(),
+    name: z.string(),
+    platformStaffRoleId: z.string().nullable(),
+    banned: z.boolean(),
+  })
+  .openapi('PlatformStaffUserSummary');
+
+export const listPlatformStaffRoute = createRoute({
+  method: 'get',
+  path: '/admin/staff',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'List internal PLATFORM_ADMIN users for role assignment',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  responses: {
+    200: {
+      description: 'Internal platform staff users',
+      content: {
+        'application/json': {
+          schema: z
+            .object({
+              staff: z.array(PlatformStaffUserSummarySchema),
+            })
+            .openapi('ListPlatformStaffResponse'),
+        },
+      },
+    },
+    400: BadRequestResponse,
+    401: UnauthorizedResponse,
+    403: ForbiddenResponse,
+    404: NotFoundResponse,
+    409: ConflictResponse,
+  },
+});
+
 export { PLATFORM_PERMISSION_REGISTRY };

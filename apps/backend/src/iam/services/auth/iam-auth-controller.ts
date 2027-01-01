@@ -271,6 +271,21 @@ export class IamAuthController {
     );
   }
 
+  async listPlatformStaff(c: Context<AppEnv>) {
+    try {
+      const staff = await this.queryBus.ask('ListPlatformStaff', {});
+      return c.json(
+        {
+          staff: Array.from(staff),
+        },
+        200,
+      );
+    } catch (error) {
+      if (error instanceof DomainError) return mapDomainErrorToHttp(c, error);
+      throw error;
+    }
+  }
+
   async listPlatformRoles(c: Context<AppEnv>) {
     try {
       const roles: PlatformRoleSummaryDto[] = await this.queryBus.ask('ListPlatformRoles', {});

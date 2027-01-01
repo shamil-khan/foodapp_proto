@@ -1,6 +1,447 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { CountryCodeSchema, DomainErrorResponseSchema } from '@/core/services/openapi-shared';
 
+export const listAdminBillingPoliciesRoute = createRoute({
+  method: 'get',
+  path: '/admin/policies',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'List all regional billing plans, add-ons, discount policies, and payment gateways',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    query: z.object({
+      countryCode: CountryCodeSchema.default('GB').openapi({
+        param: {
+          name: 'countryCode',
+          in: 'query',
+        },
+      }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Admin regional billing policies',
+      content: {
+        'application/json': {
+          schema: z
+            .object({
+              countryCode: z.string(),
+              plans: z.array(
+                z.object({
+                  id: z.string(),
+                  countryCode: z.string(),
+                  currencyCode: z.string(),
+                  brandType: z.enum([
+                    'SINGLE_BRANCH',
+                    'MULTI_BRANCH',
+                    'CLOUD_KITCHEN',
+                    'HOME_KITCHEN',
+                  ]),
+                  planCode: z.string(),
+                  name: z.string(),
+                  description: z.string().nullable(),
+                  pricingModel: z.enum([
+                    'FLAT_SUBSCRIPTION',
+                    'COMMISSION_ONLY',
+                    'HYBRID',
+                    'CUSTOM_QUOTE',
+                  ]),
+                  monthlyBaseFee: z.string(),
+                  commissionRatePercent: z.string(),
+                  freeTurnoverShieldAmount: z.string(),
+                  includedModuleKeys: z.array(z.string()),
+                  isActive: z.boolean(),
+                  sortOrder: z.number(),
+                }),
+              ),
+              addons: z.array(
+                z.object({
+                  id: z.string(),
+                  countryCode: z.string(),
+                  currencyCode: z.string(),
+                  moduleKey: z.string(),
+                  name: z.string(),
+                  description: z.string().nullable(),
+                  monthlyFee: z.string(),
+                  perOrderFee: z.string(),
+                  isActive: z.boolean(),
+                }),
+              ),
+              discountPolicies: z.array(
+                z.object({
+                  id: z.string(),
+                  countryCode: z.string(),
+                  currencyCode: z.string(),
+                  name: z.string(),
+                  halfYearlyDiscountPercent: z.string(),
+                  yearlyDiscountPercent: z.string(),
+                  launchPromoPercent: z.string(),
+                  launchPromoMonths: z.number(),
+                  referralBonusPercent: z.string(),
+                  isActive: z.boolean(),
+                }),
+              ),
+              gateways: z.array(
+                z.object({
+                  id: z.string(),
+                  countryCode: z.string(),
+                  currencyCode: z.string(),
+                  gatewayCode: z.string(),
+                  displayName: z.string(),
+                  supportedMethods: z.array(z.string()),
+                  supportsAutoDebit: z.boolean(),
+                  supportsPayouts: z.boolean(),
+                  isDefaultForRegion: z.boolean(),
+                  isActive: z.boolean(),
+                }),
+              ),
+            })
+            .openapi('AdminBillingPoliciesResponse'),
+        },
+      },
+    },
+    400: {
+      description: 'Bad request or domain rule error',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const listRegionalLegalAgreementsRoute = createRoute({
+  method: 'get',
+  path: '/admin/legal-agreements',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'List regional legal agreement versions for Platform Admin',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    query: z.object({
+      countryCode: CountryCodeSchema.optional().openapi({
+        param: {
+          name: 'countryCode',
+          in: 'query',
+        },
+      }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Regional legal agreements',
+      content: {
+        'application/json': {
+          schema: z
+            .object({
+              agreements: z.array(
+                z.object({
+                  id: z.string(),
+                  countryCode: z.string(),
+                  agreementType: z.string(),
+                  version: z.string(),
+                  locale: z.string(),
+                  title: z.string(),
+                  summaryOfChanges: z.string().nullable(),
+                  contentMarkdown: z.string(),
+                  contentSha256: z.string(),
+                  governingLawJurisdiction: z.string(),
+                  disputeResolutionVenue: z.string(),
+                  feeChangeNoticeDays: z.number(),
+                  deactivationNoticeDays: z.number(),
+                  payoutHoldMaxDays: z.number(),
+                  requiresExplicitScrollToBottom: z.boolean(),
+                  effectiveFrom: z.string(),
+                  isActive: z.boolean(),
+                }),
+              ),
+            })
+            .openapi('AdminLegalAgreementsResponse'),
+        },
+      },
+    },
+    400: {
+      description: 'Bad request or domain rule error',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const listBrandRiskHoldsRoute = createRoute({
+  method: 'get',
+  path: '/admin/risk-holds',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'List brand risk holds and compliance cases',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    query: z.object({
+      brandId: z
+        .uuid()
+        .optional()
+        .openapi({
+          param: {
+            name: 'brandId',
+            in: 'query',
+          },
+        }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Brand risk holds',
+      content: {
+        'application/json': {
+          schema: z
+            .object({
+              holds: z.array(
+                z.object({
+                  id: z.string(),
+                  brandId: z.string(),
+                  caseReference: z.string(),
+                  caseCategory: z.string(),
+                  severity: z.string(),
+                  holdScope: z.string(),
+                  status: z.string(),
+                  title: z.string(),
+                  merchantVisibleReason: z.string(),
+                  internalInvestigationNotes: z.string().nullable(),
+                  heldAmountAtStart: z.string(),
+                  currencyCode: z.string(),
+                  holdStartedAt: z.string(),
+                  holdExpiresAt: z.string(),
+                  resolvedAt: z.string().nullable(),
+                  resolutionOutcome: z.string().nullable(),
+                }),
+              ),
+            })
+            .openapi('AdminBrandRiskHoldsResponse'),
+        },
+      },
+    },
+    400: {
+      description: 'Bad request or domain rule error',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
+export const listBillingComplianceLogsRoute = createRoute({
+  method: 'get',
+  path: '/admin/compliance-logs',
+  tags: [
+    'Platform Admin',
+  ],
+  summary: 'List immutable billing compliance audit logs',
+  security: [
+    {
+      bearerAuth: [],
+    },
+  ],
+  request: {
+    query: z.object({
+      brandId: z
+        .uuid()
+        .optional()
+        .openapi({
+          param: {
+            name: 'brandId',
+            in: 'query',
+          },
+        }),
+    }),
+  },
+  responses: {
+    200: {
+      description: 'Compliance audit logs',
+      content: {
+        'application/json': {
+          schema: z
+            .object({
+              logs: z.array(
+                z.object({
+                  id: z.string(),
+                  brandId: z.string(),
+                  subscriptionId: z.string().nullable(),
+                  riskHoldId: z.string().nullable(),
+                  eventType: z.string(),
+                  agreementVersion: z.string().nullable(),
+                  noticeDaysApplied: z.number().nullable(),
+                  noticeEffectiveAt: z.string().nullable(),
+                  actorId: z.string(),
+                  actorSource: z.string(),
+                  reason: z.string(),
+                  createdAt: z.string(),
+                }),
+              ),
+            })
+            .openapi('AdminBillingComplianceLogsResponse'),
+        },
+      },
+    },
+    400: {
+      description: 'Bad request or domain rule error',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    401: {
+      description: 'Unauthorized',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    403: {
+      description: 'Forbidden',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    404: {
+      description: 'Not found',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+    409: {
+      description: 'Conflict',
+      content: {
+        'application/json': {
+          schema: DomainErrorResponseSchema,
+        },
+      },
+    },
+  },
+});
+
 export const upsertRegionalPlanRoute = createRoute({
   method: 'post',
   path: '/admin/plans',

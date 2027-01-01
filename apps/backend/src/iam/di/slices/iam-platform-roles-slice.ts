@@ -25,6 +25,11 @@ import {
   type PlatformRoleSummaryDto,
 } from '@/iam/application/platform-roles/list-platform-roles-query-handler';
 import {
+  type ListPlatformStaffQuery,
+  ListPlatformStaffQueryHandler,
+  type PlatformStaffUserDto,
+} from '@/iam/application/platform-roles/list-platform-staff-query-handler';
+import {
   type UpdatePlatformRoleCommand,
   UpdatePlatformRoleCommandHandler,
 } from '@/iam/application/platform-roles/update-platform-role-command-handler';
@@ -59,6 +64,7 @@ declare module '@/core/application/cqrs' {
 
   interface AppQueryMap {
     ListPlatformRoles: QuerySpec<ListPlatformRolesQuery, PlatformRoleSummaryDto[]>;
+    ListPlatformStaff: QuerySpec<ListPlatformStaffQuery, readonly PlatformStaffUserDto[]>;
   }
 }
 
@@ -69,6 +75,7 @@ export const IAM_PLATFORM_ROLES_TOKENS = {
   DELETE_PLATFORM_ROLE_HANDLER: 'deletePlatformRoleCommandHandler',
   ASSIGN_PLATFORM_STAFF_ROLE_HANDLER: 'assignPlatformStaffRoleCommandHandler',
   LIST_PLATFORM_ROLES_HANDLER: 'listPlatformRolesQueryHandler',
+  LIST_PLATFORM_STAFF_HANDLER: 'listPlatformStaffQueryHandler',
 } as const;
 
 export type IamPlatformRolesProvides = {
@@ -91,6 +98,10 @@ export type IamPlatformRolesProvides = {
   >;
   listPlatformRolesQueryHandler: WithRequirements<
     Spec<ListPlatformRolesQueryHandler, 'scoped'>,
+    'request'
+  >;
+  listPlatformStaffQueryHandler: WithRequirements<
+    Spec<ListPlatformStaffQueryHandler, 'scoped'>,
     'request'
   >;
 };
@@ -162,6 +173,15 @@ export function registerIamPlatformRolesBindings(
         CORE_TOKENS.AUTHZ,
       ],
       'scoped',
+    )
+    .registerClass(
+      IAM_PLATFORM_ROLES_TOKENS.LIST_PLATFORM_STAFF_HANDLER,
+      ListPlatformStaffQueryHandler,
+      [
+        CORE_TOKENS.READ_REPO,
+        CORE_TOKENS.AUTHZ,
+      ],
+      'scoped',
     );
 }
 
@@ -206,6 +226,13 @@ export function registerIamPlatformRolesQueries(
   queryBus.register(
     'ListPlatformRoles',
     c.get(IAM_PLATFORM_ROLES_TOKENS.LIST_PLATFORM_ROLES_HANDLER),
+    {
+      requiredPermission: 'platform:role:read',
+    },
+  );
+  queryBus.register(
+    'ListPlatformStaff',
+    c.get(IAM_PLATFORM_ROLES_TOKENS.LIST_PLATFORM_STAFF_HANDLER),
     {
       requiredPermission: 'platform:role:read',
     },

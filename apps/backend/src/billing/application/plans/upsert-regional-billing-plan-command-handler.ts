@@ -1,6 +1,7 @@
 import * as crypto from 'node:crypto';
 import { RegionalBillingPolicyAggregate } from '@/billing/domain/regional-billing-policy-aggregate';
 import type { BillingLookupAdapter } from '@/billing/infrastructure/billing-lookup-adapter';
+import type { AggregateRehydrator } from '@/core/application/aggregate-rehydrator';
 import type { AuthorizationPolicy, RequestContext } from '@/core/application/authorization';
 import type { Command, CommandHandler } from '@/core/application/cqrs';
 import type { DomainEventCommitter } from '@/core/application/domain-event-committer';
@@ -36,17 +37,20 @@ export class UpsertRegionalBillingPlanCommandHandler
       }
     >
 {
+  private readonly rehydrator: AggregateRehydrator;
   private readonly committer: DomainEventCommitter;
   private readonly lookup: BillingLookupAdapter;
   private readonly authz: AuthorizationPolicy;
   private readonly request: RequestContext;
 
   constructor(
+    rehydrator: AggregateRehydrator,
     committer: DomainEventCommitter,
     lookup: BillingLookupAdapter,
     authz: AuthorizationPolicy,
     request: RequestContext,
   ) {
+    this.rehydrator = rehydrator;
     this.committer = committer;
     this.lookup = lookup;
     this.authz = authz;
@@ -66,8 +70,10 @@ export class UpsertRegionalBillingPlanCommandHandler
     const existing = cmd.planId ? await this.lookup.findBillingPlanById(cmd.planId) : null;
     const planId = existing?.id ?? cmd.planId ?? crypto.randomUUID();
 
-    const aggRes = RegionalBillingPolicyAggregate.upsertPlan(
-      planId,
+    const agg =
+      (await this.rehydrator.rehydrate(planId, RegionalBillingPolicyAggregate.empty)) ??
+      RegionalBillingPolicyAggregate.empty(planId);
+    const aggRes = agg.recordPlanUpsert(
       {
         isNew: !existing,
         countryCode: cmd.countryCode,
@@ -90,7 +96,7 @@ export class UpsertRegionalBillingPlanCommandHandler
     );
     if (!aggRes.ok) return aggRes;
 
-    await this.committer.commit(aggRes.value);
+    await this.committer.commit(agg);
     return ok({
       planId,
     });
